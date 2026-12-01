@@ -97,7 +97,8 @@ dependencies {
     // v17 (C4 kandidat b): FstrimExecutorTest.kt pindah dari mockStatic ke mock interface biasa
     // (ShizukuGateway) — mockito-core tetap dipakai utk mock() non-static ini.
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.mockito:mockito-core:5.24.0")
+    // Batch 1.0.1 (laporan CI run 42, lint NewerVersionAvailable): mockito-core 5.24.0 -> 5.25.0 (nilai dari lint).
+    testImplementation("org.mockito:mockito-core:5.25.0")
     // v148 (adaptasi Boomly Batch 201): ArchUnit utk `ArchitectureTest` (REPORT-ONLY, tak pernah menggagalkan tes; laporan
     // ke app/build/reports/archunit/archunit-report.txt dibaca workflow `android-artifact.yml`). Hanya classpath tes.
     testImplementation("com.tngtech.archunit:archunit:1.5.1")

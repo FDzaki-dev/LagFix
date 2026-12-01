@@ -18,10 +18,10 @@ private const val MAX_DETAIL_CHARS = 220
 // Berkas yang TIDAK meng-impor androidx.compose (hasil grep v148 atas app/src/main).
 private val NON_COMPOSE_FILES = listOf(
     "AppLinks", "BootReceiver", "BootTrimSetting", "BoundedShell", "CatchJournal", "CrashLogger", "FstrimExecutor",
-    "KillCatcher", "LagFixApp", "LagFixTileService", "LagFixWidgetProvider", "LeaveStop", "LogBuffer",
-    "LogcatSnapshot", "OwnLogcat", "PersistentTrimService", "Prefs", "ProcessCatcher", "RecentsExclusion",
-    "ReleaseRef", "SilentInstallResult", "SilentInstaller", "TimeFormat", "TrimWorker", "UpdateChecker",
-    "UpdateHttp", "UpdateWebFallback", "VendorSettings",
+    "KillCatcher", "LagFixApp", "LagFixSlimWidgetProvider", "LagFixTileService", "LagFixWidgetProvider",
+    "LeaveStop", "LogBuffer", "LogcatSnapshot", "OwnLogcat", "PersistentTrimService", "Prefs", "ProcessCatcher",
+    "RecentsExclusion", "ReleaseRef", "SilentInstallResult", "SilentInstaller", "TimeFormat", "TrimWorker",
+    "UpdateChecker", "UpdateHttp", "UpdateWebFallback", "VendorSettings",
 )
 
 // Berkas logika inti: tak memakai simbol apa pun dari berkas UI di bawah (pemeriksaan kode tanpa komentar, v148).

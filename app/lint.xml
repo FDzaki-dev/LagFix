@@ -20,10 +20,12 @@
         <ignore path="src/main/java/com/lagfix/fstrim/CrashLogger.kt" />
     </issue>
 
-    <!-- widget_lagfix_info.xml: targetCellWidth/Height & previewLayout sengaja dipakai utk API 31+;
-         API 26-30 mengabaikannya dan memakai minWidth/minHeight/resizeMode (fallback sudah ada). -->
+    <!-- widget_lagfix_info.xml & widget_lagfix_slim_info.xml (Batch 1.0.1, laporan CI run 42): targetCellWidth/Height &
+         previewLayout sengaja dipakai utk API 31+; API 26-30 mengabaikannya dan memakai
+         minWidth/minHeight/resizeMode (fallback sudah ada). -->
     <issue id="UnusedAttribute">
         <ignore path="src/main/res/xml/widget_lagfix_info.xml" />
+        <ignore path="src/main/res/xml/widget_lagfix_slim_info.xml" />
     </issue>
 
     <!-- MainViewModel.kt: dialog pengecualian optimasi baterai = fitur opsional (layanan latar depan

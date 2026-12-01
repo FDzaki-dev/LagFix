@@ -1,5 +1,12 @@
 # Changelog
 
+## Batch 1.0.1
+- Laporan CI run 42 (commit Batch 1.0.0): ArchUnit (7 aturan), SpotBugs, detekt, detekt typed 0 temuan; 222 tes lulus; kompilator 0 peringatan; APK debug terbentuk. Perbaikan FIFO log dan widget ramping lolos build dan analisis statis (perilaku di perangkat belum diuji).
+- Lint: 3 `UnusedAttribute` pada `widget_lagfix_slim_info.xml` (targetCellWidth, targetCellHeight, previewLayout = API 31+) dikecualikan per-berkas di `app/lint.xml`, pola sama dengan `widget_lagfix_info.xml`; API 26-30 mengabaikannya dan memakai minWidth/minHeight/resizeMode.
+- Lint `NewerVersionAvailable`: `mockito-core` 5.24.0 -> 5.25.0 di `app/build.gradle.kts` (nilai dari pesan lint; hanya classpath tes).
+- ArchUnit: `LagFixSlimWidgetProvider` didaftarkan di `NON_COMPOSE_FILES` (celah dari Batch 1.0.0 tertutup).
+- Hint `compose-bom` 2026.11.01 tidak disentuh (informational). Lint sesudah perbaikan belum dibuktikan CI.
+
 ## Batch 1.0.0
 - Label Batch baru dimulai dari 1.0.0 (konstitusi mikro v1.0); label vNNN di bawah = riwayat. `versionCode`/`versionName` tidak berubah. Basis: `LagFix-build-162.zip` (isi = v189).
 - Widget baru: **LagFix (fstrim) · Ramping** (`LagFixSlimWidgetProvider`) — satu baris: ikon, status terakhir (`Bersih ✓ · d/M h:mm a`), tombol "Jalankan". Ukuran 1x4 sel, lebar bisa diubah. Memakai jalur dan sumber data yang sama dengan widget biasa; setelah trim selesai kedua widget disegarkan bersama (`Scheduler.notifyChanged` -> `LagFixWidgetProvider.pushUpdate`; sebelumnya hanya widget biasa).
