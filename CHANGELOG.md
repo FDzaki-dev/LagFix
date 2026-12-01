@@ -1,5 +1,11 @@
 # Changelog
 
+## Batch 1.0.4
+- Snapshot perangkat 05:11 (Batch 1.0.3, buffer penuh): dump mentah terpotong di 192,0 MiB (`terpotong=true`) karena buffer logcat 16M yang penuh berisi main 107 + system 88 + crash 31 MiB terbaca; baris TERBARU hilang dari zip, dan karena dump tak utuh ringkasan kembali memakai pipeline shell sehingga bagian "Jejak fstrim" dan "Logcat terkait LagFix" kosong lagi.
+- Perbaikan: pagar dump `RAW_CAP_BYTES` 192 -> 512 MiB (zip ~ 1/10-nya, tetap streaming). Komentar "<130 MiB" yang keliru diganti dengan data terukur.
+- BUG_TARGET v147: tidak tereproduksi selama 12 jam (proses hidup 17:02 -> 05:11, hanya dihentikan oleh pasang ulang); dianggap tertutup untuk kondisi baterai tak dibatasi.
+- Belum dijalankan di CI dan belum diuji di perangkat.
+
 ## Batch 1.0.3
 - Snapshot logcat (laporan perangkat 18:46): bagian "Jejak fstrim oleh sistem" dan "Logcat terkait LagFix" kosong dengan "melewati batas waktu". Sebab: tiap bagian membaca ulang seluruh buffer logcat lewat `logcat -d | grep` (buffer sudah penuh, dump mentah 100,9 MiB) dan lewat batas 40 detik, sekaligus membebani perangkat.
 - Perbaikan: `LogLineTee` menyaring baris dengan pola yang sama selagi dump mentah mengalir ke zip (satu kali baca buffer, tanpa pass logcat tambahan). Dua bagian itu kini terisi dari dump yang sama dan diawali `[disaring dari dump mentah yang sama]`. Bila dump terpotong/galat/habis waktu, ringkasan memakai pipeline shell lama.

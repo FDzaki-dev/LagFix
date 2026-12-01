@@ -270,7 +270,9 @@ object LogcatSnapshot {
     private const val BUFFERS = "-b main -b system -b events -b crash"
     private const val RAW_CMD = "logcat -d -v threadtime $BUFFERS"
     internal const val BUFFER_RESIZE_CMD = "logcat $BUFFERS -G 16M" // v132: internal agar dipakai `LogBuffer.kt`
-    private const val RAW_CAP_BYTES = 192L * 1024L * 1024L // pagar pengaman; buffer 16M ~ <130 MiB
+    // Batch 1.0.4 (snapshot perangkat 05:11, buffer penuh: main 107 + system 88 + crash 31 MiB terbaca): dump > 192 MiB
+    // terpotong, BARIS TERBARU hilang & ringkasan kembali kosong. Pagar 192 -> 512 MiB (zip ~ 1/10-nya, streaming).
+    private const val RAW_CAP_BYTES = 512L * 1024L * 1024L
 
     // v189 (audit statis): dump mentah dulu dibaca tanpa batas waktu (bagian lain sudah berbatas sejak v98) -> `logcat`
     // yg macet menahan snapshot & kunci `running` selamanya. Pengawas menghentikan proses lewat batas ini.
