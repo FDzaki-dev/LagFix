@@ -49,6 +49,102 @@ internal fun capTail(s: String, max: Int): String =
 
 internal fun countNonBlankLines(s: String): Int = s.lineSequence().count { it.isNotBlank() }
 
+private const val TEE_FSTRIM_MAX = 80 // sama dgn `tail -n 80` ringkasan lama
+private const val TEE_APP_MAX = 300 // sama dgn `tail -n 300` ringkasan lama
+private const val TEE_MAX_LINE_BYTES = 16 * 1024 // baris > batas dipotong (baris logcat normal <= 5 KiB)
+private const val NEWLINE: Byte = 10
+
+/** Hasil saringan [LogLineTee] -> (teks, jumlah baris) seperti `section()`. */
+private fun teeSection(lines: List<String>): Pair<String, Int> =
+    if (lines.isEmpty()) {
+        "(kosong; disaring dari dump mentah yang sama)" to 0
+    } else {
+        ("[disaring dari dump mentah yang sama]\n" + lines.joinToString("\n")) to lines.size
+    }
+
+/**
+ * Batch 1.0.3 (snapshot perangkat 18:46: buffer penuh -> dump 100,9 MiB; bagian "Jejak fstrim" & "Logcat terkait
+ * LagFix" kosong karena `logcat -d | grep` MEMBACA ULANG seluruh buffer dua kali dan melewati batas 40 dtk, selain
+ * membebani perangkat): penerus [OutputStream] yang meneruskan SEMUA byte ke [inner] (zip dump mentah, tak
+ * berubah) sambil menyaring baris yang lewat — pola sama dgn `grep -Ei` ringkasan lama — dan menyimpan [fstrimMax]
+ * / [appMax] baris COCOK terakhir. Satu kali baca buffer, nol pass logcat tambahan. Baris > [TEE_MAX_LINE_BYTES]
+ * dipotong. Panggil [finish] sesudah byte terakhir (baris tanpa newline di ujung).
+ */
+internal class LogLineTee(
+    private val inner: OutputStream,
+    private val fstrimMax: Int = TEE_FSTRIM_MAX,
+    private val appMax: Int = TEE_APP_MAX
+) : OutputStream() {
+    private val fstrimRe = Regex(LogcatSnapshot.PATTERN_FSTRIM, RegexOption.IGNORE_CASE)
+    private val appScopeRe = Regex(LogcatSnapshot.PATTERN_APP_SCOPE, RegexOption.IGNORE_CASE)
+    private val appEventRe = Regex(LogcatSnapshot.PATTERN_APP_EVENT, RegexOption.IGNORE_CASE)
+    private val buf = ByteArray(TEE_MAX_LINE_BYTES)
+    private var used = 0
+    private val fstrim = ArrayDeque<String>()
+    private val app = ArrayDeque<String>()
+
+    /** Baris cocok pola fstrim (tanpa nama paket), urut lama -> baru. */
+    val fstrimLines: List<String> get() = fstrim.toList()
+
+    /** Baris peristiwa terkait LagFix, urut lama -> baru. */
+    val appLines: List<String> get() = app.toList()
+
+    override fun write(b: Int) {
+        inner.write(b)
+        feed(byteArrayOf(b.toByte()), 0, 1)
+    }
+
+    override fun write(b: ByteArray, off: Int, len: Int) {
+        inner.write(b, off, len)
+        feed(b, off, len)
+    }
+
+    override fun flush() = inner.flush()
+
+    override fun close() = inner.close()
+
+    /** Proses sisa baris terakhir yang tak berakhir newline. */
+    fun finish() = endLine()
+
+    private fun feed(b: ByteArray, off: Int, count: Int) {
+        var start = off
+        val end = off + count
+        while (start < end) {
+            var nl = start
+            while (nl < end && b[nl] != NEWLINE) nl++
+            append(b, start, nl - start)
+            if (nl < end) endLine()
+            start = nl + 1
+        }
+    }
+
+    private fun append(b: ByteArray, from: Int, count: Int) {
+        val room = minOf(count, buf.size - used)
+        if (room > 0) {
+            System.arraycopy(b, from, buf, used, room)
+            used += room
+        }
+    }
+
+    private fun endLine() {
+        if (used > 0) {
+            consider(String(buf, 0, used, Charsets.UTF_8))
+            used = 0
+        }
+    }
+
+    private fun consider(line: String) {
+        val excluded = line.contains(LogcatSnapshot.PATTERN_FSTRIM_EXCLUDE, ignoreCase = true)
+        if (fstrimRe.containsMatchIn(line) && !excluded) keepLast(fstrim, fstrimMax, line)
+        if (appScopeRe.containsMatchIn(line) && appEventRe.containsMatchIn(line)) keepLast(app, appMax, line)
+    }
+
+    private fun keepLast(q: ArrayDeque<String>, max: Int, line: String) {
+        q.addLast(line)
+        if (q.size > max) q.removeFirst()
+    }
+}
+
 /** Offset zona waktu sbg "UTC+08:00" / "UTC-03:30" / "UTC+00:00" dari milidetik (pembanding jam `dumpsys mount`). */
 internal fun formatUtcOffset(offsetMs: Int): String {
     val totalMin = offsetMs / MS_PER_MINUTE
@@ -295,7 +391,7 @@ object LogcatSnapshot {
             else "(butuh Android 11+)" to 0
             sb.append(exitText).append('\n')
 
-            val (fstrimLines, appLines) = if (ready) appendSystemSections(app, sb) else 0 to 0
+            val (fstrimLines, appLines) = if (ready) appendSystemSections(app, sb, raw) else 0 to 0
 
             CrashLogger.writeDiagnostic(app, "logcat", sb.toString()).getOrThrow()
             SnapshotSummary(
@@ -315,14 +411,14 @@ object LogcatSnapshot {
     }
 
     /** Bagian yg butuh Shizuku READY. Mengembalikan (jumlah baris fstrim, jumlah baris app) utk ringkasan UI. */
-    private fun appendSystemSections(app: Context, sb: StringBuilder): Pair<Int, Int> {
+    private fun appendSystemSections(app: Context, sb: StringBuilder, raw: RawOutcome?): Pair<Int, Int> {
         deadlineAt = SystemClock.elapsedRealtime() + SYSTEM_BUDGET_MS // v98: anggaran waktu bagian ringkasan
         sb.append("\n== Ukuran buffer logcat & entri tertua buffer system (SEBELUM diperbesar) ==\n")
         sb.append(section("logcat -g 2>&1 | head -n 8").first).append('\n')
         sb.append(section("logcat -d -v threadtime -b system 2>&1 | head -n 3").first).append('\n')
 
         sb.append("\n== Jejak fstrim oleh sistem (logcat; boot = 'Running fstrim idle maintenance') ==\n")
-        val f = section(
+        val f = raw?.fstrimLines?.let(::teeSection) ?: section(
             "logcat -d -v threadtime $BUFFERS 2>&1 | grep -Ei '$PATTERN_FSTRIM' | " +
                 "grep -vi '$PATTERN_FSTRIM_EXCLUDE' | tail -n 80"
         )
@@ -346,7 +442,7 @@ object LogcatSnapshot {
         sb.append(
             "\n== Logcat terkait LagFix, hanya baris peristiwa (300 baris terakhir; versi lengkap ada di zip) ==\n"
         )
-        val a = section(
+        val a = raw?.appLines?.let(::teeSection) ?: section(
             "logcat -d -v threadtime $BUFFERS 2>&1 | grep -Ei '$PATTERN_APP_SCOPE' | " +
                 "grep -Ei '$PATTERN_APP_EVENT' | tail -n 300"
         )
@@ -368,7 +464,9 @@ object LogcatSnapshot {
         val zipBytes: Long,
         val log: CopyResult,
         val exit: Int?,
-        val error: String?
+        val error: String?,
+        val fstrimLines: List<String>? = null, // Batch 1.0.3: hasil saringan satu-pass; null = pakai pipeline shell
+        val appLines: List<String>? = null
     )
 
     private fun describeRaw(r: RawOutcome?, ready: Boolean): String = when {
@@ -387,6 +485,7 @@ object LogcatSnapshot {
         var truncated = false
         var exit: Int? = null
         var shellError: String? = null
+        var tee: LogLineTee? = null // Batch 1.0.3: saringan ringkasan dlm SATU pass dump (lihat LogLineTee)
         return try {
             val written = writeRawZip(app, name) { zip ->
                 logBytes = 0L // fill bisa dijalankan ulang (fallback) -> mulai dari nol
@@ -396,7 +495,10 @@ object LogcatSnapshot {
                 zip.putNextEntry(ZipEntry("logcat_all.txt"))
                 var proc: Process? = null // v170: SELALU dibereskan di `finally` (normal, terpotong, galat zip)
                 var dog: ProcessWatchdog? = null // v189: batas waktu dump
-                val counted = CountingStream(zip) // v189: byte logcat yg SUDAH tertulis walau dump galat/dihentikan
+                val lineTee = LogLineTee(zip)
+                tee = lineTee
+                // v189: byte logcat yg SUDAH tertulis walau dump galat/dihentikan
+                val counted = CountingStream(lineTee)
                 try {
                     val p = shizukuProcess(RAW_CMD)
                     proc = p
@@ -415,6 +517,7 @@ object LogcatSnapshot {
                     runCatching { zip.write("\n[ERROR dump: $failure]\n".toByteArray(Charsets.UTF_8)) }
                 } finally {
                     dog?.cancel()
+                    lineTee.finish()
                     if (dog?.timedOut == true) {
                         val earlier = shellError?.let { "; $it" }.orEmpty()
                         shellError = "Waktu habis $RAW_TIMEOUT_MS ms (dump dihentikan)$earlier"
@@ -432,7 +535,14 @@ object LogcatSnapshot {
                 zip.write(meta.toByteArray(Charsets.UTF_8))
                 zip.closeEntry()
             }
-            RawOutcome(name, written.where, written.zipBytes, CopyResult(logBytes, truncated), exit, shellError)
+            // Saringan dipakai HANYA bila dump utuh (tak terpotong/galat/habis waktu); selain itu: shell.
+            val usable = shellError == null && !truncated && logBytes > 0L
+            val filtered = tee?.takeIf { usable }
+            RawOutcome(
+                name, written.where, written.zipBytes, CopyResult(logBytes, truncated), exit, shellError,
+                fstrimLines = filtered?.fstrimLines,
+                appLines = filtered?.appLines
+            )
         } catch (e: Throwable) {
             val err = "${e.javaClass.simpleName}: ${e.message ?: "null"}".take(ERR_MAX_SHELL)
             RawOutcome(name, "-", 0L, CopyResult(logBytes, truncated), exit, err)

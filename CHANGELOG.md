@@ -1,9 +1,16 @@
 # Changelog
 
+## Batch 1.0.3
+- Snapshot logcat (laporan perangkat 18:46): bagian "Jejak fstrim oleh sistem" dan "Logcat terkait LagFix" kosong dengan "melewati batas waktu". Sebab: tiap bagian membaca ulang seluruh buffer logcat lewat `logcat -d | grep` (buffer sudah penuh, dump mentah 100,9 MiB) dan lewat batas 40 detik, sekaligus membebani perangkat.
+- Perbaikan: `LogLineTee` menyaring baris dengan pola yang sama selagi dump mentah mengalir ke zip (satu kali baca buffer, tanpa pass logcat tambahan). Dua bagian itu kini terisi dari dump yang sama dan diawali `[disaring dari dump mentah yang sama]`. Bila dump terpotong/galat/habis waktu, ringkasan memakai pipeline shell lama.
+- Tes: `LogLineTeeTest` +7. Target run berikutnya: 229 tes lulus.
+- BUG_TARGET v147: tidak tereproduksi pada snapshot 18:46 (proses dan notifikasi bertahan 103 menit di latar, baterai tak dibatasi); dianggap tertutup untuk kondisi itu.
+- Belum dijalankan di CI dan belum diuji di perangkat.
+
 ## Batch 1.0.2
 - Laporan CI run 43 (commit Batch 1.0.1): hijau penuh — ArchUnit (7 aturan), SpotBugs, detekt, detekt typed 0 temuan; lint 0 error (sisa hint informational `compose-bom`); 222 tes lulus; kompilator 0 peringatan; APK debug terbentuk.
 - Perbaikan widget ramping sebaris (laporan perangkat, tangkapan layar): teks status terpotong ellipsis ("Bersih ✓ · 1/12 4:…") karena tombol terlalu lebar. `widget_lagfix_slim.xml`: padding tombol dipaksa 10dp kiri-kanan dan 6dp atas-bawah (sebelumnya 18dp dari drawable), teks tombol 12sp, margin 6dp; teks status memakai auto-ukuran 12sp ke 9sp agar muat satu baris pada 4 sel. `ellipsize=end` tetap sebagai pengaman.
-- Belum dibuktikan di perangkat dan CI (perubahan hanya atribut XML).
+- Terbukti: CI run 44 hijau penuh (222 tes, lint 0 error) dan di perangkat status widget tampil utuh satu baris; berkas log di disk sudah maks 50 (FIFO bekerja).
 
 ## Batch 1.0.1
 - Laporan CI run 42 (commit Batch 1.0.0): ArchUnit (7 aturan), SpotBugs, detekt, detekt typed 0 temuan; 222 tes lulus; kompilator 0 peringatan; APK debug terbentuk. Perbaikan FIFO log dan widget ramping lolos build dan analisis statis (perilaku di perangkat belum diuji).
