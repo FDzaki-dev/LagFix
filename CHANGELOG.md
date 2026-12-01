@@ -1,5 +1,10 @@
 # Changelog
 
+## Batch 1.0.2
+- Laporan CI run 43 (commit Batch 1.0.1): hijau penuh — ArchUnit (7 aturan), SpotBugs, detekt, detekt typed 0 temuan; lint 0 error (sisa hint informational `compose-bom`); 222 tes lulus; kompilator 0 peringatan; APK debug terbentuk.
+- Perbaikan widget ramping sebaris (laporan perangkat, tangkapan layar): teks status terpotong ellipsis ("Bersih ✓ · 1/12 4:…") karena tombol terlalu lebar. `widget_lagfix_slim.xml`: padding tombol dipaksa 10dp kiri-kanan dan 6dp atas-bawah (sebelumnya 18dp dari drawable), teks tombol 12sp, margin 6dp; teks status memakai auto-ukuran 12sp ke 9sp agar muat satu baris pada 4 sel. `ellipsize=end` tetap sebagai pengaman.
+- Belum dibuktikan di perangkat dan CI (perubahan hanya atribut XML).
+
 ## Batch 1.0.1
 - Laporan CI run 42 (commit Batch 1.0.0): ArchUnit (7 aturan), SpotBugs, detekt, detekt typed 0 temuan; 222 tes lulus; kompilator 0 peringatan; APK debug terbentuk. Perbaikan FIFO log dan widget ramping lolos build dan analisis statis (perilaku di perangkat belum diuji).
 - Lint: 3 `UnusedAttribute` pada `widget_lagfix_slim_info.xml` (targetCellWidth, targetCellHeight, previewLayout = API 31+) dikecualikan per-berkas di `app/lint.xml`, pola sama dengan `widget_lagfix_info.xml`; API 26-30 mengabaikannya dan memakai minWidth/minHeight/resizeMode.

@@ -2,7 +2,9 @@
 <!-- v190: widget RAMPING SEBARIS. Satu baris: ikon, status terakhir (1 baris, terpotong …), tombol pil.
      Kartu kaca & tombol = drawable widget biasa (widget_card_bg / widget_button_bg), 0 efek baru.
      ID widget_root/widget_status/widget_button sama dgn widget_lagfix (tanpa widget_title);
-     android:text = nilai awal utk pratinjau pemilih widget; provider menimpanya saat update. -->
+     android:text = nilai awal utk pratinjau pemilih widget; provider menimpanya saat update.
+     Batch 1.0.2 (laporan perangkat: status terpotong "Bersih ✓ · 1/12 4:…"): padding tombol dipaksa 10dp (bawaan
+     drawable 18dp memakan ~100dp lebar) + teks status auto-ukuran 12sp -> 9sp agar muat 1 baris di 4 sel. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
@@ -28,25 +30,32 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
+        android:autoSizeMaxTextSize="12sp"
+        android:autoSizeMinTextSize="9sp"
+        android:autoSizeStepGranularity="1sp"
+        android:autoSizeTextType="uniform"
         android:ellipsize="end"
         android:maxLines="1"
         android:text="@string/widget_status_never"
-        android:textColor="#C3CBEC"
-        android:textSize="12sp" />
+        android:textColor="#C3CBEC" />
 
     <Button
         android:id="@+id/widget_button"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginStart="8dp"
+        android:layout_marginStart="6dp"
         android:background="@drawable/widget_button_bg"
         android:fontFamily="sans-serif-medium"
         android:minWidth="0dp"
         android:minHeight="0dp"
+        android:paddingStart="10dp"
+        android:paddingTop="6dp"
+        android:paddingEnd="10dp"
+        android:paddingBottom="6dp"
         android:stateListAnimator="@null"
         android:text="@string/widget_button_run_slim"
         android:textAllCaps="false"
         android:textColor="#0A1440"
-        android:textSize="13sp" />
+        android:textSize="12sp" />
 
 </LinearLayout>
