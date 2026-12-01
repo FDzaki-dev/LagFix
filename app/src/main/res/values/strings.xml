@@ -2,6 +2,10 @@
     <string name="app_name">LagFix (fstrim)</string>
     <string name="widget_description">Jalankan fstrim manual dari layar utama</string>
     <string name="widget_button_run">Jalankan Sekarang</string>
+    <!-- v190: widget ramping sebaris (LagFixSlimWidgetProvider). -->
+    <string name="widget_slim_label">LagFix (fstrim) · Ramping</string>
+    <string name="widget_slim_description">Versi ramping sebaris: status terakhir + tombol jalankan</string>
+    <string name="widget_button_run_slim">Jalankan</string>
     <string name="widget_status_never">Belum pernah dijalankan</string>
     <string name="widget_status_running">Sedang memproses…</string>
     <string name="widget_status_ok">Bersih ✓ · %1$s</string>

@@ -1,6 +1,12 @@
 # LagFix (fstrim)
 Utilitas Android non-root untuk memicu dan menjadwalkan `fstrim` (TRIM pada UFS/eMMC) dengan interval kustom.
 
+## Widget (Batch 1.0.0)
+Dua widget layar utama: kartu biasa (judul, status 2 baris, tombol) dan **LagFix (fstrim) · Ramping** (satu baris: ikon, status terakhir, tombol "Jalankan"; 1x4 sel). Keduanya memicu jalur yang sama dan disegarkan bersama setelah trim selesai.
+
+## Batas berkas log (Batch 1.0.0)
+Berkas `LagFix_*.txt` dan `LagFix_*.zip` di `Documents/LagFix` (serta cadangan di folder files aplikasi) dipangkas FIFO: maksimal 50 berkas terbaru, dihapus sesudah tiap penulisan log. Sebelumnya batas 50 hanya memotong daftar di aplikasi.
+
 ## Cara kerja
 Menjalankan `sm fstrim` (fallback `sm idle-maint run`) sebagai shell UID lewat **Shizuku**. Penjadwalan: WorkManager (preset 6 jam – 7 hari atau interval kustom isi sendiri mulai 15 menit; toggle opsional "Interval radikal" membuka interval kustom mulai 1 menit lewat rantai WorkManager sekali-jalan, tanpa jaminan waktu tepat saat Doze).
 

@@ -1,9 +1,7 @@
 package com.lagfix.fstrim
 
-import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
 import android.service.quicksettings.TileService
 import android.util.Log
 import android.widget.Toast
@@ -226,15 +224,7 @@ object Scheduler {
      */
     fun notifyChanged(ctx: Context) {
         val app = ctx.applicationContext
-        val mgr = AppWidgetManager.getInstance(app)
-        val ids = mgr.getAppWidgetIds(ComponentName(app, LagFixWidgetProvider::class.java))
-        if (ids.isNotEmpty()) {
-            app.sendBroadcast(
-                Intent(app, LagFixWidgetProvider::class.java)
-                    .setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE)
-                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
-            )
-        }
+        LagFixWidgetProvider.pushUpdate(app) // v190: widget biasa + widget ramping (dulu hanya yang biasa)
         TileService.requestListeningState(app, ComponentName(app, LagFixTileService::class.java))
     }
 }

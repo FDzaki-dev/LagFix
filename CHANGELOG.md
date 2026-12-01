@@ -1,5 +1,11 @@
 # Changelog
 
+## Batch 1.0.0
+- Label Batch baru dimulai dari 1.0.0 (konstitusi mikro v1.0); label vNNN di bawah = riwayat. `versionCode`/`versionName` tidak berubah. Basis: `LagFix-build-162.zip` (isi = v189).
+- Widget baru: **LagFix (fstrim) · Ramping** (`LagFixSlimWidgetProvider`) — satu baris: ikon, status terakhir (`Bersih ✓ · d/M h:mm a`), tombol "Jalankan". Ukuran 1x4 sel, lebar bisa diubah. Memakai jalur dan sumber data yang sama dengan widget biasa; setelah trim selesai kedua widget disegarkan bersama (`Scheduler.notifyChanged` -> `LagFixWidgetProvider.pushUpdate`; sebelumnya hanya widget biasa).
+- Perbaikan log menumpuk (batas FIFO 50 dilanggar): batas 50 dulu hanya memotong tampilan daftar di app, berkas `LagFix_*.txt` dan `LagFix_diag_logcatraw_*.zip` di `Documents/LagFix` dan folder files aplikasi tidak pernah dihapus sehingga menumpuk dan membebani MediaStore/I-O. Kini sesudah tiap penulisan log berkas tertua dihapus hingga tersisa 50 (MediaStore + cadangan dihitung bersama; tulisan crash dikecualikan agar handler tetap cepat). Daftar di app juga tak membuat entri melebihi 50.
+- Tes: `CrashLoggerFifoTest` +7. Target run berikutnya: 222 tes lulus (215 pada v189 belum terbukti).
+- Belum dijalankan di CI dan belum diuji di perangkat. Pemangkasan pertama sesudah pasang menghapus seluruh tumpukan lama.
 ## v189
 - Perintah user: "Fokus perburuan cacat yang lain!!". Unggahan: `LagFix_diag_persistent_service_20261121_173516.txt`. Laporan CI v187/v188 belum ada.
 - Dump logcat mentah ("Ambil logcat sistem") kini berbatas waktu 120 detik. Sebelumnya dibaca tanpa batas: `logcat` yang macet menahan snapshot dan kunci "sedang berjalan" selamanya, sehingga tombol mengambang dan ketukan berikutnya ditolak. Kini pengawas menghentikan proses pada batas; ringkasan memuat `Galat shell: Waktu habis 120000 ms (dump dihentikan)` dan jumlah byte logcat yang sudah tertulis dicatat jujur.

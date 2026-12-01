@@ -15,6 +15,7 @@ import java.io.OutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Menangkap force close → Documents/LagFix/ (MediaStore API 29+, fallback app files dir).
@@ -42,8 +43,8 @@ import java.util.Locale
 object CrashLogger {
     private const val TAG = "LagFixCrashLogger"
 
-    // v93 (detekt MagicNumber): batas daftar log di listLogs() (nilai identik dgn literal sebelumnya).
-    private const val MAX_LISTED_LOGS = 50
+    // v190: tulisan "crash" di handler tak menjalankan pemangkasan FIFO (proses sedang mati; harus cepat).
+    private const val CRASH_PREFIX = "crash"
 
     fun install(ctx: Context) {
         val app = ctx.applicationContext
@@ -52,7 +53,7 @@ object CrashLogger {
             runCatching {
                 val body = "Thread: ${t.name}\nSDK: ${Build.VERSION.SDK_INT}\n" +
                     "Device: ${Build.MANUFACTURER} ${Build.MODEL}\n\n" + Log.getStackTraceString(e)
-                writeToFile(app, "crash", body)
+                writeToFile(app, CRASH_PREFIX, body)
             }.onFailure { Log.e(TAG, "Gagal tulis crash log", it) }
             prev?.uncaughtException(t, e)
         }
@@ -101,24 +102,28 @@ object CrashLogger {
         val name = "LagFix_${prefix}_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) + ".txt"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val mediaError = runCatching { writeViaMediaStore(ctx, name, body) }.exceptionOrNull()
-            if (mediaError == null) return
-            Log.e(TAG, "MediaStore write ke Documents/LagFix gagal, fallback ke app files dir", mediaError)
-            val fallbackError = runCatching {
-                writeToAppFilesDir(ctx, name, body + "\n\n[MediaStore GAGAL, fallback ke app files dir: $mediaError]")
-            }.exceptionOrNull()
-            if (fallbackError != null) {
-                Log.e(TAG, "Fallback app files dir JUGA gagal", fallbackError)
-                throw IOException(
-                    "MediaStore gagal ($mediaError) DAN fallback app files dir juga gagal ($fallbackError)"
-                )
+            if (mediaError != null) {
+                Log.e(TAG, "MediaStore write ke Documents/LagFix gagal, fallback ke app files dir", mediaError)
+                val fallbackError = runCatching {
+                    val note = "\n\n[MediaStore GAGAL, fallback ke app files dir: $mediaError]"
+                    writeToAppFilesDir(ctx, name, body + note)
+                }.exceptionOrNull()
+                if (fallbackError != null) {
+                    Log.e(TAG, "Fallback app files dir JUGA gagal", fallbackError)
+                    throw IOException(
+                        "MediaStore gagal ($mediaError) DAN fallback app files dir juga gagal ($fallbackError)"
+                    )
+                }
             }
         } else {
             writeToAppFilesDir(ctx, name, body)
         }
+        // v190: batas FIFO 50 dulu HANYA memotong tampilan daftar -> berkas di disk menumpuk tanpa batas.
+        if (prefix != CRASH_PREFIX) pruneOldLogs(ctx)
     }
 
     /** v51: koleksi Files volume utama — dipakai penulis (insert ke Documents/) & pembaca. API 29+. */
-    private fun filesCollection() = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+    internal fun filesCollection() = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
 
     /** Melempar exception eksplisit di tiap titik gagal (bukan diam2 no-op) supaya caller tahu
      * persis kenapa, dan siklus IS_PENDING resmi dipakai supaya file+folder pasti ter-finalize. */
@@ -189,7 +194,7 @@ object CrashLogger {
                     val idCol = c.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
                     val nameCol = c.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)
                     val pathCol = c.getColumnIndexOrThrow(MediaStore.MediaColumns.RELATIVE_PATH)
-                    while (c.moveToNext()) {
+                    while (c.moveToNext() && result.size < LOG_FIFO_MAX) { // v190: tak membuat entri melebihi batas
                         val uri = ContentUris.withAppendedId(collection, c.getLong(idCol))
                         val name = c.getString(nameCol)
                         // v51: label = folder asli (Documents/LagFix baru, Download/LagFix lama).
@@ -208,6 +213,104 @@ object CrashLogger {
                 ?.sortedByDescending { it.lastModified() }
                 ?.forEach { f -> result += LogFile(f.name, "App files (cadangan)") { f.readText() } }
         }.onFailure { Log.e(TAG, "Gagal baca app files dir", it) }
-        return result.take(MAX_LISTED_LOGS) // cegah daftar membengkak tanpa batas kalau ada banyak entri lama
+        return result.take(LOG_FIFO_MAX) // cegah daftar membengkak tanpa batas kalau ada banyak entri lama
     }
 }
+
+private const val FIFO_TAG = "LagFixLogFifo"
+private const val LOG_FILE_PREFIX = "LagFix_"
+private const val PRUNE_CHUNK_SIZE = 50
+private const val MS_PER_SECOND = 1_000L
+
+/** Batas FIFO berkas log LagFix: daftar di app (`listLogs`) DAN jumlah berkas di disk (`pruneOldLogs`). */
+internal const val LOG_FIFO_MAX = 50
+
+// Satu pemangkasan pada satu waktu: penulis bersamaan (catcher, servis, jank) tak menumpuk query/hapus yang sama.
+private val pruning = AtomicBoolean(false)
+
+/** Satu berkas log di MediaStore ([mediaId]) atau app files dir ([file]) beserta waktu tambahnya. */
+private class FifoEntry(val timeMs: Long, val mediaId: Long?, val file: File?)
+
+/** Berkas log LagFix = `LagFix_*.txt` (diag/crash/tes) atau `LagFix_*.zip` (dump logcat mentah). Murni. */
+internal fun isLagFixLogName(name: String?): Boolean =
+    name != null && name.startsWith(LOG_FILE_PREFIX) && (name.endsWith(".txt") || name.endsWith(".zip"))
+
+/**
+ * FIFO: sisakan [max] entri TERBARU, kembalikan sisanya (yang tertua) untuk dihapus. Waktu sama -> urutan masukan
+ * dipertahankan (yang lebih awal di [items] dianggap lebih baru). [max] negatif dihitung 0. Murni.
+ */
+internal fun <T> fifoSurplus(items: List<T>, max: Int, timeMs: (T) -> Long): List<T> =
+    items.sortedByDescending(timeMs).drop(max.coerceAtLeast(0))
+
+/**
+ * v190 (laporan user: log menumpuk, perangkat lag; batas 50 hanya memotong TAMPILAN `listLogs`, berkas `.txt` DAN
+ * `.zip` di Documents/LagFix & app files dir tak pernah dihapus): sesudah tiap tulis sukses, hapus berkas log
+ * tertua hingga tersisa [LOG_FIFO_MAX] (MediaStore + app files dir dihitung bersama). Blocking — hanya dari thread
+ * IO. Tak pernah melempar; baris pending (sedang ditulis) tak ikut terbaca MediaStore sehingga tak terhapus.
+ */
+internal fun pruneOldLogs(ctx: Context) {
+    if (!pruning.compareAndSet(false, true)) return
+    try {
+        runCatching { pruneUnsafe(ctx.applicationContext) }
+            .onFailure { Log.w(FIFO_TAG, "Pemangkasan log FIFO gagal", it) }
+    } finally {
+        pruning.set(false)
+    }
+}
+
+private fun pruneUnsafe(ctx: Context) {
+    val media = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) mediaEntries(ctx) else emptyList()
+    val entries = media + fileEntries(ctx)
+    val surplus = fifoSurplus(entries, LOG_FIFO_MAX) { it.timeMs }
+    if (surplus.isEmpty()) return
+    val ids = surplus.mapNotNull { it.mediaId }
+    val files = surplus.mapNotNull { it.file }
+    val removedRows = ids.chunked(PRUNE_CHUNK_SIZE).sumOf { deleteRows(ctx, it) }
+    val removedFiles = files.count { runCatching { it.delete() }.getOrDefault(false) }
+    Log.i(
+        FIFO_TAG,
+        "FIFO log: total=${entries.size} max=$LOG_FIFO_MAX surplus=${surplus.size} " +
+            "deletedRows=$removedRows/${ids.size} deletedFiles=$removedFiles/${files.size}"
+    )
+}
+
+// Terbaru dulu (tanggal tambah lalu _ID). Hanya nama berpola log LagFix yang masuk (berkas lain tak pernah dihapus).
+private fun mediaEntries(ctx: Context): List<FifoEntry> {
+    val projection = arrayOf(
+        MediaStore.MediaColumns._ID,
+        MediaStore.MediaColumns.DISPLAY_NAME,
+        MediaStore.MediaColumns.DATE_ADDED
+    )
+    val selection = "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ? AND ${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ?"
+    val args = arrayOf("%LagFix%", "$LOG_FILE_PREFIX%")
+    val order = "${MediaStore.MediaColumns.DATE_ADDED} DESC, ${MediaStore.MediaColumns._ID} DESC"
+    val found = mutableListOf<FifoEntry>()
+    ctx.contentResolver.query(CrashLogger.filesCollection(), projection, selection, args, order)?.use { c ->
+        val idCol = c.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
+        val nameCol = c.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)
+        val addedCol = c.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_ADDED)
+        while (c.moveToNext()) {
+            if (isLagFixLogName(c.getString(nameCol))) {
+                found += FifoEntry(c.getLong(addedCol) * MS_PER_SECOND, c.getLong(idCol), null)
+            }
+        }
+    }
+    return found
+}
+
+private fun fileEntries(ctx: Context): List<FifoEntry> {
+    val dir = ctx.getExternalFilesDir(null) ?: ctx.filesDir
+    return dir.listFiles { f -> f.isFile && isLagFixLogName(f.name) }
+        ?.map { FifoEntry(it.lastModified(), null, it) }
+        .orEmpty()
+}
+
+// Hapus per kelompok (1 pernyataan SQL per [PRUNE_CHUNK_SIZE] baris) agar tumpukan lama tak butuh ribuan panggilan.
+private fun deleteRows(ctx: Context, ids: List<Long>): Int = runCatching {
+    val placeholders = ids.joinToString(",") { "?" }
+    ctx.contentResolver.delete(
+        CrashLogger.filesCollection(),
+        "${MediaStore.MediaColumns._ID} IN ($placeholders)",
+        ids.map { it.toString() }.toTypedArray()
+    )
+}.onFailure { Log.w(FIFO_TAG, "Hapus ${ids.size} baris log gagal", it) }.getOrDefault(0)
