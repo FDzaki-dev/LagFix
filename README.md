@@ -1,6 +1,9 @@
 # LagFix (fstrim)
 Utilitas Android non-root untuk memicu dan menjadwalkan `fstrim` (TRIM pada UFS/eMMC) dengan interval kustom.
 
+## Tema (Batch 1.2.0)
+Pengaturan > Tampilan: Glassmorphism (default), Neumorphism, dan **Midnight Forest** (zamrud + ultramarine, ornamen statis daun pakis, rasi bintang, dan hutan cemara di latar). Pilihan tersimpan di prefs `lagfix_theme`.
+
 ## Widget (Batch 1.0.0)
 Dua widget layar utama: kartu biasa (judul, status 2 baris, tombol) dan **LagFix (fstrim) · Ramping** (satu baris: ikon, status terakhir, tombol "Jalankan"; 1x4 sel). Keduanya memicu jalur yang sama dan disegarkan bersama setelah trim selesai.
 

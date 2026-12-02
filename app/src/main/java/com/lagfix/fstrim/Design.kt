@@ -68,6 +68,7 @@ import androidx.core.content.edit
 import androidx.core.graphics.drawable.toDrawable
 import kotlin.math.roundToInt
 
+// Batch 1.2.0: tema ke-3 "Midnight Forest" ada di ForestTheme.kt.
 // v142: tema ke-2 "Neo Burgundy" (Neumorphism) ada di NeoTheme.kt; berkas ini = pilihan tema (AppTheme, disimpan di
 // prefs SENDIRI `lagfix_theme`, Prefs DO-NOT-TOUCH), pembungkus komponen yg berganti rupa per tema (LagButton dst.),
 // dan kartu Pengaturan > Tampilan. Tema Glass di bawah TIDAK berubah (default, perilaku identik v141).
@@ -289,9 +290,16 @@ internal fun GlassCard(
     animateSize: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    if (LocalAppTheme.current == AppTheme.NEO) { // v142: kartu pelat timbul
-        NeoCard(modifier, animateSize, content)
-        return
+    when (LocalAppTheme.current) {
+        AppTheme.NEO -> { // v142: kartu pelat timbul
+            NeoCard(modifier, animateSize, content)
+            return
+        }
+        AppTheme.FOREST -> { // Batch 1.2.0: kartu pelat daun berornamen
+            ForestCard(modifier, animateSize, content)
+            return
+        }
+        AppTheme.GLASS -> Unit
     }
     val shape = MaterialTheme.shapes.large
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
@@ -353,7 +361,8 @@ internal fun Modifier.glassTopEdge(): Modifier = this.drawWithContent {
 // --- Pilihan tema (v142) ---------------------------------------------------------------------------
 internal enum class AppTheme(val label: String, val caption: String) {
     GLASS("Glassmorphism", "Kaca translusen dengan midnight biru."),
-    NEO("Neumorphism", "Timbul dan cekung, burgundy dengan sage.")
+    NEO("Neumorphism", "Timbul dan cekung, burgundy dengan sage."),
+    FOREST("Midnight Forest", "Hutan tengah malam: zamrud dan ultramarine, ornamen daun pakis dan rasi bintang.")
 }
 
 private const val THEME_PREFS = "lagfix_theme"
@@ -374,10 +383,10 @@ internal fun writeAppTheme(ctx: Context, theme: AppTheme) {
  * berkedip midnight biru sesaat. Glass = warna resource asli (identik v141). Splash Android 12+ tetap statis.
  */
 internal fun applyWindowBackground(activity: Activity, theme: AppTheme = readAppTheme(activity)) {
-    val color = if (theme == AppTheme.NEO) {
-        NeoPalette.BackdropTop.toArgb()
-    } else {
-        activity.getColor(R.color.lag_window_background)
+    val color = when (theme) {
+        AppTheme.NEO -> NeoPalette.BackdropTop.toArgb()
+        AppTheme.FOREST -> ForestPalette.SkyTop.toArgb()
+        AppTheme.GLASS -> activity.getColor(R.color.lag_window_background)
     }
     activity.window.setBackgroundDrawable(color.toDrawable())
 }
@@ -390,25 +399,48 @@ internal fun LagFixTheme(content: @Composable () -> Unit) {
     val appCtx = LocalContext.current.applicationContext
     val state = remember { mutableStateOf(readAppTheme(appCtx)) }
     val setTheme = remember { { t: AppTheme -> state.value = t; writeAppTheme(appCtx, t) } }
-    val neo = state.value == AppTheme.NEO
+    val theme = state.value
     val view = LocalView.current
-    LaunchedEffect(state.value) { (view.context as? Activity)?.let { applyWindowBackground(it, state.value) } }
-    FrameJankRecorder(state.value) // v146: metrik frame mentah -> diag_frame_metrics (ukur jank scroll)
-    val scheme = if (neo) neoScheme else glassScheme
+    LaunchedEffect(theme) { (view.context as? Activity)?.let { applyWindowBackground(it, theme) } }
+    FrameJankRecorder(theme) // v146: metrik frame mentah -> diag_frame_metrics (ukur jank scroll)
+    val scheme = when (theme) {
+        AppTheme.NEO -> neoScheme
+        AppTheme.FOREST -> forestScheme
+        AppTheme.GLASS -> glassScheme
+    }
+    val statusColors = when (theme) {
+        AppTheme.NEO -> neoStatusColors
+        AppTheme.FOREST -> forestStatusColors
+        AppTheme.GLASS -> glassStatusColors
+    }
     CompositionLocalProvider(
-        LocalAppTheme provides state.value,
+        LocalAppTheme provides theme,
         LocalAppThemeSetter provides setTheme,
-        LocalStatusColors provides (if (neo) neoStatusColors else glassStatusColors)
+        LocalStatusColors provides statusColors,
+        LocalForestSprites provides rememberForestSprites(theme == AppTheme.FOREST)
     ) {
         MaterialTheme(
             colorScheme = scheme,
-            shapes = if (neo) neoShapes else glassShapes,
-            typography = if (neo) neoTypography else lagTypography
+            shapes = when (theme) {
+                AppTheme.NEO -> neoShapes
+                AppTheme.FOREST -> forestShapes
+                AppTheme.GLASS -> glassShapes
+            },
+            typography = when (theme) {
+                AppTheme.NEO -> neoTypography
+                AppTheme.FOREST -> forestTypography
+                AppTheme.GLASS -> lagTypography
+            }
         ) {
             // Latar translusen -> tanpa Surface yang mengisi LocalContentColor; set eksplisit supaya Text
             // default tidak jatuh ke hitam (default LocalContentColor = Black).
             CompositionLocalProvider(LocalContentColor provides scheme.onBackground) {
-                Box(Modifier.fillMaxSize().then(if (neo) Modifier.neoBackdrop() else Modifier.glassBackdrop())) {
+                val backdrop = when (theme) {
+                    AppTheme.NEO -> Modifier.neoBackdrop()
+                    AppTheme.FOREST -> Modifier.forestBackdrop()
+                    AppTheme.GLASS -> Modifier.glassBackdrop()
+                }
+                Box(Modifier.fillMaxSize().then(backdrop)) {
                     content()
                 }
             }
@@ -419,11 +451,17 @@ internal fun LagFixTheme(content: @Composable () -> Unit) {
 // --- Komponen yang berganti rupa per tema (v142) -------------------------------------------------
 // Tema Glass memanggil komponen Material3 dgn parameter identik v141 (0 perubahan visual/perilaku).
 @Composable
-internal fun lagNavContainer(): Color =
-    if (LocalAppTheme.current == AppTheme.NEO) NeoPalette.NavBar else GlassNavContainer
+internal fun lagNavContainer(): Color = when (LocalAppTheme.current) {
+    AppTheme.NEO -> NeoPalette.NavBar
+    AppTheme.FOREST -> ForestPalette.NavBar
+    AppTheme.GLASS -> GlassNavContainer
+}
 
-internal fun Modifier.lagTopEdge(theme: AppTheme): Modifier =
-    if (theme == AppTheme.NEO) this.neoTopEdge() else this.glassTopEdge()
+internal fun Modifier.lagTopEdge(theme: AppTheme): Modifier = when (theme) {
+    AppTheme.NEO -> this.neoTopEdge()
+    AppTheme.FOREST -> this.forestTopEdge()
+    AppTheme.GLASS -> this.glassTopEdge()
+}
 
 // Lencana status hero: Glass = lingkaran tint 16%; Neo = sumur cekung.
 internal fun Modifier.lagBadge(tint: Color, neo: Boolean): Modifier =

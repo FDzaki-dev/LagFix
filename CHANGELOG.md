@@ -1,5 +1,13 @@
 # Changelog
 
+## Batch 1.2.0
+- Tema baru **Midnight Forest** (Pengaturan > Tampilan): hijau zamrud + biru ultramarine, tersier aqua. Latar langit tengah malam turun ke lantai hutan: bulan sabit, bintang, tiga lapis hutan cemara berkabut, kunang-kunang; digambar sekali ke bitmap setengah resolusi, satu `drawImage` per frame.
+- Kartu Forest (`ForestCard`): pelat berbentuk daun (sudut besar-kecil bersilang), gradien zamrud ke ultramarine gelap, tepi gradien 1dp, bingkai ganda hairline, daun pakis di sudut kanan-atas dan rasi bintang di sudut kiri-bawah (dua sprite dibake sekali per kepadatan layar, dipakai bersama semua kartu). Judul memakai serif sistem. Semua statis: tanpa blur, shader, font, dependency, atau animasi abadi.
+- `Design.kt`: nilai enum `FOREST` dan cabang `when` untuk kartu, bilah bawah, garis tepi atas, latar jendela, skema/bentuk/tipografi/warna status.
+- Laporan CI run 49 (Batch 1.1.0): ArchUnit, detekt, typed, lint (0 error), 234 tes, build lulus; SpotBugs 2 temuan di `NeoBake.kt`. `ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD` (baris 98): `totalBytes` di `object NeoBakery` = field static; pembukuan dipindah ke kelas instance `NeoBakeLedger` (perilaku sama). `SA_FIELD_SELF_COMPUTATION` (baris 0) tak bisa dilokalisasi dari sumber, tidak diubah, tetap NOT VERIFIED.
+- Tes: `ForestThemeTest` +13 (pilihan tema, kontras termasuk skenario terburuk di bawah ornamen, geometri deterministik), `NeoBakeTest` +5 (ledger). Target CI: 252 tes.
+- Belum dijalankan di CI dan belum diuji di perangkat. Sandbox tak punya Compose: hanya logika murni yang terkompilasi di sandbox.
+
 ## Batch 1.1.0
 - Adaptasi `Depth.kt` (Vidsize) ke tema NEO: mesin BAKE bayangan (`NeoBake.kt`). Pelat NEO statis dirender sekali ke bitmap di utas latar (2 utas, anggaran 32 MiB, maksimal 6 MB per bitmap), lalu tiap frame cukup satu `drawImage`. Kode gambar yang dibake sama dengan gambar langsung (`drawNeoSurface`), jadi tampilan identik; sebelum bitmap siap, saat peralihan tekan belum dibake, atau untuk pelat raksasa, gambar langsung tetap dipakai. Peralihan tekan = lebur dua bitmap (timbul dan cekung).
 - Alasan (frame metrics perangkat): NEO GPU 12,7 ms/frame vs Kaca 8,6 ms; relief NEO dijalankan ulang GPU tiap frame.

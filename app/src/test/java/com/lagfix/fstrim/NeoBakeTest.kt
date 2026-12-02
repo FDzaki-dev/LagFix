@@ -46,4 +46,57 @@ class NeoBakeTest {
         assertEquals(NeoFrame.DIRECT, neoFrameFor(true, 0.5f, restReady = true, wellReady = false))
         assertEquals(NeoFrame.DIRECT, neoFrameFor(true, 0.5f, restReady = false, wellReady = true))
     }
+
+    @Test
+    fun ledger_findReturnsSameInstanceAndTracksBytes() {
+        val ledger = NeoBakeLedger<String>(100L)
+        ledger.add("a", 40L, "A")
+        assertEquals("A", ledger.find("a"))
+        assertEquals(null, ledger.find("zzz"))
+        assertEquals(40L, ledger.usedBytes)
+        assertEquals(1, ledger.size)
+    }
+
+    @Test
+    fun ledger_evictsOldestUntilWithinBudget() {
+        val ledger = NeoBakeLedger<String>(100L)
+        ledger.add("a", 40L, "A")
+        ledger.add("b", 40L, "B")
+        ledger.add("c", 40L, "C")
+        assertEquals(null, ledger.find("a"))
+        assertEquals("B", ledger.find("b"))
+        assertEquals("C", ledger.find("c"))
+        assertEquals(80L, ledger.usedBytes)
+    }
+
+    @Test
+    fun ledger_recentlyFoundEntrySurvivesEviction() {
+        val ledger = NeoBakeLedger<String>(100L)
+        ledger.add("a", 40L, "A")
+        ledger.add("b", 40L, "B")
+        ledger.find("a")
+        ledger.add("c", 40L, "C")
+        assertEquals("A", ledger.find("a"))
+        assertEquals(null, ledger.find("b"))
+    }
+
+    @Test
+    fun ledger_reAddingSameKeyDoesNotDoubleCountBytes() {
+        val ledger = NeoBakeLedger<String>(100L)
+        ledger.add("a", 40L, "A1")
+        ledger.add("a", 30L, "A2")
+        assertEquals("A2", ledger.find("a"))
+        assertEquals(30L, ledger.usedBytes)
+        assertEquals(1, ledger.size)
+    }
+
+    @Test
+    fun ledger_oversizedEntryEvictsEverythingAndIsStillRegistered() {
+        val ledger = NeoBakeLedger<String>(100L)
+        ledger.add("a", 40L, "A")
+        ledger.add("big", 150L, "BIG")
+        assertEquals(null, ledger.find("a"))
+        assertEquals("BIG", ledger.find("big"))
+        assertEquals(150L, ledger.usedBytes)
+    }
 }

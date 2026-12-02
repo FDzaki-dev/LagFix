@@ -75,9 +75,44 @@ internal class NeoBakeSlot(val bytes: Long) {
     var image: ImageBitmap? by mutableStateOf(null)
 }
 
+/**
+ * Pembukuan slot bake: peta urutan-akses (LRU) + anggaran byte. Murni (tanpa Compose/utas), diuji unit. Hanya dipanggil
+ * dari utas utama (tak berkunci). Batch 1.2.0 (laporan CI run 49, SpotBugs `ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD`
+ * NeoBake.kt:98): keadaan dulu `private var` di `object NeoBakery` (= field static); kini field INSTANCE kelas ini.
+ */
+internal class NeoBakeLedger<T : Any>(private val budgetBytes: Long) {
+    private class Entry<T : Any>(val value: T, val bytes: Long)
+
+    private val map = LinkedHashMap<String, Entry<T>>(SLOT_CAPACITY, SLOT_LOAD_FACTOR, true)
+
+    /** Total byte slot yang masih terdaftar di peta. */
+    var usedBytes = 0L
+        private set
+
+    /** Jumlah slot yang masih terdaftar di peta. */
+    val size: Int get() = map.size
+
+    /** Nilai untuk [key] (dan menandainya baru dipakai), atau null bila belum/sudah dilepas. */
+    fun find(key: String): T? = map[key]?.value
+
+    /**
+     * Mendaftarkan [value] untuk [key]. Slot tertua dilepas dari peta sampai muat anggaran; hanya dilepas dari peta,
+     * pemilik yang masih hidup tetap memegang bitmap-nya.
+     */
+    fun add(key: String, bytes: Long, value: T) {
+        map.remove(key)?.let { usedBytes -= it.bytes }
+        val oldest = map.entries.iterator()
+        while (usedBytes + bytes > budgetBytes && oldest.hasNext()) {
+            usedBytes -= oldest.next().value.bytes
+            oldest.remove()
+        }
+        map[key] = Entry(value, bytes)
+        usedBytes += bytes
+    }
+}
+
 internal object NeoBakery {
-    private val slots = LinkedHashMap<String, NeoBakeSlot>(SLOT_CAPACITY, SLOT_LOAD_FACTOR, true)
-    private var totalBytes = 0L
+    private val ledger = NeoBakeLedger<NeoBakeSlot>(NEO_BAKE_BUDGET_BYTES)
     private val scope = CoroutineScope(
         SupervisorJob() + Executors.newFixedThreadPool(NEO_BAKE_THREADS) { runnable ->
             Thread(runnable, "neo-bake").apply {
@@ -92,15 +127,9 @@ internal object NeoBakery {
      * semua knob switch). `render` jalan di utas latar; gagal/OOM -> `image` tetap null (gambar langsung).
      */
     fun request(key: String, bytes: Long, render: () -> ImageBitmap): NeoBakeSlot {
-        slots[key]?.let { return it }
-        val oldest = slots.entries.iterator()
-        while (totalBytes + bytes > NEO_BAKE_BUDGET_BYTES && oldest.hasNext()) {
-            totalBytes -= oldest.next().value.bytes
-            oldest.remove() // hanya dilepas dari peta; pemilik yang masih hidup tetap memegang bitmap-nya
-        }
+        ledger.find(key)?.let { return it }
         val slot = NeoBakeSlot(bytes)
-        slots[key] = slot
-        totalBytes += bytes
+        ledger.add(key, bytes, slot)
         scope.launch { slot.image = runCatching(render).getOrNull() }
         return slot
     }

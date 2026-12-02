@@ -3,6 +3,7 @@
 Dipindah dari PROJECT_STATE.md pada Batch 1.0.6 (restrukturisasi). Hanya fakta terukur/terverifikasi; ringkasan perubahan per batch ada di CHANGELOG.md.
 
 ## CI (laporan-untuk-claude; RUN_NUMBER = counter workflow laporan, BUKAN versionCode)
+- Run 49 (commit 7d06f8c = Batch 1.1.0; 234 tes): ArchUnit 7 aturan 0, detekt 0, typed 0, lint 0 error (hint `GradleDependency` compose-bom 2026.11.01), tes lulus, build OK; SpotBugs 2 = `SA_FIELD_SELF_COMPUTATION` NeoBake.kt:0 + `ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD` NeoBake.kt:98 (field static `NeoBakery.totalBytes`).
 - Run 42 (Batch 1.0.0, commit 664c34a): ArchUnit 7 aturan 0 pelanggaran, SpotBugs 0, detekt 0, typed 0, 222 tes lulus, kompilator 0 peringatan, assembleDebug OK; lint 4 error = 3 `UnusedAttribute` pada `widget_lagfix_slim_info.xml` (targetCellWidth/targetCellHeight/previewLayout API 31+) + `NewerVersionAvailable` mockito-core 5.25.0.
 - Run 43 (Batch 1.0.1, commit 4d8c862): hijau penuh, lint 0 error (sisa hint informational `GradleDependency` compose-bom 2026.11.01).
 - Run 44 (Batch 1.0.2, commit 09ac85f): hijau penuh, lint 0 error.
