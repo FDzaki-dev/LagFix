@@ -1,5 +1,13 @@
 # Changelog
 
+## Batch 1.1.0
+- Adaptasi `Depth.kt` (Vidsize) ke tema NEO: mesin BAKE bayangan (`NeoBake.kt`). Pelat NEO statis dirender sekali ke bitmap di utas latar (2 utas, anggaran 32 MiB, maksimal 6 MB per bitmap), lalu tiap frame cukup satu `drawImage`. Kode gambar yang dibake sama dengan gambar langsung (`drawNeoSurface`), jadi tampilan identik; sebelum bitmap siap, saat peralihan tekan belum dibake, atau untuk pelat raksasa, gambar langsung tetap dipakai. Peralihan tekan = lebur dua bitmap (timbul dan cekung).
+- Alasan (frame metrics perangkat): NEO GPU 12,7 ms/frame vs Kaca 8,6 ms; relief NEO dijalankan ulang GPU tiap frame.
+- Pita bayangan asli dipulihkan (kartu 8+5, kontrol 6+4, knob 5+3, relief cekung 10 goresan): pengurangan Batch 1.0.5 dibatalkan karena goresan kini hanya ongkos CPU sekali.
+- Laporan CI run 48 (Batch 1.0.6): ArchUnit, SpotBugs, 229 tes, build, lint 0 error lulus; detekt dan typed melaporkan `captureRaw` kompleksitas 15 (batas 14) akibat `.also` pada 1.0.6. Dihapus, ditambah penghapusan `logBytes = r.bytes` yang redundan.
+- Tes: `NeoBakeTest` +5 (jangkauan bayangan, margin bitmap, pemilih bingkai). Target CI: 234 tes.
+- Belum dijalankan di CI dan belum diuji di perangkat. Sandbox tidak punya Compose, jadi kompilasi `NeoBake.kt` dan `NeoTheme.kt` baru terbukti di CI.
+
 ## Batch 1.0.6
 - Laporan CI run 47 (229 tes): ArchUnit, SpotBugs, tes, build APK, dan lint (0 error) lulus. detekt melaporkan dua temuan dari saringan `LogLineTee` (Batch 1.0.3): `captureRaw` terlalu panjang (66 > 60 baris) dan konstruktor `RawOutcome` kelebihan parameter (8).
 - Perbaikan di `LogcatSnapshot.kt`: hasil saringan dipindah dari dua field `RawOutcome` ke `CopyResult.filtered` (`TeeLines`), sehingga `RawOutcome` kembali 6 parameter; `captureRaw` dipangkas menjadi 59 baris kode; `LogLineTee.finish()` menjadi `result()` yang mengembalikan `TeeLines`. Perilaku tidak berubah. `LogLineTeeTest` mengikuti `result()`.

@@ -6,6 +6,7 @@ Dipindah dari PROJECT_STATE.md pada Batch 1.0.6 (restrukturisasi). Hanya fakta t
 - Run 42 (Batch 1.0.0, commit 664c34a): ArchUnit 7 aturan 0 pelanggaran, SpotBugs 0, detekt 0, typed 0, 222 tes lulus, kompilator 0 peringatan, assembleDebug OK; lint 4 error = 3 `UnusedAttribute` pada `widget_lagfix_slim_info.xml` (targetCellWidth/targetCellHeight/previewLayout API 31+) + `NewerVersionAvailable` mockito-core 5.25.0.
 - Run 43 (Batch 1.0.1, commit 4d8c862): hijau penuh, lint 0 error (sisa hint informational `GradleDependency` compose-bom 2026.11.01).
 - Run 44 (Batch 1.0.2, commit 09ac85f): hijau penuh, lint 0 error.
+- Run 48 (commit 5ab759f = Batch 1.0.6; 229 tes): ArchUnit 0, SpotBugs 0, tes lulus, build OK, lint 0 error; detekt + typed 1 temuan `CyclomaticComplexMethod` `captureRaw` (15 > 14) akibat `.also { proc = it }` yang saya tambahkan di 1.0.6 (LongMethod dan LongParameterList run 47 sudah hilang); diperbaiki di Batch 1.1.0.
 - Run 47 (commit 881cfa6; 229 tes): ArchUnit 0, SpotBugs 0, tes lulus, build OK, lint 0 error; detekt `LongMethod` `captureRaw` (66 > 60) + typed `LongParameterList` `RawOutcome` (8 parameter) — keduanya dari `LogLineTee` Batch 1.0.3; diperbaiki di Batch 1.0.6.
 
 ## Perangkat (Infinix X6850, SDK 36)

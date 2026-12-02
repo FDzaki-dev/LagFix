@@ -505,10 +505,10 @@ object LogcatSnapshot {
                 // v189: byte logcat yg SUDAH tertulis walau dump galat/dihentikan
                 val counted = CountingStream(lineTee)
                 try {
-                    val p = shizukuProcess(RAW_CMD).also { proc = it }
+                    val p = shizukuProcess(RAW_CMD)
+                    proc = p
                     dog = ProcessWatchdog(p, RAW_TIMEOUT_MS)
                     val r = p.inputStream.use { copyCapped(it, counted, RAW_CAP_BYTES) }
-                    logBytes = r.bytes
                     truncated = r.truncated
                     if (r.truncated) {
                         runCatching { p.destroy() }

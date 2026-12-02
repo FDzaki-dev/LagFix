@@ -1,0 +1,174 @@
+package com.lagfix.fstrim
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.inset
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.launch
+import java.util.concurrent.Executors
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.roundToInt
+
+/*
+ * Batch 1.1.0 (perintah user: adaptasi maksimal `Depth.kt` Vidsize "BAKE"). Data perangkat (frame metrics): tema NEO
+ * GPU 12,7 ms/frame vs Kaca 8,6 ms; sebabnya relief NEO (14-26 goresan bayangan + gradien + bevel per pelat) dijalankan
+ * ULANG oleh GPU tiap frame. Kini pelat statis dirender SEKALI ke bitmap di utas latar (CPU), lalu tiap frame cukup
+ * 1 `drawImage` (quad bertekstur). Kode yang dibake = kode gambar langsung yang sama (`drawNeoSurface`), jadi tampilan
+ * identik; sebelum bake siap, saat peralihan tekan belum dibake, atau untuk pelat raksasa, gambar langsung dipakai.
+ */
+
+/** Batas ukuran satu bitmap bake (byte); lebih besar -> gambar langsung. */
+private const val NEO_BAKE_MAX_BYTES = 6_000_000L
+
+/** Anggaran total slot bake di peta (byte); yang tertua dilepas dari peta (bitmap tetap hidup di pemiliknya). */
+private const val NEO_BAKE_BUDGET_BYTES = 32L * 1024L * 1024L
+
+/** Jumlah utas bake: layar Beranda/Pengaturan meminta belasan slot berbeda sekaligus. */
+private const val NEO_BAKE_THREADS = 2
+
+/** Ambang pemilihan bingkai: d <= REST -> timbul penuh, d >= WELL -> cekung penuh, di antaranya -> lebur dua bitmap. */
+private const val NEO_REST_EDGE = 0.01f
+private const val NEO_WELL_EDGE = 0.99f
+
+/** Ruang tambahan (px) di tepi bitmap agar anti-alias pita terluar tak terpotong. */
+private const val NEO_BAKE_PAD_PX = 2
+
+private const val BYTES_PER_PIXEL = 4L
+private const val SLOT_CAPACITY = 64
+private const val SLOT_LOAD_FACTOR = 0.75f
+
+/** Jangkauan bayangan satu lapis (dp) ke LUAR tepi elemen: pita terluar (blur + spread) + geseran terjauh (dx/dy). */
+internal fun neoShadowReachDp(spec: ShadowSpec): Float =
+    maxOf(0f, spec.blur.value + spec.spread.value) + maxOf(abs(spec.dx.value), abs(spec.dy.value))
+
+/** Margin bitmap bake (px) untuk satu tingkat: jangkauan terluas ambient/kontak pada kepadatan layar [density]. */
+internal fun neoBakeMarginPx(level: NeoLevel, density: Float): Int =
+    ceil(maxOf(neoShadowReachDp(level.ambient), neoShadowReachDp(level.contact)) * density).toInt() + NEO_BAKE_PAD_PX
+
+/** Bingkai yang digambar tiap frame: langsung (GPU), satu bitmap, atau lebur timbul+cekung. */
+internal enum class NeoFrame { DIRECT, REST, WELL, BLEND }
+
+/** Murni (diuji unit): memilih bingkai dari kedalaman [d] (0 timbul .. 1 cekung) dan kesiapan bitmap. */
+internal fun neoFrameFor(bakeable: Boolean, d: Float, restReady: Boolean, wellReady: Boolean): NeoFrame = when {
+    !bakeable -> NeoFrame.DIRECT
+    d <= NEO_REST_EDGE && restReady -> NeoFrame.REST
+    d >= NEO_WELL_EDGE && wellReady -> NeoFrame.WELL
+    d > NEO_REST_EDGE && d < NEO_WELL_EDGE && restReady && wellReady -> NeoFrame.BLEND
+    else -> NeoFrame.DIRECT
+}
+
+/** Wadah hasil bake; `image` adalah state Compose sehingga gambar elemen otomatis beralih begitu bitmap siap. */
+internal class NeoBakeSlot(val bytes: Long) {
+    var image: ImageBitmap? by mutableStateOf(null)
+}
+
+internal object NeoBakery {
+    private val slots = LinkedHashMap<String, NeoBakeSlot>(SLOT_CAPACITY, SLOT_LOAD_FACTOR, true)
+    private var totalBytes = 0L
+    private val scope = CoroutineScope(
+        SupervisorJob() + Executors.newFixedThreadPool(NEO_BAKE_THREADS) { runnable ->
+            Thread(runnable, "neo-bake").apply {
+                priority = Thread.NORM_PRIORITY - 1
+                isDaemon = true
+            }
+        }.asCoroutineDispatcher()
+    )
+
+    /**
+     * Hanya dari utas utama (peta tak berkunci). [key]: elemen berukuran/tingkat/warna sama BERBAGI satu bitmap (mis.
+     * semua knob switch). `render` jalan di utas latar; gagal/OOM -> `image` tetap null (gambar langsung).
+     */
+    fun request(key: String, bytes: Long, render: () -> ImageBitmap): NeoBakeSlot {
+        slots[key]?.let { return it }
+        val oldest = slots.entries.iterator()
+        while (totalBytes + bytes > NEO_BAKE_BUDGET_BYTES && oldest.hasNext()) {
+            totalBytes -= oldest.next().value.bytes
+            oldest.remove() // hanya dilepas dari peta; pemilik yang masih hidup tetap memegang bitmap-nya
+        }
+        val slot = NeoBakeSlot(bytes)
+        slots[key] = slot
+        totalBytes += bytes
+        scope.launch { slot.image = runCatching(render).getOrNull() }
+        return slot
+    }
+}
+
+/** Menggambar [block] (lokal 0..w, 0..h) ke bitmap (w + 2*margin) x (h + 2*margin); `size` di dalam = ukuran elemen. */
+internal fun bakeNeoBitmap(
+    width: Int,
+    height: Int,
+    margin: Int,
+    density: Density,
+    block: DrawScope.() -> Unit
+): ImageBitmap {
+    val image = ImageBitmap(width + 2 * margin, height + 2 * margin)
+    val bounds = Size(image.width.toFloat(), image.height.toFloat())
+    CanvasDrawScope().draw(density, LayoutDirection.Ltr, Canvas(image), bounds) {
+        inset(margin.toFloat()) { block() }
+    }
+    return image
+}
+
+/**
+ * Penggambar permukaan NEO per ukuran (dibangun di `drawWithCache`): memilih bitmap bake timbul/cekung atau gambar
+ * langsung ([drawNeoSurface]) tiap frame. Slot diminta LAZY: pelat timbul statis membake 1 bitmap, sumur 1 bitmap,
+ * pelat yang bisa ditekan 2 (peralihan = lebur dua bitmap, murah).
+ */
+internal class NeoSurfaceBaker(
+    density: Density,
+    size: Size,
+    radius: Dp,
+    private val level: NeoLevel,
+    private val raised: NeoFill,
+    private val sunk: NeoFill
+) {
+    private val w = size.width
+    private val h = size.height
+    private val r = with(density) { radius.toPx() }
+    private val wi = w.roundToInt()
+    private val hi = h.roundToInt()
+    private val margin = neoBakeMarginPx(level, density.density)
+    private val bytes = (wi + 2L * margin) * (hi + 2L * margin) * BYTES_PER_PIXEL
+    private val bakeable = wi > 0 && hi > 0 && bytes <= NEO_BAKE_MAX_BYTES
+    private val snapshot = Density(density.density, density.fontScale)
+    private val keyBase = "$wi:$hi:${r.roundToInt()}:${level.ordinal}:${snapshot.density}:" +
+        listOf(raised.top, raised.bottom, sunk.top, sunk.bottom).joinToString(",") { it.value.toString() }
+    private val restSlot by lazy(LazyThreadSafetyMode.NONE) { slotFor(well = false) }
+    private val wellSlot by lazy(LazyThreadSafetyMode.NONE) { slotFor(well = true) }
+
+    private fun slotFor(well: Boolean): NeoBakeSlot {
+        return NeoBakery.request((if (well) "W:" else "R:") + keyBase, bytes) {
+            bakeNeoBitmap(wi, hi, margin, snapshot) { drawNeoSurface(r, level, raised, sunk, if (well) 1f else 0f) }
+        }
+    }
+
+    /** Dipanggil di fase gambar. [depth] 0 = timbul .. 1 = cekung (dibaca dari State animasi). */
+    fun draw(scope: DrawScope, depth: Float) {
+        val d = depth.coerceIn(0f, 1f)
+        val restImage = if (bakeable && d < NEO_WELL_EDGE) restSlot.image else null
+        val wellImage = if (bakeable && d > NEO_REST_EDGE) wellSlot.image else null
+        val at = Offset(-margin.toFloat(), -margin.toFloat())
+        when (neoFrameFor(bakeable, d, restImage != null, wellImage != null)) {
+            NeoFrame.REST -> scope.drawImage(checkNotNull(restImage), at)
+            NeoFrame.WELL -> scope.drawImage(checkNotNull(wellImage), at)
+            NeoFrame.BLEND -> {
+                scope.drawImage(checkNotNull(restImage), at, alpha = 1f - d)
+                scope.drawImage(checkNotNull(wellImage), at, alpha = d)
+            }
+            NeoFrame.DIRECT -> scope.drawNeoSurface(r, level, raised, sunk, d)
+        }
+    }
+}
