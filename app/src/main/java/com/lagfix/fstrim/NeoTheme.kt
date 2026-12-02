@@ -252,18 +252,18 @@ internal class ShadowSpec(val dx: Dp, val dy: Dp, val blur: Dp, val spread: Dp, 
 /** Tingkat ketinggian pelat: kartu (tinggi), kontrol (tombol/chip), knob (kecil). `relief` = skala kedalaman sumur. */
 internal enum class NeoLevel(val ambient: ShadowSpec, val contact: ShadowSpec, val relief: Float) {
     CARD(
-        ShadowSpec(8.dp, 10.dp, 16.dp, (-5).dp, 0.50f, 8),
-        ShadowSpec(2.5.dp, 3.5.dp, 5.dp, (-1).dp, 0.55f, 5),
+        ShadowSpec(8.dp, 10.dp, 16.dp, (-5).dp, 0.50f, 5),
+        ShadowSpec(2.5.dp, 3.5.dp, 5.dp, (-1).dp, 0.55f, 3),
         1f
     ),
     CONTROL(
-        ShadowSpec(4.dp, 5.dp, 9.dp, (-3).dp, 0.45f, 6),
-        ShadowSpec(1.5.dp, 2.dp, 3.dp, (-0.5).dp, 0.50f, 4),
+        ShadowSpec(4.dp, 5.dp, 9.dp, (-3).dp, 0.45f, 4),
+        ShadowSpec(1.5.dp, 2.dp, 3.dp, (-0.5).dp, 0.50f, 3),
         0.8f
     ),
     KNOB(
-        ShadowSpec(2.dp, 3.dp, 5.dp, (-1.5).dp, 0.45f, 5),
-        ShadowSpec(1.dp, 1.5.dp, 2.dp, 0.dp, 0.50f, 3),
+        ShadowSpec(2.dp, 3.dp, 5.dp, (-1.5).dp, 0.45f, 3),
+        ShadowSpec(1.dp, 1.5.dp, 2.dp, 0.dp, 0.50f, 2),
         0.8f
     )
 }
@@ -277,8 +277,12 @@ private val InsetShiftX = 2.5.dp
 private val InsetShiftY = 3.dp
 private val LipWidth = 1.2.dp
 private val NavShadowReach = 14.dp
-private const val INSET_STEPS = 10
-private const val INSET_STEP_ALPHA = 0.075f
+// Batch 1.0.5 (frame metrics perangkat: NEO GPU 12,7 ms/frame vs Kaca 8,6 ms; frame > 16,7 ms 90,7% vs 18,4%):
+// pita bayangan dikurangi (kartu 8+5 -> 5+3, kontrol 6+4 -> 4+3, knob 5+3 -> 3+2) dan relief cekung 10 -> 6 goresan
+// (alpha per goresan dinaikkan agar kepekatan tepi sama: 1-(1-0,12)^6 = 0,54 ~ 1-(1-0,075)^10 = 0,54).
+// Konsekuensi: jenjang bayangan sedikit lebih kasar.
+private const val INSET_STEPS = 6
+private const val INSET_STEP_ALPHA = 0.12f
 
 /**
  * Alpha tiap PITA bayangan, dari pita TERDALAM (indeks 0) ke terluar. Pita i (1 = terdalam) membentang sampai jarak
