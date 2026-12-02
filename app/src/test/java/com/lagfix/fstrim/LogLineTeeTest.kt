@@ -23,7 +23,7 @@ class LogLineTeeTest {
             tee.write(bytes, i, n)
             i += n
         }
-        tee.finish()
+        tee.result()
         return tee to sink
     }
 

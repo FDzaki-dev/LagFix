@@ -54,6 +54,9 @@ private const val TEE_APP_MAX = 300 // sama dgn `tail -n 300` ringkasan lama
 private const val TEE_MAX_LINE_BYTES = 16 * 1024 // baris > batas dipotong (baris logcat normal <= 5 KiB)
 private const val NEWLINE: Byte = 10
 
+/** Hasil saringan satu-pass [LogLineTee]: baris fstrim & peristiwa app (urut lama -> baru). */
+internal class TeeLines(val fstrim: List<String>, val app: List<String>)
+
 /** Hasil saringan [LogLineTee] -> (teks, jumlah baris) seperti `section()`. */
 private fun teeSection(lines: List<String>): Pair<String, Int> =
     if (lines.isEmpty()) {
@@ -68,7 +71,7 @@ private fun teeSection(lines: List<String>): Pair<String, Int> =
  * membebani perangkat): penerus [OutputStream] yang meneruskan SEMUA byte ke [inner] (zip dump mentah, tak
  * berubah) sambil menyaring baris yang lewat — pola sama dgn `grep -Ei` ringkasan lama — dan menyimpan [fstrimMax]
  * / [appMax] baris COCOK terakhir. Satu kali baca buffer, nol pass logcat tambahan. Baris > [TEE_MAX_LINE_BYTES]
- * dipotong. Panggil [finish] sesudah byte terakhir (baris tanpa newline di ujung).
+ * dipotong. Panggil [result] sesudah byte terakhir (baris tanpa newline di ujung).
  */
 internal class LogLineTee(
     private val inner: OutputStream,
@@ -103,8 +106,11 @@ internal class LogLineTee(
 
     override fun close() = inner.close()
 
-    /** Proses sisa baris terakhir yang tak berakhir newline. */
-    fun finish() = endLine()
+    /** Proses sisa baris terakhir (tanpa newline) lalu serahkan hasil saringan. Panggil sesudah byte terakhir. */
+    fun result(): TeeLines {
+        endLine()
+        return TeeLines(fstrimLines, appLines)
+    }
 
     private fun feed(b: ByteArray, off: Int, count: Int) {
         var start = off
@@ -193,7 +199,7 @@ private fun exitReasonName(r: Int): String = when (r) {
     else -> "reason#$r"
 }
 
-internal data class CopyResult(val bytes: Long, val truncated: Boolean)
+internal data class CopyResult(val bytes: Long, val truncated: Boolean, val filtered: TeeLines? = null)
 
 /**
  * Salin [input] ke [output] secara streaming (buffer tetap, TIDAK memuat seluruh isi ke memori)
@@ -420,7 +426,7 @@ object LogcatSnapshot {
         sb.append(section("logcat -d -v threadtime -b system 2>&1 | head -n 3").first).append('\n')
 
         sb.append("\n== Jejak fstrim oleh sistem (logcat; boot = 'Running fstrim idle maintenance') ==\n")
-        val f = raw?.fstrimLines?.let(::teeSection) ?: section(
+        val f = raw?.log?.filtered?.fstrim?.let(::teeSection) ?: section(
             "logcat -d -v threadtime $BUFFERS 2>&1 | grep -Ei '$PATTERN_FSTRIM' | " +
                 "grep -vi '$PATTERN_FSTRIM_EXCLUDE' | tail -n 80"
         )
@@ -444,7 +450,7 @@ object LogcatSnapshot {
         sb.append(
             "\n== Logcat terkait LagFix, hanya baris peristiwa (300 baris terakhir; versi lengkap ada di zip) ==\n"
         )
-        val a = raw?.appLines?.let(::teeSection) ?: section(
+        val a = raw?.log?.filtered?.app?.let(::teeSection) ?: section(
             "logcat -d -v threadtime $BUFFERS 2>&1 | grep -Ei '$PATTERN_APP_SCOPE' | " +
                 "grep -Ei '$PATTERN_APP_EVENT' | tail -n 300"
         )
@@ -466,9 +472,7 @@ object LogcatSnapshot {
         val zipBytes: Long,
         val log: CopyResult,
         val exit: Int?,
-        val error: String?,
-        val fstrimLines: List<String>? = null, // Batch 1.0.3: hasil saringan satu-pass; null = pakai pipeline shell
-        val appLines: List<String>? = null
+        val error: String?
     )
 
     private fun describeRaw(r: RawOutcome?, ready: Boolean): String = when {
@@ -487,7 +491,7 @@ object LogcatSnapshot {
         var truncated = false
         var exit: Int? = null
         var shellError: String? = null
-        var tee: LogLineTee? = null // Batch 1.0.3: saringan ringkasan dlm SATU pass dump (lihat LogLineTee)
+        var filtered: TeeLines? = null // Batch 1.0.3: saringan ringkasan dlm SATU pass dump; null = pakai shell
         return try {
             val written = writeRawZip(app, name) { zip ->
                 logBytes = 0L // fill bisa dijalankan ulang (fallback) -> mulai dari nol
@@ -498,12 +502,10 @@ object LogcatSnapshot {
                 var proc: Process? = null // v170: SELALU dibereskan di `finally` (normal, terpotong, galat zip)
                 var dog: ProcessWatchdog? = null // v189: batas waktu dump
                 val lineTee = LogLineTee(zip)
-                tee = lineTee
                 // v189: byte logcat yg SUDAH tertulis walau dump galat/dihentikan
                 val counted = CountingStream(lineTee)
                 try {
-                    val p = shizukuProcess(RAW_CMD)
-                    proc = p
+                    val p = shizukuProcess(RAW_CMD).also { proc = it }
                     dog = ProcessWatchdog(p, RAW_TIMEOUT_MS)
                     val r = p.inputStream.use { copyCapped(it, counted, RAW_CAP_BYTES) }
                     logBytes = r.bytes
@@ -519,7 +521,6 @@ object LogcatSnapshot {
                     runCatching { zip.write("\n[ERROR dump: $failure]\n".toByteArray(Charsets.UTF_8)) }
                 } finally {
                     dog?.cancel()
-                    lineTee.finish()
                     if (dog?.timedOut == true) {
                         val earlier = shellError?.let { "; $it" }.orEmpty()
                         shellError = "Waktu habis $RAW_TIMEOUT_MS ms (dump dihentikan)$earlier"
@@ -527,6 +528,8 @@ object LogcatSnapshot {
                     logBytes = counted.count
                     proc?.let { BoundedShell.release(it) } // sesudah kode keluar dibaca (urutan penting, v135)
                 }
+                // Saringan HANYA dari dump utuh (tak galat/terpotong/habis waktu); selain itu ringkasan memakai shell.
+                filtered = lineTee.takeIf { shellError == null && !truncated && logBytes > 0L }?.result()
                 zip.closeEntry()
                 val meta = "Dump mentah LagFix (v86)\nWaktu: ${stamp(now)} (zona app " +
                     "${formatUtcOffset(TimeZone.getDefault().getOffset(now))})\nPerintah: $RAW_CMD\n" +
@@ -537,14 +540,8 @@ object LogcatSnapshot {
                 zip.write(meta.toByteArray(Charsets.UTF_8))
                 zip.closeEntry()
             }
-            // Saringan dipakai HANYA bila dump utuh (tak terpotong/galat/habis waktu); selain itu: shell.
-            val usable = shellError == null && !truncated && logBytes > 0L
-            val filtered = tee?.takeIf { usable }
-            RawOutcome(
-                name, written.where, written.zipBytes, CopyResult(logBytes, truncated), exit, shellError,
-                fstrimLines = filtered?.fstrimLines,
-                appLines = filtered?.appLines
-            )
+            val log = CopyResult(logBytes, truncated, filtered)
+            RawOutcome(name, written.where, written.zipBytes, log, exit, shellError)
         } catch (e: Throwable) {
             val err = "${e.javaClass.simpleName}: ${e.message ?: "null"}".take(ERR_MAX_SHELL)
             RawOutcome(name, "-", 0L, CopyResult(logBytes, truncated), exit, err)

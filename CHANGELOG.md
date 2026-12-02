@@ -1,5 +1,11 @@
 # Changelog
 
+## Batch 1.0.6
+- Laporan CI run 47 (229 tes): ArchUnit, SpotBugs, tes, build APK, dan lint (0 error) lulus. detekt melaporkan dua temuan dari saringan `LogLineTee` (Batch 1.0.3): `captureRaw` terlalu panjang (66 > 60 baris) dan konstruktor `RawOutcome` kelebihan parameter (8).
+- Perbaikan di `LogcatSnapshot.kt`: hasil saringan dipindah dari dua field `RawOutcome` ke `CopyResult.filtered` (`TeeLines`), sehingga `RawOutcome` kembali 6 parameter; `captureRaw` dipangkas menjadi 59 baris kode; `LogLineTee.finish()` menjadi `result()` yang mengembalikan `TeeLines`. Perilaku tidak berubah. `LogLineTeeTest` mengikuti `result()`.
+- Restrukturisasi `PROJECT_STATE.md`: urutan baru RESUME POINT, risiko terbuka, constraint aktif, identitas proyek, ATURAN BATCH TETAP (verbatim), arsip. Bukti terukur Batch 1.0.0-1.0.5 (CI, perangkat, frame metrics) dipindah ke `docs/archive/BUKTI_batch-1.0.0-1.0.5.md`.
+- Belum dijalankan di CI (detekt dan typed untuk 1.0.6 belum terbukti).
+
 ## Batch 1.0.5
 - Frame metrics perangkat (120 Hz, anggaran 8,3 ms): tema NEO rata-rata 22,3 ms/frame dengan GPU 12,7 ms dan 90,7% frame lebih dari 16,7 ms; tema Kaca 17,2 ms dengan GPU 8,6 ms dan 18,4% frame lebih dari 16,7 ms. Selisih sekitar 4,1 ms GPU per frame. Kedua tema tetap melewati anggaran 120 Hz, dan ekor p99 (sekitar 62-65 ms) sama di keduanya.
 - Pengurangan beban NEO (`NeoTheme.kt`, konstanta saja): pita bayangan kartu 8+5 menjadi 5+3, kontrol 6+4 menjadi 4+3, knob 5+3 menjadi 3+2; goresan relief cekung 10 menjadi 6 dengan alpha per goresan 0,075 menjadi 0,12 (kepekatan tepi sama, sekitar 0,54). Jenjang bayangan sedikit lebih kasar.
