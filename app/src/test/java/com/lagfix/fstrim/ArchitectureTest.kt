@@ -19,16 +19,17 @@ private const val MAX_DETAIL_CHARS = 220
 private val NON_COMPOSE_FILES = listOf(
     "AppLinks", "BootReceiver", "BootTrimSetting", "BoundedShell", "CatchJournal", "CrashLogger", "DiagJournal",
     "FstrimExecutor", "KillCatcher", "LagFixApp", "LagFixSlimWidgetProvider", "LagFixTileService",
-    "LagFixWidgetProvider", "LeaveStop", "LogBuffer", "LogcatSnapshot", "OwnLogcat", "PersistentTrimService",
-    "Prefs", "ProcessCatcher", "RecentsExclusion", "ReleaseRef", "SilentInstallResult", "SilentInstaller",
-    "TimeFormat", "TrimWorker", "UpdateChecker", "UpdateHttp", "UpdateWebFallback", "VendorSettings",
+    "LagFixWidgetProvider", "LeaveStop", "LogBuffer", "LogTailSpool", "LogcatSnapshot", "OwnLogcat",
+    "PersistentTrimService", "Prefs", "ProcessCatcher", "RecentsExclusion", "ReleaseRef", "SilentInstallResult",
+    "SilentInstaller", "TimeFormat", "TrimWorker", "UpdateChecker", "UpdateHttp", "UpdateWebFallback",
+    "VendorSettings",
 )
 
 // Berkas logika inti: tak memakai simbol apa pun dari berkas UI di bawah (pemeriksaan kode tanpa komentar, v148).
 // Servis/widget/tile (PersistentTrimService, LagFixWidgetProvider, ...) SENGAJA tak termasuk: membuka MainActivity.
 private val UI_FREE_CORE_FILES = listOf(
     "AppLinks", "BootTrimSetting", "BoundedShell", "CatchJournal", "CrashLogger", "DiagJournal", "FstrimExecutor",
-    "KillCatcher", "LeaveStop", "LogBuffer", "LogcatSnapshot", "OwnLogcat", "Prefs", "ProcessCatcher",
+    "KillCatcher", "LeaveStop", "LogBuffer", "LogTailSpool", "LogcatSnapshot", "OwnLogcat", "Prefs", "ProcessCatcher",
     "RecentsExclusion", "ReleaseRef", "SilentInstallResult", "SilentInstaller", "TimeFormat", "TrimWorker",
     "UpdateChecker", "UpdateHttp", "UpdateWebFallback", "VendorSettings",
 )
@@ -171,5 +172,15 @@ class ArchitectureTest {
         }
         assertTrue("com.lagfix.fstrim.SilentInstaller\$install\$1".matches(core))
         assertFalse("com.lagfix.fstrim.SilentInstallerX".matches(core))
+    }
+
+    @Test
+    fun coreLists_coverLogTailSpool() {
+        val core = Regex(classesOf(UI_FREE_CORE_FILES))
+        val nonCompose = Regex(classesOf(NON_COMPOSE_FILES))
+        listOf("LogTailSpool", "LogTailSpoolKt", "LogTailSpool\$Segment").forEach {
+            assertTrue(it, "com.lagfix.fstrim.$it".matches(core))
+            assertTrue(it, "com.lagfix.fstrim.$it".matches(nonCompose))
+        }
     }
 }

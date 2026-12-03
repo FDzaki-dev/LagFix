@@ -160,6 +160,21 @@ class LogcatSnapshotTest {
     }
 
     @Test
+    fun feedback_droppedOldest_isReportedOnlyWhenNonZero() {
+        val full = SnapshotSummary(true, 0, 0, 0, "a.zip", 1L, 2L).feedback()
+        assertTrue(!full.contains("DIBUANG"))
+        val cut = SnapshotSummary(true, 0, 0, 0, "a.zip", 1L, 2L, rawDroppedBytes = 5L * 1024L * 1024L).feedback()
+        assertTrue(cut.contains("5.0 MiB tertua DIBUANG"))
+        assertTrue(!cut.contains("TERPOTONG"))
+    }
+
+    @Test
+    fun zipLogBudget_staysUnderUploadLimitWithMargin() {
+        assertTrue(LogcatSnapshot.ZIP_LOG_BUDGET_BYTES <= 25_000_000L)
+        assertTrue(LogcatSnapshot.ZIP_LOG_BUDGET_BYTES >= 10L * 1024L * 1024L)
+    }
+
+    @Test
     fun feedback_rawFailure_isNeverHidden() {
         val m = SnapshotSummary(true, 1, 1, 1, rawError = "IOException: disk penuh").feedback()
         assertTrue(m.contains("Dump mentah GAGAL"))
