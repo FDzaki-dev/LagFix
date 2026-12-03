@@ -10,14 +10,14 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.Random
 
-/** Batch 1.3.1: ekor logcat berbatas ukuran terkompres (murni JVM): urutan, baris utuh, anggaran, pembersihan. */
+/** Batch 1.3.1/1.3.2: ekor logcat berbatas ukuran MENTAH (murni JVM): urutan, baris utuh, anggaran, pembersihan. */
 class LogTailSpoolTest {
     @get:Rule
     val tmp = TemporaryFolder()
 
     private fun spoolDir() = File(tmp.root, "spool")
 
-    /** Baris bergaya logcat dgn isi acak (sulit dikompres) supaya anggaran terkompres benar-benar tercapai. */
+    /** Baris bergaya logcat dgn isi acak supaya tiap baris unik (urutan & potongan awal bisa diverifikasi). */
     private fun lines(count: Int, seed: Long = 7L): String {
         val rnd = Random(seed)
         return (1..count).joinToString("") { i ->
@@ -64,12 +64,12 @@ class LogTailSpoolTest {
     }
 
     @Test
-    fun overBudget_packedSizeStaysWithinBudget() {
+    fun overBudget_keptSizeStaysWithinBudget() {
         val text = lines(20_000)
         val budget = 60L * 1024L
         val (spool, _) = spoolOf(text.toByteArray(), budget = budget, segment = 16L * 1024L)
-        assertTrue(spool.keptPackedBytes <= budget)
-        assertTrue(spool.keptPackedBytes > 0L)
+        assertTrue(spool.keptBytes <= budget)
+        assertTrue(spool.keptBytes > 0L)
         spool.close()
     }
 
@@ -115,7 +115,7 @@ class LogTailSpoolTest {
     @Test
     fun create_wipesStaleSegmentsButNotOtherFiles() {
         spoolDir().mkdirs()
-        val stale = File(spoolDir(), "seg_00001.gz").apply { writeText("sisa") }
+        val stale = File(spoolDir(), "seg_00001.log").apply { writeText("sisa") }
         val other = File(spoolDir(), "bukan_segmen.txt").apply { writeText("tetap") }
         val spool = LogTailSpool(spoolDir(), 1_000L, 100L)
         assertFalse(stale.exists())
@@ -136,6 +136,31 @@ class LogTailSpoolTest {
         assertEquals(1, seen.size)
         assertTrue(seen[0].contains("Running fstrim idle maintenance"))
         assertFalse(out.toString(Charsets.UTF_8.name()).contains("fstrim idle maintenance"))
+        spool.close()
+    }
+
+    @Test
+    fun copyTo_isRepeatable_sameBytesAndSameDroppedCount() {
+        val text = lines(20_000)
+        val spool = LogTailSpool(spoolDir(), 60L * 1024L, 16L * 1024L)
+        spool.write(text.toByteArray(), 0, text.toByteArray().size)
+        val first = ByteArrayOutputStream().also { spool.copyTo(it) }
+        val droppedAfterFirst = spool.droppedBytes
+        val second = ByteArrayOutputStream().also { spool.copyTo(it) }
+        assertTrue(droppedAfterFirst > 0L)
+        assertEquals(droppedAfterFirst, spool.droppedBytes)
+        assertEquals(first.toString(Charsets.UTF_8.name()), second.toString(Charsets.UTF_8.name()))
+        assertEquals(text.toByteArray().size.toLong(), spool.droppedBytes + second.size())
+        spool.close()
+    }
+
+    @Test
+    fun output_isPlainRawTail_noGzipNoMarkers() {
+        val text = lines(20_000)
+        val (spool, copy) = spoolOf(text.toByteArray(), budget = 60L * 1024L, segment = 16L * 1024L)
+        assertTrue(text.endsWith(copy)) // persis ekor mentah: tak ada kompresi, tak ada marker tambahan
+        assertTrue(copy.startsWith("12-03 06:")) // dimulai di awal baris utuh
+        assertTrue(copy.toByteArray().size <= 60L * 1024L)
         spool.close()
     }
 }

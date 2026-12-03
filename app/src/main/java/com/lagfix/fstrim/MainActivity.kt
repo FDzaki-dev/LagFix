@@ -1022,10 +1022,11 @@ private fun LogReaderCard(ctx: Context, onFeedback: (String) -> Unit) {
                 style = MaterialTheme.typography.bodySmall
             )
             Text(
-                "Menyimpan SATU paket ZIP di Documents/LagFix (LagFix_paket_….zip, tidak tampil di daftar ini): " +
-                    "dump logcat LENGKAP tanpa filter, ringkasan status sistem (notifikasi, servis, jadwal, " +
-                    "baterai) dan alasan proses mati, serta jurnal diagnostik (frame metrics, penangkap " +
-                    "proses, dll.; juga bisa dibaca di daftar ini). Kirim satu berkas itu saja. Setelah dump, " +
+                "Menyimpan DUA berkas teks mentah (tanpa zip) di Documents/LagFix, tidak tampil di daftar ini: " +
+                    "LagFix_paket_…_logcat.txt (dump logcat tanpa filter, bagian TERBARU yang muat ~24 MB) dan " +
+                    "LagFix_paket_…_info.txt (meta dump, ringkasan status sistem — notifikasi, servis, jadwal, " +
+                    "baterai — dan alasan proses mati, serta jurnal diagnostik: frame metrics, penangkap " +
+                    "proses, dll.; jurnal juga bisa dibaca di daftar ini). Kirim kedua berkas itu. Setelah dump, " +
                     "buffer logcat diperbesar sementara (kembali normal saat reboot) agar pengambilan " +
                     "berikutnya mencakup lebih lama — jadi tekan sekali SEBELUM menguji, lalu sekali lagi " +
                     "sesudahnya. Bagian logcat butuh Shizuku siap.",

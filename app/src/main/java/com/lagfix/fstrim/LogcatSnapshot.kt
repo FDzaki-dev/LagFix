@@ -22,8 +22,6 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
 
 private const val TRUNC_MARK = "(…terpotong, hanya bagian akhir)\n"
 private const val COPY_BUFFER = 64 * 1024
@@ -68,7 +66,7 @@ private fun teeSection(lines: List<String>): Pair<String, Int> =
 /**
  * Batch 1.0.3 (snapshot perangkat 18:46: buffer penuh -> dump 100,9 MiB; bagian "Jejak fstrim" & "Logcat terkait
  * LagFix" kosong karena `logcat -d | grep` MEMBACA ULANG seluruh buffer dua kali dan melewati batas 40 dtk, selain
- * membebani perangkat): penerus [OutputStream] yang meneruskan SEMUA byte ke [inner] (zip dump mentah, tak
+ * membebani perangkat): penerus [OutputStream] yang meneruskan SEMUA byte ke [inner] (berkas dump mentah, tak
  * berubah) sambil menyaring baris yang lewat — pola sama dgn `grep -Ei` ringkasan lama — dan menyimpan [fstrimMax]
  * / [appMax] baris COCOK terakhir. Satu kali baca buffer, nol pass logcat tambahan. Baris > [TEE_MAX_LINE_BYTES]
  * dipotong. Panggil [result] sesudah byte terakhir (baris tanpa newline di ujung).
@@ -199,7 +197,7 @@ private fun exitReasonName(r: Int): String = when (r) {
     else -> "reason#$r"
 }
 
-/** [dropped] = byte logcat TERTUA yg dibuang agar zip muat anggaran ukuran (Batch 1.3.1); 0 = utuh. */
+/** [dropped] = byte logcat TERTUA yg dibuang agar berkas muat anggaran ukuran (Batch 1.3.1); 0 = utuh. */
 internal data class CopyResult(
     val bytes: Long,
     val truncated: Boolean,
@@ -240,13 +238,14 @@ data class SnapshotSummary(
     val rawLogBytes: Long = 0L,
     val rawTruncated: Boolean = false,
     val rawError: String? = null,
-    val rawDroppedBytes: Long = 0L
+    val rawDroppedBytes: Long = 0L,
+    val infoName: String? = null
 )
 
 /** Kalimat umpan balik utk UI (murni -> bisa dites). Kegagalan dump mentah SELALU disebut, tak disembunyikan. */
 internal fun SnapshotSummary.feedback(): String {
     if (!shizukuReady) {
-        val saved = rawName?.let { ": $it (${formatBytes(rawBytes)} zip)" }.orEmpty()
+        val saved = rawName?.let { ": $it (${formatBytes(rawBytes)} txt)" }.orEmpty()
         return "Paket log tersimpan TANPA logcat sistem (Shizuku belum siap)$saved; " +
             "$exitRecords catatan proses mati."
     }
@@ -255,10 +254,10 @@ internal fun SnapshotSummary.feedback(): String {
     val raw = when {
         rawError != null -> " Dump mentah GAGAL: $rawError"
         rawName != null ->
-            " Paket: $rawName (${formatBytes(rawBytes)} zip, ${formatBytes(rawLogBytes)} logcat" +
+            " Paket: $rawName (${formatBytes(rawBytes)} txt, ${formatBytes(rawLogBytes)} logcat" +
                 (if (rawTruncated) ", TERPOTONG batas ukuran" else "") +
-                (if (rawDroppedBytes > 0L) ", ${formatBytes(rawDroppedBytes)} tertua DIBUANG (anggaran zip)" else "") +
-                ")."
+                (if (rawDroppedBytes > 0L) ", ${formatBytes(rawDroppedBytes)} tertua DIBUANG (anggaran)" else "") +
+                ")" + infoName?.let { " + $it" }.orEmpty() + "."
         else -> ""
     }
     return base + raw
@@ -268,18 +267,19 @@ internal fun SnapshotSummary.feedback(): String {
  * v84 (perintah user: "perluas catch logcat aplikasi" supaya bukti investigasi yg mandek tak lagi
  * bergantung pada adb/PC) + v86 (perintah user: logcat harus TOTALITAS, jangan setengah-setengah dan
  * hasil tangkapan jangan terhalang bug). Batch 1.3.0 (perintah user: "jangan macam-macam jenis logcat, satukan jadi
- * paket lengkap"): SATU berkas `LagFix_paket_*.zip` di Documents/LagFix, isinya:
- *  - `logcat_all.txt` = DUMP MENTAH logcat LENGKAP (main+system+events+crash, TANPA filter apa pun) yg dialirkan
- *    (streaming) ke zip -> tak ada filter/grep yg bisa menyembunyikan bukti, tak memuat log besar ke memori.
- *  - `meta.txt` = perintah, byte, exit, galat dump.
- *  - `ringkasan.txt` = alasan proses mati (`ApplicationExitInfo`, 30 terbaru), status sisi-app (tanpa Shizuku),
- *    status sistem (jobscheduler/notifikasi/servis/appops/standby/baterai/idle/last-fstrim), tampilan terfilter.
- *  - `jurnal_diag.txt` = isi `DiagJournal` (frame metrics, process catch, kill context, tile, toggle, servis).
- * Batch 1.3.1 (laporan user: zip ~38 MiB tak bisa dilampirkan, batas unggahan 30 MB): `logcat_all.txt` hanya memuat
- * bagian TERBARU yg muat anggaran [ZIP_LOG_BUDGET_BYTES] byte terkompres ([LogTailSpool]: segmen tertua dibuang, baris
- * terpotong di awal dilewati); jumlah byte dibuang dicatat di `meta.txt`, `ringkasan.txt`, dan umpan balik UI.
- * Berkas `.zip` sengaja BUKAN `.txt` supaya tak ikut daftar pembaca log di app (membuka berkas besar di dialog
- * bisa merusak state); jurnal dibaca di app lewat baris "Jurnal diagnostik".
+ * paket lengkap"): satu pengambilan. Batch 1.3.2 (perintah user: "ekspor logcat wajib raw text, tanpa dibungkus
+ * zip sama sekali"): TANPA zip; dua berkas teks di Documents/LagFix:
+ *  - `LagFix_paket_<waktu>_logcat.txt` = DUMP MENTAH logcat (main+system+events+crash, TANPA filter apa pun, tanpa
+ *    marker/kalimat tambahan) yg dialirkan (streaming) lewat [LogTailSpool] -> tak ada filter/grep yg bisa
+ *    menyembunyikan bukti, tak memuat log besar ke memori. Hanya bagian TERBARU yg muat [LOG_BUDGET_BYTES]
+ *    (batas unggah 30 MB user; segmen tertua dibuang, baris terpotong di awal dilewati); byte dibuang dicatat di
+ *    berkas info & umpan balik UI.
+ *  - `LagFix_paket_<waktu>_info.txt` = tiga bagian: `=== meta ===` (perintah, byte, exit, galat dump; hanya bila
+ *    Shizuku READY), `=== ringkasan ===` (alasan proses mati `ApplicationExitInfo`, status sisi-app, status
+ *    sistem, tampilan terfilter), `=== jurnal_diag ===` (isi `DiagJournal`: frame metrics, process catch, kill
+ *    context, tile, toggle, servis).
+ * Kedua berkas berawalan `LagFix_paket_` sengaja DIKECUALIKAN dari daftar pembaca log di app (`isReadableLogName`;
+ * membuka berkas besar di dialog bisa merusak state); jurnal dibaca di app lewat baris "Jurnal diagnostik".
  * Prinsip isolasi: tiap bagian punya try/catch sendiri; gagalnya satu bagian (mis. dumpsys) tak
  * membatalkan bagian lain; kegagalan dump mentah dicatat & dilaporkan, bukan membuat snapshot gagal.
  * Setelah dump, buffer logcat DIPERBESAR ke 16M (sementara, kembali normal saat reboot) supaya
@@ -293,20 +293,22 @@ object LogcatSnapshot {
     private const val RAW_CMD = "logcat -d -v threadtime $BUFFERS"
     internal const val BUFFER_RESIZE_CMD = "logcat $BUFFERS -G 16M" // v132: internal agar dipakai `LogBuffer.kt`
     // Batch 1.0.4 (snapshot perangkat 05:11, buffer penuh: main 107 + system 88 + crash 31 MiB terbaca): dump > 192 MiB
-    // terpotong, BARIS TERBARU hilang & ringkasan kembali kosong. Pagar 192 -> 512 MiB (zip ~ 1/10-nya, streaming).
+    // terpotong, BARIS TERBARU hilang & ringkasan kembali kosong. Pagar 192 -> 512 MiB (streaming; berkas akhir
+    // dibatasi `LOG_BUDGET_BYTES`).
     private const val RAW_CAP_BYTES = 512L * 1024L * 1024L
 
     // v189 (audit statis): dump mentah dulu dibaca tanpa batas waktu (bagian lain sudah berbatas sejak v98) -> `logcat`
     // yg macet menahan snapshot & kunci `running` selamanya. Pengawas menghentikan proses lewat batas ini.
     private const val RAW_TIMEOUT_MS = 120_000L
 
-    // Batch 1.3.1 (laporan user: zip ~38 MiB tak bisa dilampirkan, batas unggahan 30 MB): anggaran byte TERKOMPRES
-    // `logcat_all.txt` (zip akhir + ringkasan + jurnal ~ +0,3 MB) -> ~24 MB, margin >= 5 MB di bawah 30 MB.
-    internal const val ZIP_LOG_BUDGET_BYTES = 24_000_000L
+    // Batch 1.3.1 (laporan user: paket ~38 MiB tak bisa dilampirkan, batas unggahan 30 MB) + Batch 1.3.2 (tanpa zip):
+    // anggaran byte MENTAH berkas `*_logcat.txt` -> ~24 MB, margin >= 5 MB di bawah 30 MB. Berkas info terpisah.
+    internal const val LOG_BUDGET_BYTES = 24_000_000L
     private const val SPOOL_DIR = "lagfix_log_spool" // di `cacheDir`; dihapus sesudah dump
+    private const val NO_FILE = "-" // `RawOutcome.where` / `RawWrite.where` bila tak ada berkas tertulis
 
     // v98 (laporan user: "Mengambil…" tak kunjung selesai): tiap perintah shell ringkasan dibatasi waktu, dan
-    // seluruh bagian ringkasan punya anggaran total. Dump mentah (zip) TIDAK dibatasi ini & selalu lebih dulu.
+    // seluruh bagian ringkasan punya anggaran total. Dump mentah TIDAK dibatasi ini & selalu lebih dulu.
     private const val SECTION_TIMEOUT_MS = 40_000L
     private const val SYSTEM_BUDGET_MS = 150_000L
 
@@ -350,10 +352,6 @@ object LogcatSnapshot {
 
     /** Teks `ringkasan.txt` + angka untuk umpan balik UI. */
     private class SummaryParts(val text: String, val fstrimLines: Int, val appLines: Int, val exitRecords: Int)
-
-    // Penanda "ringkasan belum dibangun" (pembanding identitas `===` di `capture`). Dideklarasi SEBELUM `capture`
-    // (detekt PropertyUsedBeforeDeclaration, run 51).
-    private val noSummary = SummaryParts("", 0, 0, 0)
 
     private class StateCmd(val title: String, val cmd: String, val cap: Int)
 
@@ -400,32 +398,32 @@ object LogcatSnapshot {
             val app = ctx.applicationContext
             val ready = FstrimExecutor.state(app) == ShizukuState.READY
             val now = System.currentTimeMillis()
-            val name = "LagFix_paket_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date(now)) + ".zip"
-            var built = noSummary
-            // Ringkasan + jurnal ditulis DI DALAM zip yang sama, sesudah dump (ringkasan memakai saringan dump itu).
-            // Dibangun sekali: bila jalur MediaStore gagal di tengah dan isi zip dijalankan ulang, teks dipakai ulang.
-            val extras: (ZipOutputStream, RawDump) -> Unit = { zip, dump ->
-                if (built === noSummary) built = buildSummary(app, ready, now, name, dump)
-                val entries = listOf("ringkasan.txt" to built.text, "jurnal_diag.txt" to DiagJournal.read(app))
-                for ((entry, text) in entries) {
-                    zip.putNextEntry(ZipEntry(entry))
-                    zip.write(text.toByteArray(Charsets.UTF_8))
-                    zip.closeEntry()
-                }
-            }
-            val raw = capturePackage(app, name, now, RawDump(ready, File(app.cacheDir, SPOOL_DIR)), extras)
+            val stampName = "LagFix_paket_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date(now))
+            val logName = stampName + "_logcat.txt"
+            val infoName = stampName + "_info.txt"
+            val dump = RawDump(ready, File(app.cacheDir, SPOOL_DIR))
+            // Urutan: (1) dump -> berkas logcat mentah (ditutup), (2) ringkasan (saringan dump itu) -> berkas info.
+            val raw = capturePackage(app, logName, dump)
+            val built = buildSummary(app, ready, now, logName, dump)
+            val infoBytes = dump.infoText(built.text, DiagJournal.read(app), now).toByteArray(Charsets.UTF_8)
+            val info = runCatching { writeRawText(app, infoName) { it.write(infoBytes) } }
             pruneOldLogs(app) // paket tak lewat `CrashLogger.writeToFile`, jadi FIFO 50 dijalankan di sini
+            val infoFailure = info.exceptionOrNull()?.let {
+                "berkas info gagal ditulis (${it.javaClass.simpleName}: ${it.message ?: "null"})".take(ERR_MAX_SHELL)
+            }
+            val logSaved = ready && raw.error == null && raw.where != NO_FILE
             SnapshotSummary(
                 shizukuReady = ready,
                 fstrimLines = built.fstrimLines,
                 appLines = built.appLines,
                 exitRecords = built.exitRecords,
-                rawName = raw.takeIf { it.error == null }?.name,
-                rawBytes = raw.zipBytes,
+                rawName = if (ready) raw.name.takeIf { logSaved } else infoName.takeIf { infoFailure == null },
+                rawBytes = if (ready) raw.fileBytes else info.getOrNull()?.fileBytes ?: 0L,
                 rawLogBytes = raw.log.bytes,
                 rawTruncated = raw.log.truncated,
-                rawError = raw.error,
-                rawDroppedBytes = raw.log.dropped
+                rawError = raw.error ?: infoFailure,
+                rawDroppedBytes = raw.log.dropped,
+                infoName = infoName.takeIf { ready && infoFailure == null }
             )
         } finally {
             running.set(false)
@@ -438,7 +436,7 @@ object LogcatSnapshot {
      */
     private fun buildSummary(app: Context, ready: Boolean, now: Long, name: String, dump: RawDump): SummaryParts {
         val sb = StringBuilder()
-        sb.append("Paket log LagFix (Batch 1.3.1)\n")
+        sb.append("Paket log LagFix (Batch 1.3.2)\n")
         sb.append("Waktu: ${stamp(now)} (zona app ${formatUtcOffset(TimeZone.getDefault().getOffset(now))})\n")
         sb.append("Perangkat: ${Build.MANUFACTURER} ${Build.MODEL} (SDK ${Build.VERSION.SDK_INT})\n")
         sb.append("Perkiraan boot terakhir: ${stamp(now - SystemClock.elapsedRealtime())}\n")
@@ -449,7 +447,7 @@ object LogcatSnapshot {
             sb.append("fstrim_mandatory_interval (sistem): $bootTrim\n")
         }
 
-        sb.append("\n== Dump mentah logcat (logcat_all.txt di dalam paket, TANPA filter) ==\n")
+        sb.append("\n== Dump mentah logcat (berkas *_logcat.txt, TANPA filter) ==\n")
         sb.append(dump.describe(name)).append('\n')
 
         sb.append("\n== Status sisi-app (tanpa Shizuku) ==\n")
@@ -494,7 +492,8 @@ object LogcatSnapshot {
         }
 
         sb.append(
-            "\n== Logcat terkait LagFix, hanya baris peristiwa (300 baris terakhir; versi lengkap ada di zip) ==\n"
+            "\n== Logcat terkait LagFix, hanya baris peristiwa (300 baris terakhir; " +
+                "versi lengkap ada di berkas logcat) ==\n"
         )
         val a = filtered?.app?.let(::teeSection) ?: section(
             "logcat -d -v threadtime $BUFFERS 2>&1 | grep -Ei '$PATTERN_APP_SCOPE' | " +
@@ -510,12 +509,12 @@ object LogcatSnapshot {
         return f.second to a.second
     }
 
-    // ---------------------------------------------------------------- dump mentah (streaming -> zip)
+    // ---------------------------------------------------------------- dump mentah (streaming -> berkas teks)
 
     private class RawOutcome(
         val name: String,
         val where: String,
-        val zipBytes: Long,
+        val fileBytes: Long,
         val log: CopyResult,
         val exit: Int?,
         val error: String?
@@ -523,10 +522,11 @@ object LogcatSnapshot {
 
     /**
      * Keadaan satu percobaan dump mentah (dulu variabel lokal `captureRaw`, dipindah ke kelas agar fungsi tak melewati
-     * batas detekt). [fill] dijalankan ulang dari nol bila jalur MediaStore gagal di tengah dan zip ditulis ke
-     * cadangan.
+     * batas detekt). Batch 1.3.2: [collect] membaca logcat SEKALI ke [LogTailSpool]; [writeLog] menyalin ekor
+     * terbaru ke berkas dan boleh dijalankan ulang (fallback MediaStore -> app files dir) tanpa mengulang dump.
      */
-    private class RawDump(private val ready: Boolean, private val spoolDir: File) {
+    private class RawDump(private val ready: Boolean, spoolDir: File) {
+        private val spool = LogTailSpool(spoolDir, LOG_BUDGET_BYTES)
         var logBytes = 0L
             private set
         var truncated = false
@@ -537,63 +537,53 @@ object LogcatSnapshot {
             private set
         var filtered: TeeLines? = null // Batch 1.0.3: saringan ringkasan dlm SATU pass dump; null = pakai shell
             private set
-        var droppedBytes = 0L // Batch 1.3.1: byte logcat tertua yg dibuang agar zip muat anggaran
+        var droppedBytes = 0L // Batch 1.3.1: byte logcat tertua yg dibuang agar berkas muat anggaran
             private set
 
-        /** Isi zip: `logcat_all.txt` + `meta.txt` (hanya bila Shizuku READY). */
-        fun fill(zip: ZipOutputStream, now: Long) {
-            logBytes = 0L
-            truncated = false
-            exit = null
-            shellError = null
-            filtered = null
-            droppedBytes = 0L
-            if (!ready) return
-            dump(zip)
-            zip.putNextEntry(ZipEntry("meta.txt"))
-            zip.write(meta(now).toByteArray(Charsets.UTF_8))
-            zip.closeEntry()
+        /** Ada isi logcat untuk ditulis (Shizuku READY dan minimal 1 byte terbaca). */
+        val hasLog: Boolean get() = ready && spool.totalBytes > 0L
+
+        /** Baca logcat penuh ke spool (hanya bila Shizuku READY). Tak melempar untuk galat shell (dicatat). */
+        fun collect() {
+            if (ready) stream(spool)
         }
+
+        /** Tulis ekor logcat MENTAH ke [out] (tanpa marker apa pun). Idempoten. */
+        fun writeLog(out: OutputStream) {
+            spool.copyTo(out)
+            droppedBytes = spool.droppedBytes
+        }
+
+        /** Hapus berkas sementara spool. Aman dipanggil berulang. */
+        fun release() = spool.close()
 
         fun copyResult() = CopyResult(logBytes, truncated, filtered, droppedBytes)
 
-        /** Satu baris untuk `ringkasan.txt`. */
+        /** Satu baris untuk bagian ringkasan. */
         fun describe(name: String): String {
             val failure = shellError // salinan lokal: `var` tak bisa di-smart-cast (detekt NullableToStringCall)
             return when {
                 !ready -> "(dilewati: butuh Shizuku READY)"
                 failure != null -> "GAGAL: $failure"
-                else -> "$name -> logcat_all.txt; logcat ${formatBytes(logBytes)}, exit=${exit ?: "?"}, " +
+                else -> "$name; logcat dibaca ${formatBytes(logBytes)}, exit=${exit ?: "?"}, " +
                     "terpotong=$truncated, dibuang_tertua=${formatBytes(droppedBytes)}"
             }
         }
 
-        private fun meta(now: Long): String = "Dump mentah LagFix (Batch 1.3.1)\nWaktu: ${stamp(now)} (zona app " +
+        /** Isi berkas info: `=== meta ===` (hanya bila READY), `=== ringkasan ===`, `=== jurnal_diag ===`. */
+        fun infoText(summary: String, journal: String, now: Long): String =
+            (if (ready) "=== meta ===\n" + meta(now) + "\n" else "") +
+                "=== ringkasan ===\n" + summary + "\n=== jurnal_diag ===\n" + journal
+
+        private fun meta(now: Long): String = "Dump mentah LagFix (Batch 1.3.2)\nWaktu: ${stamp(now)} (zona app " +
             "${formatUtcOffset(TimeZone.getDefault().getOffset(now))})\nPerintah: $RAW_CMD\n" +
             "Byte logcat dibaca: $logBytes\nTerpotong batas $RAW_CAP_BYTES byte: $truncated\n" +
-            "Byte tertua dibuang (anggaran zip $ZIP_LOG_BUDGET_BYTES byte terkompres): $droppedBytes\n" +
+            "Byte tertua dibuang (anggaran berkas $LOG_BUDGET_BYTES byte mentah): $droppedBytes\n" +
             "Exit: ${exit ?: "null"}\n" +
             "Galat shell: ${shellError ?: "-"}\nFormat baris: logcat -v threadtime (tanpa tahun/zona).\n"
 
-        /**
-         * Batch 1.3.1: dump dialirkan ke [LogTailSpool] (ekor terkompres <= [ZIP_LOG_BUDGET_BYTES]); sesudah dump
-         * selesai, bagian terbaru ditulis ke entri `logcat_all.txt`. Berkas sementara SELALU dihapus.
-         */
-        private fun dump(zip: ZipOutputStream) {
-            val spool = LogTailSpool(spoolDir, ZIP_LOG_BUDGET_BYTES)
-            try {
-                stream(spool)
-                zip.putNextEntry(ZipEntry("logcat_all.txt"))
-                spool.copyTo(zip)
-                zip.closeEntry()
-                droppedBytes = spool.droppedBytes
-            } finally {
-                spool.close()
-            }
-        }
-
         // Batas shell/I-O: logcat HARUS selalu menghasilkan bukti (prinsip v86) — Throwable apa pun (termasuk galat
-        // refleksi Shizuku) dicatat ke dalam zip/laporan, bukan dilempar & membatalkan seluruh snapshot.
+        // refleksi Shizuku) dicatat ke berkas info/laporan, bukan dilempar & membatalkan seluruh snapshot.
         @Suppress("TooGenericExceptionCaught")
         private fun stream(spool: LogTailSpool) {
             var proc: Process? = null // v170: SELALU dibereskan di `finally` (normal, terpotong, galat spool)
@@ -613,9 +603,8 @@ object LogcatSnapshot {
                     exit = runCatching { p.waitFor() }.getOrNull()
                 }
             } catch (e: Throwable) {
-                val failure = "${e.javaClass.simpleName}: ${e.message ?: "null"}".take(ERR_MAX_SHELL)
-                shellError = failure
-                runCatching { spool.write("\n[ERROR dump: $failure]\n".toByteArray(Charsets.UTF_8)) }
+                // Galat dicatat di `shellError` -> berkas info; berkas logcat TETAP data mentah (tanpa marker).
+                shellError = "${e.javaClass.simpleName}: ${e.message ?: "null"}".take(ERR_MAX_SHELL)
             } finally {
                 dog?.cancel()
                 if (dog?.timedOut == true) {
@@ -632,24 +621,19 @@ object LogcatSnapshot {
 
     // Batas I/O: Throwable apa pun dicatat sbg galat paket (RawOutcome.error), bukan dilempar ke UI.
     @Suppress("TooGenericExceptionCaught")
-    private fun capturePackage(
-        app: Context,
-        name: String,
-        now: Long,
-        dump: RawDump,
-        extras: (ZipOutputStream, RawDump) -> Unit
-    ): RawOutcome = try {
-        val written = writeRawZip(app, name) { zip ->
-            dump.fill(zip, now)
-            extras(zip, dump)
-        }
-        RawOutcome(name, written.where, written.zipBytes, dump.copyResult(), dump.exit, dump.shellError)
+    private fun capturePackage(app: Context, name: String, dump: RawDump): RawOutcome = try {
+        dump.collect()
+        val written = if (dump.hasLog) writeRawText(app, name, dump::writeLog) else RawWrite(NO_FILE, 0L)
+        RawOutcome(name, written.where, written.fileBytes, dump.copyResult(), dump.exit, dump.shellError)
     } catch (e: Throwable) {
         val err = "${e.javaClass.simpleName}: ${e.message ?: "null"}".take(ERR_MAX_SHELL)
-        RawOutcome(name, "-", 0L, CopyResult(dump.logBytes, dump.truncated, null, dump.droppedBytes), dump.exit, err)
+        val partial = CopyResult(dump.logBytes, dump.truncated, null, dump.droppedBytes)
+        RawOutcome(name, NO_FILE, 0L, partial, dump.exit, err)
+    } finally {
+        dump.release() // berkas sementara spool SELALU dihapus (normal, galat, terpotong)
     }
 
-    private class RawWrite(val where: String, val zipBytes: Long)
+    private class RawWrite(val where: String, val fileBytes: Long)
 
     private class CountingStream(private val inner: OutputStream) : OutputStream() {
         var count = 0L
@@ -670,18 +654,17 @@ object LogcatSnapshot {
     }
 
     /**
-     * Tulis zip ke Documents/LagFix (MediaStore API 29+, siklus IS_PENDING resmi seperti CrashLogger);
-     * gagal -> baris MediaStore dihapus & fallback ke app files dir. [fill] boleh dijalankan 2x bila
-     * jalur pertama gagal di tengah (isi diambil ulang) — karena itu [fill] tak boleh melempar utk
-     * galat shell (galat shell dicatat di dalam zip), hanya galat I/O tujuan yg memicu fallback.
+     * Tulis berkas TEKS MENTAH (tanpa zip) ke Documents/LagFix (MediaStore API 29+, siklus IS_PENDING resmi seperti
+     * CrashLogger); gagal -> baris MediaStore dihapus & fallback ke app files dir. [fill] boleh dijalankan 2x bila
+     * jalur pertama gagal di tengah — karena itu [fill] harus idempoten (spool boleh disalin ulang).
      */
-    private fun writeRawZip(ctx: Context, name: String, fill: (ZipOutputStream) -> Unit): RawWrite {
+    private fun writeRawText(ctx: Context, name: String, fill: (OutputStream) -> Unit): RawWrite {
         var mediaError: Throwable? = null
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val resolver = ctx.contentResolver
             val values = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, name)
-                put(MediaStore.MediaColumns.MIME_TYPE, "application/zip")
+                put(MediaStore.MediaColumns.MIME_TYPE, "text/plain")
                 put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOCUMENTS + "/LagFix/")
                 put(MediaStore.MediaColumns.IS_PENDING, 1)
             }
@@ -696,7 +679,7 @@ object LogcatSnapshot {
                     val os = resolver.openOutputStream(uri)
                         ?: throw IOException("openOutputStream() return null untuk uri: $uri")
                     val counting = CountingStream(os)
-                    ZipOutputStream(counting.buffered()).use(fill)
+                    counting.buffered().use(fill)
                     counting.count
                 }
                 if (attempt.isSuccess) {
@@ -714,7 +697,7 @@ object LogcatSnapshot {
         }
         val dir = ctx.getExternalFilesDir(null) ?: ctx.filesDir
         val file = File(dir, name)
-        ZipOutputStream(file.outputStream().buffered()).use(fill)
+        file.outputStream().buffered().use(fill)
         val note = mediaError?.let { " [MediaStore gagal: ${it.message ?: "null"}]" }.orEmpty()
         return RawWrite("App files (cadangan): ${file.absolutePath}$note", file.length())
     }
@@ -790,7 +773,7 @@ object LogcatSnapshot {
     private fun section(cmd: String): Pair<String, Int> = try {
         val left = deadlineAt - SystemClock.elapsedRealtime()
         if (left <= 0L) {
-            "(dilewati: anggaran waktu ringkasan habis; data lengkap ada di zip)" to 0
+            "(dilewati: anggaran waktu ringkasan habis; data lengkap ada di berkas logcat)" to 0
         } else {
             val r = BoundedShell.run(minOf(SECTION_TIMEOUT_MS, left)) { shizukuProcess(cmd) }
             val t = r.output.trim()

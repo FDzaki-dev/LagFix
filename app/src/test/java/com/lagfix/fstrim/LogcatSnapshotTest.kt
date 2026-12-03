@@ -143,35 +143,41 @@ class LogcatSnapshotTest {
         val m = SnapshotSummary(false, 0, 0, 3).feedback()
         assertTrue(m.contains("TANPA logcat sistem"))
         assertTrue(m.contains("3 catatan"))
-        val saved = SnapshotSummary(false, 0, 0, 3, "LagFix_paket_x.zip", 1024L).feedback()
-        assertTrue(saved.contains("LagFix_paket_x.zip"))
-        assertTrue(saved.contains("1.0 KiB zip"))
+        val saved = SnapshotSummary(false, 0, 0, 3, "LagFix_paket_x_info.txt", 1024L).feedback()
+        assertTrue(saved.contains("LagFix_paket_x_info.txt"))
+        assertTrue(saved.contains("1.0 KiB txt"))
+        assertTrue(!saved.contains("zip"))
     }
 
     @Test
     fun feedback_rawOk_mentionsNameAndTruncation() {
-        val ok = SnapshotSummary(true, 2, 5, 4, "LagFix_paket_x.zip", 2048L, 10L * 1024L * 1024L).feedback()
-        assertTrue(ok.contains("Paket: LagFix_paket_x.zip"))
-        assertTrue(ok.contains("2.0 KiB zip"))
+        val ok = SnapshotSummary(
+            true, 2, 5, 4, "LagFix_paket_x_logcat.txt", 2048L, 10L * 1024L * 1024L,
+            infoName = "LagFix_paket_x_info.txt"
+        ).feedback()
+        assertTrue(ok.contains("Paket: LagFix_paket_x_logcat.txt"))
+        assertTrue(ok.contains("2.0 KiB txt"))
+        assertTrue(ok.contains("+ LagFix_paket_x_info.txt"))
+        assertTrue(!ok.contains("zip"))
         assertTrue(ok.contains("10.0 MiB logcat"))
         assertTrue(!ok.contains("TERPOTONG"))
-        val cut = SnapshotSummary(true, 0, 0, 0, "a.zip", 1L, 2L, rawTruncated = true).feedback()
+        val cut = SnapshotSummary(true, 0, 0, 0, "a.txt", 1L, 2L, rawTruncated = true).feedback()
         assertTrue(cut.contains("TERPOTONG"))
     }
 
     @Test
     fun feedback_droppedOldest_isReportedOnlyWhenNonZero() {
-        val full = SnapshotSummary(true, 0, 0, 0, "a.zip", 1L, 2L).feedback()
+        val full = SnapshotSummary(true, 0, 0, 0, "a.txt", 1L, 2L).feedback()
         assertTrue(!full.contains("DIBUANG"))
-        val cut = SnapshotSummary(true, 0, 0, 0, "a.zip", 1L, 2L, rawDroppedBytes = 5L * 1024L * 1024L).feedback()
+        val cut = SnapshotSummary(true, 0, 0, 0, "a.txt", 1L, 2L, rawDroppedBytes = 5L * 1024L * 1024L).feedback()
         assertTrue(cut.contains("5.0 MiB tertua DIBUANG"))
         assertTrue(!cut.contains("TERPOTONG"))
     }
 
     @Test
-    fun zipLogBudget_staysUnderUploadLimitWithMargin() {
-        assertTrue(LogcatSnapshot.ZIP_LOG_BUDGET_BYTES <= 25_000_000L)
-        assertTrue(LogcatSnapshot.ZIP_LOG_BUDGET_BYTES >= 10L * 1024L * 1024L)
+    fun logBudget_rawFileStaysUnderUploadLimitWithMargin() {
+        assertTrue(LogcatSnapshot.LOG_BUDGET_BYTES <= 25_000_000L)
+        assertTrue(LogcatSnapshot.LOG_BUDGET_BYTES >= 10L * 1024L * 1024L)
     }
 
     @Test

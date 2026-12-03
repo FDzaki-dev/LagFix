@@ -152,7 +152,7 @@ Build hijau ≠ behavior terverifikasi (P0) — poin 1&2 verified via device, po
    `DestructuringDeclarationWithTooManyEntries` di `TimeFormat.kt:22`, akibat destructuring 4 elemen dari v93). Perbaikan:
    `TimeFormat.kt` (`match.destructured` 3 elemen) + `PrefsTest.kt:124` (lambda dibungkus 3 baris). Harapan: detekt 0.
    BELUM terbukti CI.
-2. ✅ SELESAI (v110, config-only): `.github/dependabot.yml` (ekosistem `gradle` + `github-actions`, bulanan, batas PR 3/2) — hanya membuka PR, tak memicu CI/build; PR `dev.rikka.shizuku:*` wajib re-verifikasi reflection (D1). BELUM terbukti GitHub memproses config (cek tab Insights > Dependency graph > Dependabot di repo).
+2. ✅ SELESAI (v110) lalu DICABUT (Batch 1.3.2, perintah user: dependabot "useless"; berkas dihapus, jangan dibuat ulang tanpa perintah user): `.github/dependabot.yml` (ekosistem `gradle` + `github-actions`, bulanan, batas PR 3/2) — hanya membuka PR, tak memicu CI/build; PR `dev.rikka.shizuku:*` wajib re-verifikasi reflection (D1). BELUM terbukti GitHub memproses config (cek tab Insights > Dependency graph > Dependabot di repo).
 
 ## G. UI/UX Premium (milestone, permintaan eksplisit user v59)
 1. Dokumen utama: `PENDING_UIUX_MILESTONE.md` (DoP P1-P9, audit baseline v58, kontras warna, fase M0-M9, keputusan D1-D3).

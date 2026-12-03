@@ -11,7 +11,7 @@ import java.util.Locale
  * non-crash (frame metrics, process catch, kill context, tile, toggle, servis persisten) dulu masing-masing ditulis
  * sbg berkas `LagFix_diag_*.txt` baru di Documents/LagFix tiap kejadian (MediaStore insert + pemangkasan FIFO tiap
  * start). Kini semuanya DITUMPUK di SATU berkas jurnal privat app (`filesDir/diag_journal.txt`, tanpa MediaStore, tanpa
- * izin) dan ikut masuk paket `LagFix_paket_*.zip` (`jurnal_diag.txt`) saat user menekan tombol paket log.
+ * izin) dan ikut masuk paket `LagFix_paket_*_info.txt` (bagian `jurnal_diag`) saat user menekan tombol paket log.
  * Isi tiap entri = teks mentah dari pemanggil; penanda `=== waktu | tag ===` hanya pembatas, bukan tafsiran.
  */
 private const val JOURNAL_FILE = "diag_journal.txt"
@@ -20,7 +20,7 @@ private const val JOURNAL_KEEP_CHARS = 256 * 1024
 private const val ENTRY_MARK = "\n=== "
 private const val JOURNAL_VIEW_CHARS = 60_000
 private const val JOURNAL_LABEL = "Jurnal diagnostik"
-private const val JOURNAL_SOURCE = "Di dalam app (ikut paket ZIP)"
+private const val JOURNAL_SOURCE = "Di dalam app (ikut berkas info paket log)"
 
 /** Satu entri jurnal: penanda `=== [stamp] | [tag] ===`, isi mentah [body], baris kosong penutup. Murni. */
 internal fun formatJournalEntry(stamp: String, tag: String, body: String): String =

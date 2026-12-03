@@ -61,7 +61,8 @@ object CrashLogger {
 
     /** v29: log evidence non-crash dari titik yg diinvestigasi (bukan tiap event). Batch 1.3.0 (perintah user: satukan
      * jadi paket lengkap): TIDAK lagi menulis berkas `LagFix_diag_*.txt` per kejadian ke Documents/LagFix; entri
-     * ditumpuk di jurnal privat app ([DiagJournal]) dan ikut masuk `LagFix_paket_*.zip`. Tanda tangan tak berubah. */
+     * ditumpuk di jurnal privat app ([DiagJournal]) dan ikut masuk `LagFix_paket_*_info.txt`. Tanda tangan tak
+     * berubah. */
     fun logDiagnostic(ctx: Context, tag: String, message: String) {
         runCatching { DiagJournal.append(ctx.applicationContext, tag, message) }
             .onFailure { Log.e(TAG, "Gagal tulis jurnal diagnostik ($tag)", it) }
@@ -175,9 +176,11 @@ object CrashLogger {
                     MediaStore.MediaColumns.DISPLAY_NAME,
                     MediaStore.MediaColumns.RELATIVE_PATH
                 )
+                // Batch 1.3.2: berkas paket log (`LagFix_paket_*.txt`, hingga ~24 MB) tak ikut daftar pembaca di app.
                 val selection = "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ? AND " +
-                    "${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ?"
-                val args = arrayOf("%LagFix%", "LagFix_%.txt")
+                    "${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ? AND " +
+                    "${MediaStore.MediaColumns.DISPLAY_NAME} NOT LIKE ?"
+                val args = arrayOf("%LagFix%", "LagFix_%.txt", "$PACKAGE_FILE_PREFIX%")
                 ctx.contentResolver.query(
                     collection, projection, selection, args,
                     "${MediaStore.MediaColumns.DATE_ADDED} DESC"
@@ -200,7 +203,7 @@ object CrashLogger {
         }
         runCatching {
             val dir = ctx.getExternalFilesDir(null) ?: ctx.filesDir
-            dir.listFiles { f -> f.isFile && f.name.startsWith("LagFix_") && f.name.endsWith(".txt") }
+            dir.listFiles { f -> f.isFile && isReadableLogName(f.name) }
                 ?.sortedByDescending { it.lastModified() }
                 ?.forEach { f -> result += LogFile(f.name, "App files (cadangan)") { f.readText() } }
         }.onFailure { Log.e(TAG, "Gagal baca app files dir", it) }
@@ -210,6 +213,7 @@ object CrashLogger {
 
 private const val FIFO_TAG = "LagFixLogFifo"
 private const val LOG_FILE_PREFIX = "LagFix_"
+private const val PACKAGE_FILE_PREFIX = "LagFix_paket_"
 private const val PRUNE_CHUNK_SIZE = 50
 private const val MS_PER_SECOND = 1_000L
 
@@ -226,9 +230,16 @@ private class FifoEntry(val timeMs: Long, val mediaId: Long?, val file: File?)
 internal fun logLabel(name: String): String =
     name.removePrefix(LOG_FILE_PREFIX).removeSuffix(".txt").removeSuffix(".zip")
 
-/** Berkas log LagFix = `LagFix_*.txt` (crash/tes/diag lama) atau `LagFix_*.zip` (paket log). Murni. */
+/** Berkas log LagFix = `LagFix_*.txt` (crash/tes/paket log) atau `LagFix_*.zip` (paket <= 1.3.1). Murni. */
 internal fun isLagFixLogName(name: String?): Boolean =
     name != null && name.startsWith(LOG_FILE_PREFIX) && (name.endsWith(".txt") || name.endsWith(".zip"))
+
+/**
+ * Batch 1.3.2: berkas log yang BOLEH dibuka di pembaca dalam app = `LagFix_*.txt` KECUALI paket log
+ * (`LagFix_paket_*_logcat.txt` hingga ~24 MB dan `_info.txt`; membaca seluruhnya ke dialog merusak state). Murni.
+ */
+internal fun isReadableLogName(name: String?): Boolean =
+    name != null && name.endsWith(".txt") && !name.startsWith(PACKAGE_FILE_PREFIX) && isLagFixLogName(name)
 
 /**
  * FIFO: sisakan [max] entri TERBARU, kembalikan sisanya (yang tertua) untuk dihapus. Waktu sama -> urutan masukan

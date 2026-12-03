@@ -42,10 +42,27 @@ class CrashLoggerFifoTest {
     }
 
     @Test
-    fun isLagFixLogName_acceptsLogTextAndRawZip() {
+    fun isLagFixLogName_acceptsLogTextAndLegacyZip() {
         assertTrue(isLagFixLogName("LagFix_diag_logcat_20261121_163248.txt"))
         assertTrue(isLagFixLogName("LagFix_crash_20261121_163248.txt"))
         assertTrue(isLagFixLogName("LagFix_diag_logcatraw_20261121_163248.zip"))
+    }
+
+    @Test
+    fun isReadableLogName_hidesPackageFilesButKeepsOrdinaryLogs() {
+        assertTrue(isReadableLogName("LagFix_crash_20261121_163248.txt"))
+        assertTrue(isReadableLogName("LagFix_test_20261121_163248.txt"))
+        assertFalse(isReadableLogName("LagFix_paket_20261203_212626_logcat.txt"))
+        assertFalse(isReadableLogName("LagFix_paket_20261203_212626_info.txt"))
+        assertFalse(isReadableLogName("LagFix_paket_20261203_212626.zip"))
+        assertFalse(isReadableLogName(null))
+        assertFalse(isReadableLogName("Other_crash.txt"))
+    }
+
+    @Test
+    fun packageTextFiles_stillCountAsLogFilesForFifo() {
+        assertTrue(isLagFixLogName("LagFix_paket_20261203_212626_logcat.txt"))
+        assertTrue(isLagFixLogName("LagFix_paket_20261203_212626_info.txt"))
     }
 
     @Test

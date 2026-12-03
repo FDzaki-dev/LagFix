@@ -3,8 +3,6 @@ package com.lagfix.fstrim
 import java.io.File
 import java.io.OutputStream
 import java.util.Locale
-import java.util.zip.GZIPInputStream
-import java.util.zip.GZIPOutputStream
 
 private const val SPOOL_IO_BUFFER = 64 * 1024
 private const val SPOOL_BYTES_PER_MIB = 1024L * 1024L
@@ -12,7 +10,7 @@ private const val SPOOL_NEWLINE: Byte = 10
 private const val SPOOL_FILE_PREFIX = "seg_"
 
 /** Byte mentah per segmen spool = granularitas pembuangan data tertua (satu segmen dibuang utuh). */
-internal const val SPOOL_SEGMENT_BYTES = 8L * SPOOL_BYTES_PER_MIB
+internal const val SPOOL_SEGMENT_BYTES = 2L * SPOOL_BYTES_PER_MIB
 
 /** Indeks newline pertama di `b[0 until n]`, atau -1. */
 private fun newlineIndex(b: ByteArray, n: Int): Int {
@@ -22,14 +20,13 @@ private fun newlineIndex(b: ByteArray, n: Int): Int {
 }
 
 /**
- * Batch 1.3.1 (laporan user: zip paket log ~38 MiB TIDAK bisa dilampirkan karena batas unggahan 30 MB): penampung
- * EKOR aliran dgn anggaran ukuran TERKOMPRES. Byte yang masuk dipecah per [segmentBytes] mentah, tiap segmen langsung
- * di-gzip ke berkas sementara di [dir]; begitu jumlah byte terkompres segmen tersimpan melewati [budgetBytes],
- * segmen TERTUA dibuang (yg terbaru paling penting). Disk sementara <= [budgetBytes] + 1 segmen terkompres, memori
- * tetap (buffer saja), tanpa pass `logcat` tambahan. [copyTo] menulis ulang bagian terbaru ke tujuan (zip) dan
- * melewati sisa baris terpotong di awal bila ada yg dibuang, jadi `logcat_all.txt` hanya berisi baris utuh.
- * Kompresi segmen = tingkat bawaan, sama dgn `ZipOutputStream`, sehingga zip akhir ~ sama dgn [keptPackedBytes]
- * (tiap segmen satu aliran gzip: kehilangan rasio hanya di batas segmen, jendela deflate 32 KiB).
+ * Batch 1.3.1 (laporan user: paket log ~38 MiB TIDAK bisa dilampirkan karena batas unggahan 30 MB) + Batch 1.3.2
+ * (perintah user: ekspor logcat WAJIB teks mentah, tanpa zip sama sekali): penampung EKOR aliran dgn anggaran ukuran
+ * MENTAH ([budgetBytes] = ukuran berkas `.txt` akhir). Byte yang masuk dipecah per [segmentBytes] ke berkas sementara
+ * di [dir] (tanpa kompresi); begitu jumlah byte segmen tersimpan melewati [budgetBytes], segmen TERTUA dibuang (yg
+ * terbaru paling penting). Disk sementara <= [budgetBytes] + 1 segmen, memori tetap (buffer saja), tanpa pass `logcat`
+ * tambahan. [copyTo] menulis ulang bagian terbaru ke tujuan dan melewati sisa baris terpotong di awal bila ada yg
+ * dibuang, jadi hasilnya hanya berisi baris utuh. [copyTo] boleh dipanggil berulang (hasil & [droppedBytes] sama).
  * Pemanggil WAJIB memanggil [close] (menghapus berkas sementara) — juga bila dump galat.
  */
 internal class LogTailSpool(
@@ -37,24 +34,25 @@ internal class LogTailSpool(
     private val budgetBytes: Long,
     private val segmentBytes: Long = SPOOL_SEGMENT_BYTES
 ) : OutputStream() {
-    private class Segment(val file: File, val rawBytes: Long, val packedBytes: Long)
+    private class Segment(val file: File, val rawBytes: Long)
 
     private val segments = ArrayDeque<Segment>()
-    private var sink: GZIPOutputStream? = null
+    private var sink: OutputStream? = null
     private var sinkFile: File? = null
     private var sinkRaw = 0L
     private var serial = 0
+    private var droppedSegmentBytes = 0L
+    private var partialLineBytes = 0L
 
     /** Total byte yang pernah masuk (termasuk yang tertua dan sudah dibuang). */
     var totalBytes = 0L
         private set
 
     /** Byte mentah tertua yang TIDAK ikut hasil [copyTo] (segmen dibuang + sisa baris terpotong di awal). */
-    var droppedBytes = 0L
-        private set
+    val droppedBytes: Long get() = droppedSegmentBytes + partialLineBytes
 
-    /** Jumlah byte terkompres segmen yang masih tersimpan. */
-    var keptPackedBytes = 0L
+    /** Jumlah byte segmen yang masih tersimpan (sebelum sisa baris terpotong di awal dibuang oleh [copyTo]). */
+    var keptBytes = 0L
         private set
 
     init {
@@ -81,7 +79,8 @@ internal class LogTailSpool(
     /** Tutup segmen terbuka, lalu tulis semua segmen tersimpan (urut lama -> baru) ke [out]. Tak menutup [out]. */
     fun copyTo(out: OutputStream) {
         seal()
-        var skipPartialLine = droppedBytes > 0L
+        partialLineBytes = 0L
+        var skipPartialLine = droppedSegmentBytes > 0L
         for (seg in segments) skipPartialLine = copySegment(seg.file, out, skipPartialLine)
     }
 
@@ -91,7 +90,7 @@ internal class LogTailSpool(
         sink = null
         sinkFile = null
         segments.clear()
-        keptPackedBytes = 0L
+        keptBytes = 0L
         runCatching {
             wipe()
             dir.delete()
@@ -102,10 +101,10 @@ internal class LogTailSpool(
         dir.listFiles()?.forEach { if (it.name.startsWith(SPOOL_FILE_PREFIX)) it.delete() }
     }
 
-    private fun openSegment(): GZIPOutputStream {
+    private fun openSegment(): OutputStream {
         dir.mkdirs()
-        val file = File(dir, "%s%05d.gz".format(Locale.US, SPOOL_FILE_PREFIX, serial++))
-        val out = GZIPOutputStream(file.outputStream(), SPOOL_IO_BUFFER)
+        val file = File(dir, "%s%05d.log".format(Locale.US, SPOOL_FILE_PREFIX, serial++))
+        val out = file.outputStream().buffered(SPOOL_IO_BUFFER)
         sink = out
         sinkFile = file
         return out
@@ -120,13 +119,12 @@ internal class LogTailSpool(
         sinkFile = null
         sinkRaw = 0L
         out.close()
-        val packed = file.length()
-        segments.addLast(Segment(file, raw, packed))
-        keptPackedBytes += packed
-        while (segments.size > 1 && keptPackedBytes > budgetBytes) {
+        segments.addLast(Segment(file, raw))
+        keptBytes += raw
+        while (segments.size > 1 && keptBytes > budgetBytes) {
             val old = segments.removeFirst()
-            keptPackedBytes -= old.packedBytes
-            droppedBytes += old.rawBytes
+            keptBytes -= old.rawBytes
+            droppedSegmentBytes += old.rawBytes
             old.file.delete()
         }
     }
@@ -135,7 +133,7 @@ internal class LogTailSpool(
     private fun copySegment(file: File, out: OutputStream, skipStart: Boolean): Boolean {
         var skipping = skipStart
         val buf = ByteArray(SPOOL_IO_BUFFER)
-        GZIPInputStream(file.inputStream(), SPOOL_IO_BUFFER).use { input ->
+        file.inputStream().use { input ->
             var n = input.read(buf)
             while (n >= 0) {
                 var from = 0
@@ -143,7 +141,7 @@ internal class LogTailSpool(
                     val nl = newlineIndex(buf, n)
                     from = if (nl < 0) n else nl + 1
                     skipping = nl < 0
-                    droppedBytes += from
+                    partialLineBytes += from
                 }
                 if (from < n) out.write(buf, from, n - from)
                 n = input.read(buf)
