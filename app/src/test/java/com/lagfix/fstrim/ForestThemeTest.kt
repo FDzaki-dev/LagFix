@@ -3,6 +3,7 @@ package com.lagfix.fstrim
 import androidx.compose.ui.graphics.Color
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.cos
@@ -54,8 +55,57 @@ class ForestThemeTest {
 
     @Test
     fun forestPlate_isDistinctFromBackdrop() {
-        assertTrue(contrast(ForestPalette.PlateTop, ForestPalette.SkyMid) >= 1.1)
-        assertTrue(contrast(ForestPalette.PlateBottom, ForestPalette.GroundBottom) >= 1.1)
+        // Neumorphism: pelat timbul HARUS lebih terang dari latar supaya relief (bayangan + bevel) terbaca.
+        assertTrue(contrast(ForestPalette.PlateTop, ForestPalette.SkyMid) >= 1.25)
+        assertTrue(contrast(ForestPalette.PlateBottom, ForestPalette.GroundBottom) >= 1.25)
+        assertTrue(luminance(ForestPalette.PlateTop) > luminance(ForestPalette.PlateBottom))
+    }
+
+    @Test
+    fun forestInk_isDarkGreenShadowWithCoolLight() {
+        assertTrue(luminance(ForestInk.shadow) < 0.01)
+        assertTrue(luminance(ForestInk.inset) < 0.01)
+        assertTrue(luminance(ForestInk.light) > 0.7)
+        assertNotEquals(WineInk.shadow, ForestInk.shadow)
+        assertNotEquals(WineInk.light, ForestInk.light)
+    }
+
+    @Test
+    fun neoFill_defaultInkIsWine_forestSkinCarriesForestInk() {
+        assertSame(WineInk, NeoFill(Color.Red, Color.Blue).ink)
+        val k = ForestSkin
+        listOf(k.primary.raised, k.primary.sunk, k.tonal.raised, k.tonal.sunk, k.chip.raised, k.chip.sunk, k.disabled)
+            .plus(listOf(k.switch.trackOn, k.switch.trackOff, k.switch.knobOn, k.switch.knobOff))
+            .forEach { assertSame(ForestInk, it.ink) }
+    }
+
+    @Test
+    fun forestSkin_buttonAndChipTextMeetAa() {
+        val k = ForestSkin
+        assertTrue(contrast(k.primary.text, k.primary.raised.top) >= 4.5)
+        assertTrue(contrast(k.primary.text, k.primary.sunk.bottom) >= 4.5)
+        assertTrue(contrast(k.tonal.text, k.tonal.raised.top) >= 4.5)
+        assertTrue(contrast(k.tonal.text, k.tonal.sunk.bottom) >= 4.5)
+        assertTrue(contrast(k.chip.text, k.chip.raised.top) >= 4.5)
+        assertTrue(contrast(k.chip.accent, k.chip.sunk.top) >= 4.5)
+    }
+
+    @Test
+    fun forestSkin_switchKnobStandsOutFromTrack() {
+        val sw = ForestSkin.switch
+        assertTrue(contrast(sw.knobOn.bottom, sw.trackOn.top) >= 3.0)
+        assertTrue(contrast(sw.knobOff.bottom, sw.trackOff.bottom) >= 3.0)
+    }
+
+    @Test
+    fun wineSkin_keepsNeoColors() {
+        assertEquals(NeoPalette.Ivory, WineSkin.primary.text)
+        assertEquals(NeoPalette.BurgundyTop, WineSkin.primary.raised.top)
+        assertEquals(NeoPalette.SageText, WineSkin.tonal.text)
+        assertEquals(NeoPalette.Rose, WineSkin.chip.accent)
+        assertEquals(NeoPalette.Muted, WineSkin.chip.text)
+        assertEquals(NeoPalette.KnobOnTop, WineSkin.switch.knobOn.top)
+        assertSame(WineInk, WineSkin.disabled.ink)
     }
 
     @Test

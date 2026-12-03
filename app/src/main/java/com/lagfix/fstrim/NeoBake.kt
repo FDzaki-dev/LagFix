@@ -174,7 +174,8 @@ internal class NeoSurfaceBaker(
     private val bakeable = wi > 0 && hi > 0 && bytes <= NEO_BAKE_MAX_BYTES
     private val snapshot = Density(density.density, density.fontScale)
     private val keyBase = "$wi:$hi:${r.roundToInt()}:${level.ordinal}:${snapshot.density}:" +
-        listOf(raised.top, raised.bottom, sunk.top, sunk.bottom).joinToString(",") { it.value.toString() }
+        listOf(raised.top, raised.bottom, sunk.top, sunk.bottom, raised.ink.shadow, raised.ink.inset, raised.ink.light)
+            .joinToString(",") { it.value.toString() }
     private val restSlot by lazy(LazyThreadSafetyMode.NONE) { slotFor(well = false) }
     private val wellSlot by lazy(LazyThreadSafetyMode.NONE) { slotFor(well = true) }
 

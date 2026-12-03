@@ -59,21 +59,12 @@ object CrashLogger {
         }
     }
 
-    /** v29: log evidence non-crash ke file (sama folder/mekanisme dgn crash), dipanggil manual dari
-     * titik yg diinvestigasi (bukan otomatis tiap event — cegah membanjiri Documents/LagFix/). */
+    /** v29: log evidence non-crash dari titik yg diinvestigasi (bukan tiap event). Batch 1.3.0 (perintah user: satukan
+     * jadi paket lengkap): TIDAK lagi menulis berkas `LagFix_diag_*.txt` per kejadian ke Documents/LagFix; entri
+     * ditumpuk di jurnal privat app ([DiagJournal]) dan ikut masuk `LagFix_paket_*.zip`. Tanda tangan tak berubah. */
     fun logDiagnostic(ctx: Context, tag: String, message: String) {
-        runCatching {
-            val body = "SDK: ${Build.VERSION.SDK_INT}\nDevice: ${Build.MANUFACTURER} ${Build.MODEL}\n\n$message"
-            writeToFile(ctx.applicationContext, "diag_$tag", body)
-        }.onFailure { Log.e(TAG, "Gagal tulis diagnostic log ($tag)", it) }
-    }
-
-    /** v84 (perintah user: perluas catch logcat): sama dgn [logDiagnostic] tapi hasil tulis
-     * dikembalikan ke caller (`Result`) supaya UI bisa melapor sukses/gagal. Aditif — isi
-     * `logDiagnostic()`/`testWrite()` tidak diubah. Dipakai `LogcatSnapshot`. */
-    fun writeDiagnostic(ctx: Context, tag: String, message: String): Result<Unit> = runCatching {
-        val body = "SDK: ${Build.VERSION.SDK_INT}\nDevice: ${Build.MANUFACTURER} ${Build.MODEL}\n\n$message"
-        writeToFile(ctx.applicationContext, "diag_$tag", body)
+        runCatching { DiagJournal.append(ctx.applicationContext, tag, message) }
+            .onFailure { Log.e(TAG, "Gagal tulis jurnal diagnostik ($tag)", it) }
     }
 
     /** v32 (laporan user: sudah pasang build v31 + spam "Muat ulang" di Log Diagnostik, 0 entri
@@ -231,7 +222,11 @@ private val pruning = AtomicBoolean(false)
 /** Satu berkas log di MediaStore ([mediaId]) atau app files dir ([file]) beserta waktu tambahnya. */
 private class FifoEntry(val timeMs: Long, val mediaId: Long?, val file: File?)
 
-/** Berkas log LagFix = `LagFix_*.txt` (diag/crash/tes) atau `LagFix_*.zip` (dump logcat mentah). Murni. */
+/** Label ringkas baris daftar log di kartu: tanpa awalan `LagFix_` dan ekstensi (muat satu baris). Murni. */
+internal fun logLabel(name: String): String =
+    name.removePrefix(LOG_FILE_PREFIX).removeSuffix(".txt").removeSuffix(".zip")
+
+/** Berkas log LagFix = `LagFix_*.txt` (crash/tes/diag lama) atau `LagFix_*.zip` (paket log). Murni. */
 internal fun isLagFixLogName(name: String?): Boolean =
     name != null && name.startsWith(LOG_FILE_PREFIX) && (name.endsWith(".txt") || name.endsWith(".zip"))
 

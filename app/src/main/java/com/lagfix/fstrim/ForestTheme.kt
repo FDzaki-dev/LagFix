@@ -25,7 +25,6 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ClipOp
@@ -35,6 +34,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -63,8 +63,8 @@ internal object ForestPalette {
     val SkyTop = Color(0xFF050B1F)
     val SkyMid = Color(0xFF061A1E)
     val GroundBottom = Color(0xFF08241D)
-    val PlateTop = Color(0xFF12342B)
-    val PlateBottom = Color(0xFF10294A)
+    val PlateTop = Color(0xFF163E33)
+    val PlateBottom = Color(0xFF143658)
     val Emerald = Color(0xFF50C878)
     val EmeraldLeaf = Color(0xFF2FA97A)
     val EmeraldMist = Color(0xFF3DDC97)
@@ -121,6 +121,43 @@ internal val forestScheme = darkColorScheme(
 )
 
 internal val forestStatusColors = StatusColors(success = ForestPalette.Success, warning = ForestPalette.Warning)
+
+/** Tinta relief Forest (Batch 1.3.0): bayangan hijau-hitam, pantulan cahaya mint dingin dari kiri-atas. */
+internal val ForestInk = NeoInk(
+    shadow = Color(0xFF010907),
+    inset = Color(0xFF010605),
+    light = Color(0xFFC8FFE9)
+)
+
+/**
+ * Kulit komponen Forest di atas mesin Neo (Batch 1.3.0): tombol utama zamrud, tonal ultramarine, chip & switch
+ * senada. Kontras teks dijaga ForestThemeTest (>= 4.5 di ujung terterang gradien isi).
+ */
+internal val ForestSkin = NeoSkin(
+    primary = NeoVariant(
+        raised = NeoFill(Color(0xFF1D7550), Color(0xFF145A3C), ForestInk),
+        sunk = NeoFill(Color(0xFF0F3F2B), Color(0xFF14503A), ForestInk),
+        text = Color(0xFFEFFBF4)
+    ),
+    tonal = NeoVariant(
+        raised = NeoFill(Color(0xFF3A49C8), Color(0xFF26308F), ForestInk),
+        sunk = NeoFill(Color(0xFF1B2570), Color(0xFF232C86), ForestInk),
+        text = Color(0xFFEAEEFF)
+    ),
+    chip = NeoVariant(
+        raised = NeoFill(Color(0xFF194238), Color(0xFF13304A), ForestInk),
+        sunk = NeoFill(Color(0xFF07211C), Color(0xFF0C2D26), ForestInk),
+        text = ForestPalette.MistMuted,
+        accent = ForestPalette.Emerald
+    ),
+    disabled = NeoFill(Color(0xFF173733), Color(0xFF132E33), ForestInk),
+    switch = NeoSwitchSkin(
+        trackOn = NeoFill(Color(0xFF0D4A33), Color(0xFF14603F), ForestInk),
+        trackOff = NeoFill(Color(0xFF07211C), Color(0xFF0C2D26), ForestInk),
+        knobOn = NeoFill(Color(0xFF6FE8B0), Color(0xFF3DC48A), ForestInk),
+        knobOff = NeoFill(Color(0xFF8FA6A0), Color(0xFF74908A), ForestInk)
+    )
+)
 
 /** Bentuk daun: sudut besar di kiri-atas/kanan-bawah, kecil di kanan-atas/kiri-bawah (tidak dicerminkan RTL). */
 internal val ForestCardShape = AbsoluteRoundedCornerShape(
@@ -602,69 +639,42 @@ internal fun Modifier.forestTopEdge(): Modifier = this.drawWithContent {
     )
 }
 
-private val ForestBorderWidth = 1.dp
-private val ForestFrameInset = 5.dp
+private val ForestRadius = 26.dp
+private val ForestFrameInset = 6.dp
 private val ForestFrameWidth = 0.75.dp
-private val ForestBigRadius = 28.dp
-private val ForestSmallRadius = 10.dp
-
-/** Jalur pelat berbentuk daun, mengecil [inset] px di semua sisi (radius ikut mengecil). */
-private fun cardOutline(w: Float, h: Float, inset: Float, big: Float, small: Float): Path = Path().apply {
-    val bigR = CornerRadius((big - inset).coerceAtLeast(0f))
-    val smallR = CornerRadius((small - inset).coerceAtLeast(0f))
-    addRoundRect(
-        RoundRect(
-            left = inset,
-            top = inset,
-            right = w - inset,
-            bottom = h - inset,
-            topLeftCornerRadius = bigR,
-            topRightCornerRadius = smallR,
-            bottomRightCornerRadius = bigR,
-            bottomLeftCornerRadius = smallR
-        )
-    )
-}
+private val ForestCardFill = NeoFill(ForestPalette.PlateTop, ForestPalette.PlateBottom, ForestInk)
 
 /**
- * Pelat kartu Forest: isi gradien zamrud-ke-ultramarine gelap, sprite daun pakis (kanan-atas) dan rasi bintang
- * (kiri-bawah), tepi gradien zamrud ke ultramarine 1dp, dan bingkai dalam hairline. Semua statis.
+ * Ornamen kartu Forest di atas pelat timbul: daun pakis (kanan-atas), rasi bintang (kiri-bawah), dan bingkai dalam
+ * hairline. Dipasang SESUDAH `clip` bentuk kartu, jadi sprite yang menjorok keluar sudut terpotong rapi. Statis.
  */
-private fun Modifier.forestPlate(sprites: ForestSprites?): Modifier = this.drawWithCache {
+private fun Modifier.forestOrnaments(sprites: ForestSprites?): Modifier = this.drawWithCache {
     val w = size.width
     val h = size.height
-    val big = ForestBigRadius.toPx()
-    val small = ForestSmallRadius.toPx()
-    val borderPx = ForestBorderWidth.toPx()
-    val outer = cardOutline(w, h, 0f, big, small)
-    val border = cardOutline(w, h, borderPx / 2f, big, small)
-    val frame = cardOutline(w, h, ForestFrameInset.toPx(), big, small)
-    val end = Offset(w, h)
-    val fill = Brush.linearGradient(
-        listOf(ForestPalette.PlateTop, ForestPalette.PlateBottom),
-        start = Offset.Zero,
-        end = end
-    )
-    val edge = Brush.linearGradient(
-        listOf(ForestPalette.Emerald.copy(alpha = 0.60f), ForestPalette.UltramarineSoft.copy(alpha = 0.55f)),
-        start = Offset.Zero,
-        end = end
-    )
-    val frameColor = ForestPalette.Emerald.copy(alpha = 0.12f)
+    val inset = ForestFrameInset.toPx()
+    val frameSize = Size(w - 2f * inset, h - 2f * inset)
+    val frameRadius = CornerRadius((ForestRadius.toPx() - inset).coerceAtLeast(0f))
+    val frameColor = ForestPalette.Emerald.copy(alpha = 0.14f)
+    val frameStroke = Stroke(width = ForestFrameWidth.toPx())
     onDrawBehind {
-        drawPath(outer, fill)
         sprites?.let {
             drawImage(it.fern, Offset(w - it.fern.width, 0f))
             drawImage(it.constellation, Offset(0f, h - it.constellation.height))
         }
-        drawPath(border, edge, style = Stroke(width = borderPx))
-        drawPath(frame, frameColor, style = Stroke(width = ForestFrameWidth.toPx()))
+        drawRoundRect(
+            color = frameColor,
+            topLeft = Offset(inset, inset),
+            size = frameSize,
+            cornerRadius = frameRadius,
+            style = frameStroke
+        )
     }
 }
 
 /**
- * Pengganti [GlassCard] untuk tema Forest: kartu pelat daun berornamen. Parameter & isi `ColumnScope` identik.
- * `animateContentSize` paling dalam (setelah dekorasi) supaya pelat ikut tumbuh bersama isi.
+ * Pengganti [GlassCard] untuk tema Forest: pelat TIMBUL Neumorphism (bayangan ambient + kontak, isi cembung, bevel
+ * cahaya kiri-atas; mesin `neoSurface` + bake yang sama dgn tema Neo) dengan tinta hijau-hitam, lalu ornamen daun
+ * pakis, rasi bintang, dan bingkai ganda. Parameter & isi `ColumnScope` identik dgn [GlassCard].
  */
 @Composable
 internal fun ForestCard(
@@ -673,11 +683,17 @@ internal fun ForestCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val sprites = LocalForestSprites.current
+    val decoration = remember {
+        Modifier
+            .graphicsLayer { clip = false }
+            .neoSurface(ForestRadius, NeoLevel.CARD, ForestCardFill, ForestCardFill) { 0f }
+    }
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
         Column(
             modifier = modifier
-                .clip(ForestCardShape)
-                .forestPlate(sprites)
+                .then(decoration)
+                .clip(RoundedCornerShape(ForestRadius))
+                .forestOrnaments(sprites)
                 .then(
                     if (animateSize) {
                         Modifier.animateContentSize(animationSpec = tween(durationMillis = LagMotion.CONTENT_MS))

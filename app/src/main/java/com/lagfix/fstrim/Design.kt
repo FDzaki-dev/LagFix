@@ -362,7 +362,10 @@ internal fun Modifier.glassTopEdge(): Modifier = this.drawWithContent {
 internal enum class AppTheme(val label: String, val caption: String) {
     GLASS("Glassmorphism", "Kaca translusen dengan midnight biru."),
     NEO("Neumorphism", "Timbul dan cekung, burgundy dengan sage."),
-    FOREST("Midnight Forest", "Hutan tengah malam: zamrud dan ultramarine, ornamen daun pakis dan rasi bintang.")
+    FOREST("Midnight Forest", "Hutan tengah malam: relief timbul zamrud dan ultramarine, daun pakis dan rasi bintang.");
+
+    /** Tema berelief Neumorphism: kartu/tombol/chip/switch memakai mesin Neo (kulit lewat [LocalNeoSkin]). */
+    val raisedControls: Boolean get() = this != GLASS
 }
 
 private const val THEME_PREFS = "lagfix_theme"
@@ -417,7 +420,8 @@ internal fun LagFixTheme(content: @Composable () -> Unit) {
         LocalAppTheme provides theme,
         LocalAppThemeSetter provides setTheme,
         LocalStatusColors provides statusColors,
-        LocalForestSprites provides rememberForestSprites(theme == AppTheme.FOREST)
+        LocalForestSprites provides rememberForestSprites(theme == AppTheme.FOREST),
+        LocalNeoSkin provides (if (theme == AppTheme.FOREST) ForestSkin else WineSkin)
     ) {
         MaterialTheme(
             colorScheme = scheme,
@@ -498,7 +502,7 @@ internal fun LagButton(
     enabled: Boolean = true,
     content: @Composable RowScope.() -> Unit
 ) {
-    if (LocalAppTheme.current == AppTheme.NEO) {
+    if (LocalAppTheme.current.raisedControls) {
         NeoButton(onClick = onClick, modifier = modifier, enabled = enabled, tone = NeoTone.BURGUNDY, content = content)
     } else {
         Button(onClick = onClick, modifier = modifier, enabled = enabled, content = content)
@@ -512,7 +516,7 @@ internal fun LagTonalButton(
     enabled: Boolean = true,
     content: @Composable RowScope.() -> Unit
 ) {
-    if (LocalAppTheme.current == AppTheme.NEO) {
+    if (LocalAppTheme.current.raisedControls) {
         NeoButton(onClick = onClick, modifier = modifier, enabled = enabled, tone = NeoTone.SAGE, content = content)
     } else {
         FilledTonalButton(onClick = onClick, modifier = modifier, enabled = enabled, content = content)
@@ -526,7 +530,7 @@ internal fun LagChip(
     label: @Composable () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    if (LocalAppTheme.current == AppTheme.NEO) {
+    if (LocalAppTheme.current.raisedControls) {
         NeoChip(selected = selected, onClick = onClick, label = label, modifier = modifier)
     } else {
         FilterChip(selected = selected, onClick = onClick, label = label, modifier = modifier)
@@ -535,7 +539,7 @@ internal fun LagChip(
 
 @Composable
 internal fun LagSwitch(checked: Boolean, modifier: Modifier = Modifier) {
-    if (LocalAppTheme.current == AppTheme.NEO) {
+    if (LocalAppTheme.current.raisedControls) {
         NeoSwitch(checked = checked, modifier = modifier)
     } else {
         Switch(checked = checked, onCheckedChange = null, modifier = modifier)

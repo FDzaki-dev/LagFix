@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -267,8 +268,13 @@ internal enum class NeoLevel(val ambient: ShadowSpec, val contact: ShadowSpec, v
     )
 }
 
-/** Pasangan warna gradien pelat (kiri-atas -> kanan-bawah). */
-internal class NeoFill(val top: Color, val bottom: Color)
+/** Warna relief satu tema: bayangan jatuh, bayangan dalam sumur, dan pantulan cahaya tepi (Batch 1.3.0). */
+internal class NeoInk(val shadow: Color, val inset: Color, val light: Color)
+
+internal val WineInk = NeoInk(NeoPalette.Shadow, NeoPalette.InsetShadow, NeoPalette.Highlight)
+
+/** Pasangan warna gradien pelat (kiri-atas -> kanan-bawah) + tinta relief ([ink]; bawaan = anggur Neo). */
+internal class NeoFill(val top: Color, val bottom: Color, val ink: NeoInk = WineInk)
 
 private val BevelWidth = 1.2.dp
 private val InsetReach = 7.dp
@@ -292,7 +298,7 @@ internal fun shadowBandAlphas(steps: Int, peak: Float): List<Float> = List(steps
 
 // Inti = cincin tebal (bukan persegi penuh) + (N-1) cincin tipis non-tumpang-tindih. `strength` 0..1 meredam alpha
 // (dipakai saat pelat menekan ke bawah). Alpha efektif per wilayah = pita bertingkat, sama dgn tumpukan lapis lama.
-private fun DrawScope.drawShadowBands(spec: ShadowSpec, radius: Float, strength: Float) {
+private fun DrawScope.drawShadowBands(spec: ShadowSpec, radius: Float, strength: Float, ink: NeoInk) {
     val dx = spec.dx.toPx()
     val dy = spec.dy.toPx()
     val step = spec.blur.toPx() / spec.steps
@@ -300,7 +306,7 @@ private fun DrawScope.drawShadowBands(spec: ShadowSpec, radius: Float, strength:
     val coreWidth = spec.coreWidth.toPx()
     val coreCenter = step + spread - coreWidth / 2f
     drawRoundRect(
-        color = NeoPalette.Shadow.copy(alpha = spec.alphas[0] * strength),
+        color = ink.shadow.copy(alpha = spec.alphas[0] * strength),
         topLeft = Offset(dx - coreCenter, dy - coreCenter),
         size = Size(size.width + 2f * coreCenter, size.height + 2f * coreCenter),
         cornerRadius = CornerRadius((radius + coreCenter).coerceAtLeast(0f)),
@@ -309,7 +315,7 @@ private fun DrawScope.drawShadowBands(spec: ShadowSpec, radius: Float, strength:
     for (i in 1 until spec.steps) {
         val center = step * (i + 0.5f) + spread
         drawRoundRect(
-            color = NeoPalette.Shadow.copy(alpha = spec.alphas[i] * strength),
+            color = ink.shadow.copy(alpha = spec.alphas[i] * strength),
             topLeft = Offset(dx - center, dy - center),
             size = Size(size.width + 2f * center, size.height + 2f * center),
             cornerRadius = CornerRadius((radius + center).coerceAtLeast(0f)),
@@ -320,10 +326,10 @@ private fun DrawScope.drawShadowBands(spec: ShadowSpec, radius: Float, strength:
 
 // Tepi pelat: pantulan cahaya hangat di kiri-atas, gelap di kanan-bawah. Antar-warna memakai RGB yg sama dgn alpha 0
 // (bukan Transparent hitam) supaya tak ada pinggiran abu-abu.
-private fun DrawScope.drawBevel(radius: Float, strength: Float) {
+private fun DrawScope.drawBevel(radius: Float, strength: Float, ink: NeoInk) {
     val width = BevelWidth.toPx()
     val half = width / 2f
-    val hi = NeoPalette.Highlight.copy(alpha = 0.22f * strength)
+    val hi = ink.light.copy(alpha = 0.22f * strength)
     val lo = Color.Black.copy(alpha = 0.38f * strength)
     drawRoundRect(
         brush = Brush.linearGradient(
@@ -343,9 +349,9 @@ private fun DrawScope.drawBevel(radius: Float, strength: Float) {
 
 // Relief cekung di DALAM bentuk (dipanggil di dalam clipPath): bayangan dalam berjenjang yg digeser ke kanan-bawah
 // (jadi menebal di tepi kiri-atas) + bibir terang tipis di tepi kanan-bawah. `depth` 0..1 menskalakan semuanya.
-private fun DrawScope.drawInsetRelief(radius: Float, depth: Float) {
+private fun DrawScope.drawInsetRelief(radius: Float, depth: Float, ink: NeoInk) {
     val reach = InsetReach.toPx() * depth
-    val shade = NeoPalette.InsetShadow.copy(alpha = INSET_STEP_ALPHA * depth)
+    val shade = ink.inset.copy(alpha = INSET_STEP_ALPHA * depth)
     translate(InsetShiftX.toPx() * depth, InsetShiftY.toPx() * depth) {
         for (i in INSET_STEPS downTo 1) {
             drawRoundRect(
@@ -356,7 +362,7 @@ private fun DrawScope.drawInsetRelief(radius: Float, depth: Float) {
         }
     }
     val lip = LipWidth.toPx()
-    val lipHi = NeoPalette.Highlight.copy(alpha = 0.16f * depth)
+    val lipHi = ink.light.copy(alpha = 0.16f * depth)
     drawRoundRect(
         brush = Brush.linearGradient(
             0f to lipHi.copy(alpha = 0f),
@@ -391,9 +397,10 @@ internal fun Modifier.neoSurface(
 
 /** Gambar langsung satu pelat NEO pada kedalaman [d] (0 timbul .. 1 cekung); dipakai juga untuk membake bitmap. */
 internal fun DrawScope.drawNeoSurface(r: Float, level: NeoLevel, raised: NeoFill, sunk: NeoFill, d: Float) {
+    val ink = raised.ink
     if (d < 1f) {
-        drawShadowBands(level.ambient, r, 1f - d)
-        drawShadowBands(level.contact, r, 1f - d)
+        drawShadowBands(level.ambient, r, 1f - d, ink)
+        drawShadowBands(level.contact, r, 1f - d, ink)
     }
     drawRoundRect(
         brush = Brush.linearGradient(
@@ -403,24 +410,30 @@ internal fun DrawScope.drawNeoSurface(r: Float, level: NeoLevel, raised: NeoFill
         ),
         cornerRadius = CornerRadius(r)
     )
-    if (d < 1f) drawBevel(r, 1f - d)
+    if (d < 1f) drawBevel(r, 1f - d, ink)
     if (d > 0f) {
         val bounds = RoundRect(0f, 0f, size.width, size.height, CornerRadius(r))
-        clipPath(Path().apply { addRoundRect(bounds) }) { drawInsetRelief(r, d * level.relief) }
+        clipPath(Path().apply { addRoundRect(bounds) }) { drawInsetRelief(r, d * level.relief, ink) }
     }
 }
 
 /** Pelat TIMBUL statis (kartu, knob). */
-internal fun Modifier.neoRaised(radius: Dp, level: NeoLevel, top: Color, bottom: Color): Modifier =
-    this.neoSurface(radius, level, NeoFill(top, bottom), NeoFill(top, bottom)) { 0f }
+internal fun Modifier.neoRaised(
+    radius: Dp,
+    level: NeoLevel,
+    top: Color,
+    bottom: Color,
+    ink: NeoInk = WineInk
+): Modifier = this.neoSurface(radius, level, NeoFill(top, bottom, ink), NeoFill(top, bottom, ink)) { 0f }
 
 /** Sumur CEKUNG statis (lencana, trek switch). */
 internal fun Modifier.neoInset(
     radius: Dp,
     level: NeoLevel = NeoLevel.CARD,
     top: Color = NeoPalette.WellTop,
-    bottom: Color = NeoPalette.WellBottom
-): Modifier = this.neoSurface(radius, level, NeoFill(top, bottom), NeoFill(top, bottom)) { 1f }
+    bottom: Color = NeoPalette.WellBottom,
+    ink: NeoInk = WineInk
+): Modifier = this.neoSurface(radius, level, NeoFill(top, bottom, ink), NeoFill(top, bottom, ink)) { 1f }
 
 // Bilah navigasi: bayangan naik ke atas (bar terangkat dari latar) + garis cahaya di tepi atas.
 internal fun Modifier.neoTopEdge(): Modifier = this.drawWithContent {
@@ -461,6 +474,39 @@ private val BurgundySunk = NeoFill(NeoPalette.BurgundyPressedTop, NeoPalette.Bur
 private val SageRaised = NeoFill(NeoPalette.SageTop, NeoPalette.SageBottom)
 private val SageSunk = NeoFill(NeoPalette.SagePressedTop, NeoPalette.SagePressedBottom)
 private val DisabledFill = NeoFill(NeoPalette.DisabledTop, NeoPalette.DisabledBottom)
+
+/** Satu nada tombol/chip: isi timbul, isi cekung (ditekan/terpilih), warna teks, dan warna aksen terpilih. */
+internal class NeoVariant(val raised: NeoFill, val sunk: NeoFill, val text: Color, val accent: Color = text)
+
+/** Trek dan knob switch (hidup/mati). */
+internal class NeoSwitchSkin(val trackOn: NeoFill, val trackOff: NeoFill, val knobOn: NeoFill, val knobOff: NeoFill)
+
+/**
+ * Kulit komponen Neo satu tema (Batch 1.3.0): Neo = anggur ([WineSkin]); Midnight Forest = zamrud/ultramarine
+ * (`ForestSkin`). Komponen membaca [LocalNeoSkin]; nilai bawaan = tampilan Neo lama, byte-identik.
+ */
+internal class NeoSkin(
+    val primary: NeoVariant,
+    val tonal: NeoVariant,
+    val chip: NeoVariant,
+    val disabled: NeoFill,
+    val switch: NeoSwitchSkin
+)
+
+internal val WineSkin = NeoSkin(
+    primary = NeoVariant(BurgundyRaised, BurgundySunk, NeoPalette.Ivory),
+    tonal = NeoVariant(SageRaised, SageSunk, NeoPalette.SageText),
+    chip = NeoVariant(ChipRaised, ChipSunk, NeoPalette.Muted, NeoPalette.Rose),
+    disabled = DisabledFill,
+    switch = NeoSwitchSkin(
+        trackOn = NeoFill(NeoPalette.TrackOnTop, NeoPalette.TrackOnBottom),
+        trackOff = NeoFill(NeoPalette.WellTop, NeoPalette.WellBottom),
+        knobOn = NeoFill(NeoPalette.KnobOnTop, NeoPalette.KnobOnBottom),
+        knobOff = NeoFill(NeoPalette.KnobOffTop, NeoPalette.KnobOffBottom)
+    )
+)
+
+internal val LocalNeoSkin = staticCompositionLocalOf { WineSkin }
 
 /**
  * Pengganti [GlassCard] utk tema Neo: kartu pelat timbul. Parameter & isi `ColumnScope` identik.
@@ -513,26 +559,15 @@ internal fun NeoButton(
         animationSpec = tween(durationMillis = PRESS_MS),
         label = "neoPress"
     )
-    val burgundy = tone == NeoTone.BURGUNDY
-    val raised = when {
-        !enabled -> DisabledFill
-        burgundy -> BurgundyRaised
-        else -> SageRaised
-    }
-    val sunk = when {
-        !enabled -> DisabledFill
-        burgundy -> BurgundySunk
-        else -> SageSunk
-    }
+    val skin = LocalNeoSkin.current
+    val palette = if (tone == NeoTone.BURGUNDY) skin.primary else skin.tonal
+    val raised = if (enabled) palette.raised else skin.disabled
+    val sunk = if (enabled) palette.sunk else skin.disabled
     val level = if (enabled) NeoLevel.CONTROL else NeoLevel.KNOB
     val surface = remember(raised, sunk, level) {
         Modifier.neoSurface(ControlRadius, level, raised, sunk) { sink.value }
     }
-    val contentColor = when {
-        !enabled -> NeoPalette.Ivory.copy(alpha = 0.38f)
-        burgundy -> NeoPalette.Ivory
-        else -> NeoPalette.SageText
-    }
+    val contentColor = if (enabled) palette.text else skin.primary.text.copy(alpha = 0.38f)
     Row(
         modifier = modifier
             .heightIn(min = 48.dp)
@@ -570,7 +605,10 @@ internal fun NeoChip(
         animationSpec = tween(durationMillis = PRESS_MS),
         label = "neoChip"
     )
-    val surface = remember { Modifier.neoSurface(ChipRadius, NeoLevel.CONTROL, ChipRaised, ChipSunk) { sink.value } }
+    val chip = LocalNeoSkin.current.chip
+    val surface = remember(chip) {
+        Modifier.neoSurface(ChipRadius, NeoLevel.CONTROL, chip.raised, chip.sunk) { sink.value }
+    }
     Box(
         modifier = modifier
             .heightIn(min = 48.dp)
@@ -586,7 +624,7 @@ internal fun NeoChip(
             .padding(horizontal = 18.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
-        val tint = if (selected) NeoPalette.Rose else NeoPalette.Muted
+        val tint = if (selected) chip.accent else chip.text
         CompositionLocalProvider(LocalContentColor provides tint) {
             ProvideTextStyle(MaterialTheme.typography.labelLarge, label)
         }
@@ -602,21 +640,20 @@ internal fun NeoSwitch(checked: Boolean, modifier: Modifier = Modifier) {
         animationSpec = tween(durationMillis = LagMotion.FADE_MS),
         label = "neoKnob"
     )
-    val trackTop = if (checked) NeoPalette.TrackOnTop else NeoPalette.WellTop
-    val trackBottom = if (checked) NeoPalette.TrackOnBottom else NeoPalette.WellBottom
-    val knobTop = if (checked) NeoPalette.KnobOnTop else NeoPalette.KnobOffTop
-    val knobBottom = if (checked) NeoPalette.KnobOnBottom else NeoPalette.KnobOffBottom
+    val skin = LocalNeoSkin.current.switch
+    val track = if (checked) skin.trackOn else skin.trackOff
+    val knob = if (checked) skin.knobOn else skin.knobOff
     Box(
         modifier
             .size(width = SwitchTrackWidth, height = SwitchTrackHeight)
-            .neoInset(SwitchTrackHeight / 2, NeoLevel.CONTROL, trackTop, trackBottom)
+            .neoInset(SwitchTrackHeight / 2, NeoLevel.CONTROL, track.top, track.bottom, track.ink)
     ) {
         Box(
             Modifier
                 .padding(SwitchPad)
                 .offset { IntOffset(shift.roundToPx(), 0) } // lambda: dibaca di fase layout (lint State-backed offset)
                 .size(SwitchKnob)
-                .neoRaised(SwitchKnob / 2, NeoLevel.KNOB, knobTop, knobBottom)
+                .neoRaised(SwitchKnob / 2, NeoLevel.KNOB, knob.top, knob.bottom, knob.ink)
         )
     }
 }

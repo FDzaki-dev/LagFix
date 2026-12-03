@@ -17,22 +17,24 @@ private const val MAX_DETAIL_CHARS = 220
 
 // Berkas yang TIDAK meng-impor androidx.compose (hasil grep v148 atas app/src/main).
 private val NON_COMPOSE_FILES = listOf(
-    "AppLinks", "BootReceiver", "BootTrimSetting", "BoundedShell", "CatchJournal", "CrashLogger", "FstrimExecutor",
-    "KillCatcher", "LagFixApp", "LagFixSlimWidgetProvider", "LagFixTileService", "LagFixWidgetProvider",
-    "LeaveStop", "LogBuffer", "LogcatSnapshot", "OwnLogcat", "PersistentTrimService", "Prefs", "ProcessCatcher",
-    "RecentsExclusion", "ReleaseRef", "SilentInstallResult", "SilentInstaller", "TimeFormat", "TrimWorker",
-    "UpdateChecker", "UpdateHttp", "UpdateWebFallback", "VendorSettings",
+    "AppLinks", "BootReceiver", "BootTrimSetting", "BoundedShell", "CatchJournal", "CrashLogger", "DiagJournal",
+    "FstrimExecutor", "KillCatcher", "LagFixApp", "LagFixSlimWidgetProvider", "LagFixTileService",
+    "LagFixWidgetProvider", "LeaveStop", "LogBuffer", "LogcatSnapshot", "OwnLogcat", "PersistentTrimService",
+    "Prefs", "ProcessCatcher", "RecentsExclusion", "ReleaseRef", "SilentInstallResult", "SilentInstaller",
+    "TimeFormat", "TrimWorker", "UpdateChecker", "UpdateHttp", "UpdateWebFallback", "VendorSettings",
 )
 
 // Berkas logika inti: tak memakai simbol apa pun dari berkas UI di bawah (pemeriksaan kode tanpa komentar, v148).
 // Servis/widget/tile (PersistentTrimService, LagFixWidgetProvider, ...) SENGAJA tak termasuk: membuka MainActivity.
 private val UI_FREE_CORE_FILES = listOf(
-    "AppLinks", "BootTrimSetting", "BoundedShell", "CatchJournal", "CrashLogger", "FstrimExecutor", "KillCatcher",
-    "LeaveStop", "LogBuffer", "LogcatSnapshot", "OwnLogcat", "Prefs", "ProcessCatcher", "RecentsExclusion",
-    "ReleaseRef", "SilentInstallResult", "SilentInstaller", "TimeFormat", "TrimWorker", "UpdateChecker",
-    "UpdateHttp", "UpdateWebFallback", "VendorSettings",
+    "AppLinks", "BootTrimSetting", "BoundedShell", "CatchJournal", "CrashLogger", "DiagJournal", "FstrimExecutor",
+    "KillCatcher", "LeaveStop", "LogBuffer", "LogcatSnapshot", "OwnLogcat", "Prefs", "ProcessCatcher",
+    "RecentsExclusion", "ReleaseRef", "SilentInstallResult", "SilentInstaller", "TimeFormat", "TrimWorker",
+    "UpdateChecker", "UpdateHttp", "UpdateWebFallback", "VendorSettings",
 )
-private val UI_FILES = listOf("MainActivity", "MainViewModel", "Design", "HomeHero", "NeoTheme", "FrameJank")
+private val UI_FILES = listOf(
+    "MainActivity", "MainViewModel", "Design", "HomeHero", "NeoTheme", "ForestTheme", "FrameJank",
+)
 
 /** Regex nama kelas dari berkas [files]: kelas `X`, fasad top-level `XKt`, dan kelas bersarang/lambda `X$...`. */
 private fun classesOf(files: List<String>): String =

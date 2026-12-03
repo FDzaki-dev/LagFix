@@ -82,6 +82,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalContext
@@ -674,7 +675,8 @@ private fun SettingsTab(
                 TextButton(
                     onClick = { runCatching { ctx.startExternal(batteryOptimizationIntent(ctx)) } },
                     modifier = Modifier.fillMaxWidth(),
-                    contentPadding = FlushPadding
+                    contentPadding = FlushPadding,
+                    shape = FlushShape
                 ) {
                     Text("Izinkan berjalan tanpa batas", Modifier.weight(1f))
                     Text("↗", Modifier.decorative())
@@ -726,7 +728,8 @@ private fun SettingsTab(
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    contentPadding = FlushPadding
+                    contentPadding = FlushPadding,
+                    shape = FlushShape
                 ) {
                     Text("Buka Info Aplikasi LagFix", Modifier.weight(1f))
                     Text("↗", Modifier.decorative())
@@ -736,7 +739,8 @@ private fun SettingsTab(
                 TextButton(
                     onClick = { openVendorBatterySettings(ctx) },
                     modifier = Modifier.fillMaxWidth(),
-                    contentPadding = FlushPadding
+                    contentPadding = FlushPadding,
+                    shape = FlushShape
                 ) {
                     Text("Buka pengaturan Autostart / baterai merek HP", Modifier.weight(1f))
                     Text("↗", Modifier.decorative())
@@ -846,7 +850,7 @@ private fun SettingsTab(
                 Text(
                     "Cara kerja ini dari laporan pengguna mFSTRIM dan BELUM diverifikasi di HP ini. Shizuku " +
                         "hanya dibutuhkan saat mengubah. Trim oleh sistem ini TIDAK masuk Riwayat; jejaknya bisa " +
-                        "dicari lewat \"Ambil logcat sistem\" di Info & diagnostik.",
+                        "dicari lewat \"Ambil paket log lengkap\" di Info & diagnostik.",
                     style = MaterialTheme.typography.bodySmall
                 )
             }
@@ -931,7 +935,7 @@ private fun LogReaderCard(ctx: Context, onFeedback: (String) -> Unit) {
         loading = true
         loadError = null
         scope.launch(Dispatchers.IO) {
-            val result = runCatching { CrashLogger.listLogs(ctx) }
+            val result = runCatching { listOfNotNull(DiagJournal.logFile(ctx)) + CrashLogger.listLogs(ctx) }
             withContext(Dispatchers.Main) {
                 loading = false
                 result.onSuccess { logs = it }.onFailure { loadError = it.message ?: "Gagal memuat daftar log." }
@@ -943,11 +947,12 @@ private fun LogReaderCard(ctx: Context, onFeedback: (String) -> Unit) {
     // v79 (M5): dirender di dalam kartu "Info & diagnostik" -> tanpa GlassCard/judul sendiri.
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(LagSpacing.sm)) {
         Row(horizontalArrangement = Arrangement.spacedBy(LagSpacing.lg)) {
-            TextButton(onClick = { load() }, contentPadding = FlushPadding) {
+            TextButton(onClick = { load() }, contentPadding = FlushPadding, shape = FlushShape) {
                 Text(if (loading) "Memuat…" else "Muat ulang")
             }
             TextButton(
                 contentPadding = FlushPadding,
+                shape = FlushShape,
                 onClick = {
                     testing = true
                     scope.launch(Dispatchers.IO) {
@@ -999,8 +1004,9 @@ private fun LogReaderCard(ctx: Context, onFeedback: (String) -> Unit) {
                 }
             },
             modifier = Modifier.fillMaxWidth(),
-            contentPadding = FlushPadding
-        ) { Text(if (capturing) "Mengambil… (bisa memakan waktu)" else "Ambil logcat sistem", Modifier.weight(1f)) }
+            contentPadding = FlushPadding,
+            shape = FlushShape
+        ) { Text(if (capturing) "Mengambil…" else "Ambil paket log lengkap", Modifier.weight(1f)) }
         // v172 (laporan user: hierarki membingungkan): dulu 3 paragraf penjelasan menyela deretan tombol
         // (tombol, paragraf, tombol, paragraf). Kini aksi berkumpul di atas, penjelasan terlipat (kalimat tak diubah).
         FoldHeader("Penjelasan tombol", explainOpen) { explainOpen = !explainOpen }
@@ -1016,12 +1022,13 @@ private fun LogReaderCard(ctx: Context, onFeedback: (String) -> Unit) {
                 style = MaterialTheme.typography.bodySmall
             )
             Text(
-                "Menyimpan 2 file di Documents/LagFix: ringkasan (.txt, bisa dibaca di sini) dan dump mentah " +
-                    "logcat LENGKAP tanpa filter (.zip, tidak tampil di daftar ini — kirim file ini bila " +
-                    "ringkasan kurang). Ringkasan memuat status sistem (notifikasi, servis, jadwal, baterai) dan " +
-                    "alasan proses mati. Setelah dump, buffer logcat diperbesar sementara (kembali normal saat " +
-                    "reboot) agar pengambilan berikutnya mencakup lebih lama — jadi tekan sekali SEBELUM menguji, " +
-                    "lalu sekali lagi sesudahnya. Bagian logcat butuh Shizuku siap.",
+                "Menyimpan SATU paket ZIP di Documents/LagFix (LagFix_paket_….zip, tidak tampil di daftar ini): " +
+                    "dump logcat LENGKAP tanpa filter, ringkasan status sistem (notifikasi, servis, jadwal, " +
+                    "baterai) dan alasan proses mati, serta jurnal diagnostik (frame metrics, penangkap " +
+                    "proses, dll.; juga bisa dibaca di daftar ini). Kirim satu berkas itu saja. Setelah dump, " +
+                    "buffer logcat diperbesar sementara (kembali normal saat reboot) agar pengambilan " +
+                    "berikutnya mencakup lebih lama — jadi tekan sekali SEBELUM menguji, lalu sekali lagi " +
+                    "sesudahnya. Bagian logcat butuh Shizuku siap.",
                 style = MaterialTheme.typography.bodySmall
             )
         }
@@ -1049,16 +1056,24 @@ private fun LogReaderCard(ctx: Context, onFeedback: (String) -> Unit) {
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
-                contentPadding = FlushPadding
+                contentPadding = FlushPadding,
+                shape = FlushShape
             ) {
-                // v176: nama berkas dulu putus di tengah angka ("..._164" / "314.txt") dan sumber menempel di nama.
-                // Kini nama putus hanya sesudah "_" (spasi lebar-nol) dan sumber di baris kecil sendiri.
+                // Batch 1.3.0 (laporan user: nama log terbungkus 2 baris): nama ringkas (`logLabel`, tanpa awalan
+                // "LagFix_" dan ekstensi) dan sumber, masing-masing SATU baris.
                 Column(Modifier.weight(1f)) {
-                    Text(log.displayName.replace("_", "_\u200B"), style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        logLabel(log.displayName),
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                     Text(
                         log.source,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -1101,11 +1116,21 @@ private fun LogReaderCard(ctx: Context, onFeedback: (String) -> Unit) {
 // v176: teks baris tautan/aksi dulu menjorok 12dp dari judul kartu & garis sekat (padding bawaan TextButton). Kini
 // rata dgn judul dan garis; area sentuh tetap selebar baris.
 private val FlushPadding = PaddingValues(vertical = 8.dp)
+
+// Batch 1.3.0 (laporan user: huruf pertama baris terpotong, "_agFix"/")ocuments"): bentuk bawaan TextButton = pil, dan
+// Surface-nya MEMOTONG isi ke bentuk itu; dgn padding horizontal 0 (FlushPadding) huruf pertama baris tinggi (nama
+// log 2-3 baris) tersapu lengkung pil. Baris rata-kiri memakai bentuk persegi.
+private val FlushShape = RectangleShape
 private const val PRESETS_PER_ROW = 3
 
 @Composable
 private fun LinkRow(label: String, onClick: () -> Unit) {
-    TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth(), contentPadding = FlushPadding) {
+    TextButton(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = FlushPadding,
+        shape = FlushShape
+    ) {
         Text(label, Modifier.weight(1f))
         Text("↗", Modifier.decorative())
     }
@@ -1118,7 +1143,12 @@ private fun openUrl(ctx: Context, url: String) {
 // v9 (E2): beda dari LinkRow ("↗" = buka browser) — "›" krn ini buka dialog in-app, bukan tautan.
 @Composable
 private fun AboutRow(label: String, onClick: () -> Unit) {
-    TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth(), contentPadding = FlushPadding) {
+    TextButton(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = FlushPadding,
+        shape = FlushShape
+    ) {
         Text(label, Modifier.weight(1f))
         Text("›", Modifier.decorative())
     }
@@ -1683,7 +1713,8 @@ private fun BackgroundRestrictedNotice(ctx: Context) {
             }
         },
         modifier = Modifier.fillMaxWidth(),
-        contentPadding = FlushPadding
+        contentPadding = FlushPadding,
+        shape = FlushShape
     ) {
         Text("Buka Info Aplikasi LagFix", Modifier.weight(1f))
         Text("↗", Modifier.decorative())

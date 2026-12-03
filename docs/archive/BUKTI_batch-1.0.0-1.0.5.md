@@ -27,3 +27,8 @@ Dipindah dari PROJECT_STATE.md pada Batch 1.0.6 (restrukturisasi). Hanya fakta t
 | frame > 8,3 ms (1x) | 558 (99,6%) | 532 (100%) |
 | frame > 16,7 ms (60 Hz) | 508 (90,7%) | 98 (18,4%) |
 Selisih NEO-Kaca ~4,1 ms GPU/frame; kedua tema melewati anggaran 120 Hz; ekor p99 ~62-65 ms sama di keduanya (bukan beda tema). Batch 1.0.5 mengurangi pita bayangan NEO (kartu 8+5 -> 5+3, kontrol 6+4 -> 4+3, knob 5+3 -> 3+2; relief cekung 10 -> 6 goresan, alpha 0,075 -> 0,12); hasil ukur ulang belum ada.
+
+## Run 50 (Batch 1.2.0) dan frame metrics Forest (perangkat 3 Des 2026)
+- Run 50: 252 tes lulus; detekt, typed, lint, ArchUnit bersih; SpotBugs 1 temuan tersisa `SA_FIELD_SELF_COMPUTATION` di `NeoBake.kt` (tanpa nomor baris; tak dapat dilokalisasi dari sumber). `ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD` hilang.
+- `diag_frame_metrics` tema FOREST (layar 120 Hz): total p50 18 ms, GPU rata-rata 10,1 ms (NEO 12,7 ms, Kaca 8,6 ms pada pengukuran Batch 1.0.4).
+- Laporan pengguna atas Forest 1.2.0: tekstur terlihat seperti kaca, bukan Neumorphism realistis; nama log terbungkus 2 baris dan huruf pertama baris terpotong ("_agFix", ")ocuments") di kartu Info & diagnostik; terlalu banyak jenis berkas log. Ditangani Batch 1.3.0.

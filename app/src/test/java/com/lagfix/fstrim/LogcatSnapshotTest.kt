@@ -143,12 +143,15 @@ class LogcatSnapshotTest {
         val m = SnapshotSummary(false, 0, 0, 3).feedback()
         assertTrue(m.contains("TANPA logcat sistem"))
         assertTrue(m.contains("3 catatan"))
+        val saved = SnapshotSummary(false, 0, 0, 3, "LagFix_paket_x.zip", 1024L).feedback()
+        assertTrue(saved.contains("LagFix_paket_x.zip"))
+        assertTrue(saved.contains("1.0 KiB zip"))
     }
 
     @Test
     fun feedback_rawOk_mentionsNameAndTruncation() {
-        val ok = SnapshotSummary(true, 2, 5, 4, "LagFix_diag_logcatraw_x.zip", 2048L, 10L * 1024L * 1024L).feedback()
-        assertTrue(ok.contains("LagFix_diag_logcatraw_x.zip"))
+        val ok = SnapshotSummary(true, 2, 5, 4, "LagFix_paket_x.zip", 2048L, 10L * 1024L * 1024L).feedback()
+        assertTrue(ok.contains("Paket: LagFix_paket_x.zip"))
         assertTrue(ok.contains("2.0 KiB zip"))
         assertTrue(ok.contains("10.0 MiB logcat"))
         assertTrue(!ok.contains("TERPOTONG"))
