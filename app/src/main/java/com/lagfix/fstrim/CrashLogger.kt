@@ -61,8 +61,8 @@ object CrashLogger {
 
     /** v29: log evidence non-crash dari titik yg diinvestigasi (bukan tiap event). Batch 1.3.0 (perintah user: satukan
      * jadi paket lengkap): TIDAK lagi menulis berkas `LagFix_diag_*.txt` per kejadian ke Documents/LagFix; entri
-     * ditumpuk di jurnal privat app ([DiagJournal]) dan ikut masuk `LagFix_paket_*_info.txt`. Tanda tangan tak
-     * berubah. */
+     * ditumpuk di jurnal privat app ([DiagJournal]) dan ikut masuk `LagFix_paket_*.txt` (bagian jurnal_diag).
+     * Tanda tangan tak berubah. */
     fun logDiagnostic(ctx: Context, tag: String, message: String) {
         runCatching { DiagJournal.append(ctx.applicationContext, tag, message) }
             .onFailure { Log.e(TAG, "Gagal tulis jurnal diagnostik ($tag)", it) }
@@ -176,7 +176,7 @@ object CrashLogger {
                     MediaStore.MediaColumns.DISPLAY_NAME,
                     MediaStore.MediaColumns.RELATIVE_PATH
                 )
-                // Batch 1.3.2: berkas paket log (`LagFix_paket_*.txt`, hingga ~24 MB) tak ikut daftar pembaca di app.
+                // Batch 1.3.3: berkas paket log (`LagFix_paket_*.txt`, hingga ~25 MB) tak ikut daftar pembaca.
                 val selection = "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ? AND " +
                     "${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ? AND " +
                     "${MediaStore.MediaColumns.DISPLAY_NAME} NOT LIKE ?"
@@ -235,8 +235,9 @@ internal fun isLagFixLogName(name: String?): Boolean =
     name != null && name.startsWith(LOG_FILE_PREFIX) && (name.endsWith(".txt") || name.endsWith(".zip"))
 
 /**
- * Batch 1.3.2: berkas log yang BOLEH dibuka di pembaca dalam app = `LagFix_*.txt` KECUALI paket log
- * (`LagFix_paket_*_logcat.txt` hingga ~24 MB dan `_info.txt`; membaca seluruhnya ke dialog merusak state). Murni.
+ * Batch 1.3.2/1.3.3: berkas log yang BOLEH dibuka di pembaca dalam app = `LagFix_*.txt` KECUALI paket log
+ * (`LagFix_paket_<waktu>.txt` hingga ~25 MB; 1.3.2 menulis `_logcat.txt` + `_info.txt`; membaca seluruhnya ke dialog
+ * merusak state). Murni.
  */
 internal fun isReadableLogName(name: String?): Boolean =
     name != null && name.endsWith(".txt") && !name.startsWith(PACKAGE_FILE_PREFIX) && isLagFixLogName(name)

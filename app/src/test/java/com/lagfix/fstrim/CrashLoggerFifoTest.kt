@@ -54,6 +54,7 @@ class CrashLoggerFifoTest {
         assertTrue(isReadableLogName("LagFix_test_20261121_163248.txt"))
         assertFalse(isReadableLogName("LagFix_paket_20261203_212626_logcat.txt"))
         assertFalse(isReadableLogName("LagFix_paket_20261203_212626_info.txt"))
+        assertFalse(isReadableLogName("LagFix_paket_20261204_035400.txt")) // Batch 1.3.3: SATU berkas
         assertFalse(isReadableLogName("LagFix_paket_20261203_212626.zip"))
         assertFalse(isReadableLogName(null))
         assertFalse(isReadableLogName("Other_crash.txt"))
@@ -63,6 +64,7 @@ class CrashLoggerFifoTest {
     fun packageTextFiles_stillCountAsLogFilesForFifo() {
         assertTrue(isLagFixLogName("LagFix_paket_20261203_212626_logcat.txt"))
         assertTrue(isLagFixLogName("LagFix_paket_20261203_212626_info.txt"))
+        assertTrue(isLagFixLogName("LagFix_paket_20261204_035400.txt")) // Batch 1.3.3: SATU berkas
     }
 
     @Test

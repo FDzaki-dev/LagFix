@@ -143,21 +143,21 @@ class LogcatSnapshotTest {
         val m = SnapshotSummary(false, 0, 0, 3).feedback()
         assertTrue(m.contains("TANPA logcat sistem"))
         assertTrue(m.contains("3 catatan"))
-        val saved = SnapshotSummary(false, 0, 0, 3, "LagFix_paket_x_info.txt", 1024L).feedback()
-        assertTrue(saved.contains("LagFix_paket_x_info.txt"))
+        val saved = SnapshotSummary(false, 0, 0, 3, "LagFix_paket_x.txt", 1024L).feedback()
+        assertTrue(saved.contains("LagFix_paket_x.txt"))
         assertTrue(saved.contains("1.0 KiB txt"))
         assertTrue(!saved.contains("zip"))
     }
 
     @Test
     fun feedback_rawOk_mentionsNameAndTruncation() {
-        val ok = SnapshotSummary(
-            true, 2, 5, 4, "LagFix_paket_x_logcat.txt", 2048L, 10L * 1024L * 1024L,
-            infoName = "LagFix_paket_x_info.txt"
-        ).feedback()
-        assertTrue(ok.contains("Paket: LagFix_paket_x_logcat.txt"))
+        val ok = SnapshotSummary(true, 2, 5, 4, "LagFix_paket_x.txt", 2048L, 10L * 1024L * 1024L).feedback()
+        assertTrue(ok.contains("Paket: LagFix_paket_x.txt"))
         assertTrue(ok.contains("2.0 KiB txt"))
-        assertTrue(ok.contains("+ LagFix_paket_x_info.txt"))
+        // Batch 1.3.3 (laporan user: "kenapa output logcat kembali jadi 2??"): SATU berkas, tak ada nama kedua.
+        assertTrue(!ok.contains("_info"))
+        assertTrue(!ok.contains("_logcat"))
+        assertTrue(!ok.contains(" + "))
         assertTrue(!ok.contains("zip"))
         assertTrue(ok.contains("10.0 MiB logcat"))
         assertTrue(!ok.contains("TERPOTONG"))
