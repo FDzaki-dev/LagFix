@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Batch 1.3.7: kerangka 3 tab (aturan geser, pudar tepi gulir, konstanta tab). Semua fungsi murni. */
+/** Batch 1.3.7: kerangka 3 tab (aturan geser, pudar tepi gulir, konstanta tab); 1.3.8: tinggi bilah. Semua murni. */
 class TabChromeTest {
     private val threshold = 100f
 
@@ -49,6 +49,16 @@ class TabChromeTest {
                 assertTrue(swipeTargetTab(tab, drag, threshold) in 0 until TAB_COUNT)
             }
         }
+    }
+
+    @Test
+    fun barHeights_areSlimmerThanM3Defaults_butKeepTouchTarget() {
+        // Batch 1.3.8 (laporan user: bilah navigasi dan header terlalu tebal): bawaan M3 = NavigationBar 80 dp,
+        // TopAppBar 64 dp. Batas bawah menjaga area sentuh item (tinggi bilah) >= 48 dp dan judul tak terpotong.
+        assertTrue(NAV_BAR_HEIGHT.value < 80f)
+        assertTrue(TOP_BAR_HEIGHT.value < 64f)
+        assertTrue(NAV_BAR_HEIGHT.value >= 48f)
+        assertTrue(TOP_BAR_HEIGHT.value >= 40f)
     }
 
     @Test

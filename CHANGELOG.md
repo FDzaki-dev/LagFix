@@ -1,5 +1,14 @@
 # Changelog
 
+## Batch 1.3.8
+- Laporan user (rekaman layar 364664.mp4, kode 1.3.7): "navigation bar terlalu fat, tidak slim kebawah. begitupun dengan header sama aja!!". Dari rekaman (~2 px per dp): bilah navigasi ~96 dp (80 dp bawaan `NavigationBar` M3 + inset gestur) dan bilah judul 64 dp (bawaan `TopAppBar` M3).
+- Bilah navigasi bawah: `NavigationBar`/`NavigationBarItem` diganti `LagNavBar` (`TabChrome.kt`): isi 56 dp (`NAV_BAR_HEIGHT`) + inset gestur, ikon dalam pil 56x28 dp, label tepat di bawahnya. Wadah, garis tepi atas, warna, semantik tab (`Role.Tab`) dan titik penanda Pembaruan tak berubah; pil dan ripple di lapisan terpisah supaya titik penanda tak terpotong.
+- Bilah judul: `TopAppBar(expandedHeight = TOP_BAR_HEIGHT)` 48 dp (dulu 64 dp).
+- Hasil: bilah bawah ~96 -> ~72 dp, bilah judul 64 -> 48 dp; area isi bertambah ~40 dp.
+- Tes: `TabChromeTest` +1 (tinggi bilah lebih kecil dari bawaan M3 dan >= batas area sentuh); total 311 tes.
+- Bukti: CI run 59 (Batch 1.3.7; penanda batch laporan = n/a, tetapi 310 tes dan berkas `UpdateTab.kt` cocok): semua exit Gradle 0, 310 tes lulus, ArchUnit 7/0, detekt 0, typed 0, assembleDebug lulus. SpotBugs 2 temuan baru di 1.3.7 (`MS_EXPOSE_REP` `TAB_TITLES`, `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE` `UpdateTab.kt:89`) belum ditriase, sengaja tak disentuh di batch ini.
+- Belum dijalankan di CI (kompilasi penuh, 311 tes, detekt biasa/typed, lint, ArchUnit, SpotBugs) dan belum teramati di perangkat. Sandbox tanpa `kotlinc`: hanya keseimbangan kurung, impor tak terpakai, dan panjang baris yang diperiksa.
+
 ## Batch 1.3.7
 - Laporan user (rekaman layar 364657.mp4, tema Desert Titanium): "tema nya agak mid", "ada kliping dibagian atas bawah", dan "tambahkan tab ke-3 khusus update biar hierarchy app jelas dan profesional".
 - Kliping: isi tab yang digulir terpotong keras di tepi bawah bilah judul (transparan) dan tepi atas bilah navigasi (translusen), sehingga baris teks terbelah di tengah. `TabChrome.kt`: `Modifier.lagEdgeFade(scroll)` memudarkan tepi atas dan bawah ke transparan (lapisan `Offscreen` + `DstIn`), hanya bila ada isi tersembunyi di sisi itu (tak ada pudar atas di puncak, tak ada pudar bawah di dasar atau bila isi muat). `rememberScrollState` per tab dihoist di `HomeScreen`. Berlaku untuk keempat tema.

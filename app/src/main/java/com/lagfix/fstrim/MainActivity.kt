@@ -45,17 +45,12 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 // v142: alias ke pembungkus tema (Glass = Material3 identik; Neo = neumorphic). Call site tak berubah.
 import com.lagfix.fstrim.LagButton as Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import com.lagfix.fstrim.LagChip as FilterChip
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -86,7 +81,6 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -250,43 +244,20 @@ private fun HomeScreen(vm: MainViewModel) {
                 // v171: judul = layar aktif (dulu "LagFix (fstrim)" di kedua tab -> tak jelas sedang di layar mana).
                 // Batch 1.3.7: + "Pembaruan" (indeks = `TAB_TITLES`).
                 title = { Text(TAB_TITLES[selectedTab]) },
+                // Batch 1.3.8 (laporan user: header terlalu tebal): 64 dp (bawaan M3) -> `TOP_BAR_HEIGHT` 48 dp.
+                expandedHeight = TOP_BAR_HEIGHT,
                 colors = glassTopBarColors()
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
-            NavigationBar(containerColor = lagNavContainer(), modifier = Modifier.lagTopEdge(LocalAppTheme.current)) {
-                NavigationBarItem(
-                    selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 },
-                    // v62 (M2): label "Utama" sudah dibaca TalkBack
-                    icon = { Icon(painterResource(R.drawable.ic_nav_home), contentDescription = null) },
-                    label = { Text("Utama") }
-                )
-                NavigationBarItem(
-                    selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
-                    icon = { Icon(painterResource(R.drawable.ic_nav_settings), contentDescription = null) }, // v62 (M2)
-                    label = { Text("Pengaturan") }
-                )
-                val updateAvailable = ui.updateResult is UpdateResult.Available
-                NavigationBarItem(
-                    selected = selectedTab == TAB_UPDATE,
-                    onClick = { selectedTab = TAB_UPDATE },
-                    // Batch 1.3.7: titik penanda bila ada rilis lebih baru (hasil cek terakhir), terlihat di semua tab
-                    icon = {
-                        BadgedBox(badge = { if (updateAvailable) Badge() }) {
-                            Icon(painterResource(R.drawable.ic_nav_update), contentDescription = null)
-                        }
-                    },
-                    label = { Text("Pembaruan") },
-                    modifier = if (updateAvailable) {
-                        Modifier.semantics { stateDescription = "Ada pembaruan" }
-                    } else {
-                        Modifier
-                    }
-                )
-            }
+            // Batch 1.3.8 (laporan user: bilah navigasi terlalu tebal): `LagNavBar` (TabChrome.kt) = 56 dp + inset
+            // gestur (dulu `NavigationBar` M3 80 dp). Warna, garis tepi, semantik tab, titik Badge tak berubah.
+            LagNavBar(
+                selectedTab = selectedTab,
+                updateAvailable = ui.updateResult is UpdateResult.Available,
+                onSelect = { selectedTab = it }
+            )
         }
     ) { pad ->
         // v76: lihat efek `tabAlphas` di atas. Isi tiap tab memakai `tab` dari loop (BUKAN selectedTab)
