@@ -1,12 +1,13 @@
 package com.lagfix.fstrim
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.indication
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,15 +35,16 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBarDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -51,13 +53,18 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
+import kotlin.math.floor
 
 // Batch 1.3.7: kerangka tab (navigasi bawah 3 tab + tepi gulir). Berkas UI (terdaftar `UI_FILES`, ArchitectureTest).
 // Laporan user (rekaman layar Desert Titanium): isi yang digulir terpotong KERAS di tepi bawah bilah judul dan tepi
@@ -88,14 +95,39 @@ internal val NAV_BAR_HEIGHT = 48.dp
 /** Tinggi bilah judul (di luar inset status bar). Standar M3 = 64 dp; 1.3.8 = 48 dp. */
 internal val TOP_BAR_HEIGHT = 40.dp
 
-/** Pil penanda tab terpilih (lebar:tinggi = 2:1 seperti M3): 1.3.8 = 56x28 dp, kini 48x24 dp. */
-private val NAV_PILL_WIDTH = 48.dp
-internal val NAV_PILL_HEIGHT = 24.dp
+// Batch 1.4.0 (user, video contoh 364673.mp4 720x194 + "navbar dikasih efek depth Neumorphism"): bilah bawah = KAPSUL
+// MELAYANG (margin kiri/kanan, bukan lagi pita selebar layar). Pengamatan video: kapsul ~315x65 dp di layar 360 dp, isi
+// gelap dgn garis tepi tipis; indikator tab terpilih = kapsul terang yg MENGELILINGI ikon + label, MELUNCUR mengikuti
+// jari/ketukan dan MELAR di antara dua tab; ikon + label terpilih berwarna aksen (warna beralih mengikuti tumpang
+// tindih indikator); seluruh kapsul sedikit MEMBESAR saat disentuh; geser jari di atas kapsul memindahkan indikator.
+// Tinggi kapsul TETAP [NAV_BAR_HEIGHT] (aturan user: jangan menebalkan lagi).
 
-/** Ikon item bilah navigasi di dalam pil (1.3.8 = 24 dp bawaan ikon). */
+/** Margin kiri/kanan kapsul bilah bawah (contoh video: ~12 dp). */
+private val NAV_SIDE_MARGIN = 12.dp
+
+/** Jarak atas kapsul = ruang bayangan relief; tinggi kapsul sendiri tetap [NAV_BAR_HEIGHT]. */
+private val NAV_FLOAT_GAP = 4.dp
+
+/** Garis tepi tipis kapsul tema Glass (contoh video: 1 px). */
+private val NAV_HAIRLINE = 0.5.dp
+
+/** Jarak indikator ke tepi kapsul. */
+internal val NAV_INDICATOR_INSET = 4.dp
+
+/** Tinggi indikator: mengelilingi ikon + label, = tinggi kapsul - 2 x [NAV_INDICATOR_INSET] (1.3.9: pil 24 dp). */
+internal val NAV_INDICATOR_HEIGHT = NAV_BAR_HEIGHT - NAV_INDICATOR_INSET * 2
+
+/** Skala kapsul saat disentuh (contoh video: ~4%); animasi [NAV_PRESS_MS] (<= 300 ms, tween). */
+internal const val NAV_PRESS_SCALE = 1.04f
+internal const val NAV_PRESS_MS = 90
+
+/** Pelar sumbu-X indikator di antara dua tab: 1 + [NAV_STRETCH] di tengah, 1 tepat di tab. */
+internal const val NAV_STRETCH = 0.35f
+
+/** Ikon item bilah navigasi (1.3.8 = 24 dp bawaan ikon). */
 internal val NAV_ICON_SIZE = 20.dp
 
-/** Batas tinggi baris label `labelSmall` (sp = dp pada skala font 1,0): pil + label HARUS muat di [NAV_BAR_HEIGHT]. */
+/** Batas tinggi baris label `labelSmall` (sp = dp pada skala font 1,0): ikon + label HARUS muat di indikator. */
 internal const val NAV_LABEL_LINE_DP = 16f
 
 /** Tinggi pudar tepi ATAS (px): 0 di puncak gulir, naik sejajar gulir sampai [fadePx]. Murni (diuji unit). */
@@ -188,49 +220,149 @@ internal suspend fun PagerState.slideToTab(tab: Int) {
     )
 }
 
+/** Kedekatan 0..1 item [index] pada posisi tab kontinu [position]: 1 tepat di tab itu, 0 sejauh >= 1 tab. Murni. */
+internal fun tabOverlap(position: Float, index: Int): Float = (1f - abs(position - index)).coerceIn(0f, 1f)
+
 /**
- * Bilah navigasi bawah RAMPING (Batch 1.3.8): tinggi isi [NAV_BAR_HEIGHT] + inset gestur, tiga item (ikon di dalam pil,
- * label tepat di bawahnya). Pengganti `NavigationBar`/`NavigationBarItem` M3 dgn wadah ([lagNavContainer]), garis tepi
- * atas ([lagTopEdge]), inset ([NavigationBarDefaults.windowInsets]), warna skema (pil `secondaryContainer`, ikon
- * terpilih `onSecondaryContainer`, label terpilih `onSurface`, sisanya `onSurfaceVariant` = bawaan M3) dan semantik tab
- * yang sama (`selectable` + `Role.Tab` + `selectableGroup`). [onSelect] menerima indeks tab (0 Utama, 1 Pengaturan,
+ * Pelar sumbu-X indikator pada posisi tab kontinu [position]: 1 tepat di tab, naik mulus sampai `1 + NAV_STRETCH` di
+ * tengah dua tab (efek melar contoh video), lalu kembali 1. Murni (diuji unit).
+ */
+internal fun indicatorStretch(position: Float): Float {
+    val fraction = position - floor(position)
+    return 1f + NAV_STRETCH * (1f - abs(2f * fraction - 1f))
+}
+
+/** Indeks tab di bawah jari pada [x] px di bilah selebar [width] px dgn [count] tab; dijepit ke 0..count-1. Murni. */
+internal fun tabIndexAt(x: Float, width: Float, count: Int): Int =
+    if (width <= 0f) 0 else (x / width * count).toInt().coerceIn(0, count - 1)
+
+/**
+ * Geser jari di atas kapsul bilah (contoh video): menyentuh memanggil [onPress] true, melepas/membatalkan false;
+ * setelah melewati `touchSlop` horizontal, gestur DIKONSUMSI (ketukan item batal) dan [onIndex] dipanggil tiap jari
+ * pindah ke tab lain ([tabIndexAt]). Ketukan tanpa geser tidak dikonsumsi -> `selectable` item bekerja seperti biasa.
+ * Dipasang SESUDAH `graphicsLayer` skala agar koordinat jari = koordinat kapsul tanpa skala.
+ */
+internal fun Modifier.lagNavScrub(count: Int, onPress: (Boolean) -> Unit, onIndex: (Int) -> Unit): Modifier =
+    this.pointerInput(count) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            onPress(true)
+            var dragging = false
+            var last = -1
+            do {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val change = event.changes.firstOrNull { it.id == down.id && it.pressed }
+                dragging = dragging ||
+                    (change != null && abs(change.position.x - down.position.x) > viewConfiguration.touchSlop)
+                if (change != null && dragging) {
+                    change.consume()
+                    val index = tabIndexAt(change.position.x, size.width.toFloat(), count)
+                    if (index != last) {
+                        last = index
+                        onIndex(index)
+                    }
+                }
+            } while (event.changes.any { it.pressed })
+            onPress(false)
+        }
+    }
+
+/**
+ * Bilah navigasi bawah KAPSUL MELAYANG (Batch 1.4.0; ramping sejak 1.3.8): tinggi kapsul [NAV_BAR_HEIGHT] + jarak atas
+ * [NAV_FLOAT_GAP] + inset gestur, margin kiri/kanan [NAV_SIDE_MARGIN], tiga item (ikon di atas label). Tema berelief
+ * (Neo/Forest/Desert): kapsul = pelat TIMBUL `NeoLevel.CONTROL` dan indikator = sumur CEKUNG (kulit `LocalNeoSkin`,
+ * warna aksen `chip.accent`); Glass: kapsul translusen bergaris tepi tipis + indikator tint, aksen `primary`.
+ * Indikator satu-satunya ([NavIndicator]) meluncur mengikuti [position] (posisi tab kontinu = halaman pager + pecahan
+ * geser; dibaca di fase gambar -> tanpa rekomposisi per frame) dan melar di antara dua tab. Menyentuh = kapsul
+ * membesar [NAV_PRESS_SCALE]; geser jari di kapsul memindahkan tab ([lagNavScrub]). Semantik tab sama seperti
+ * sebelumnya (`selectable` + `Role.Tab` + `selectableGroup`). [onSelect] menerima indeks tab (0 Utama, 1 Pengaturan,
  * [TAB_UPDATE] Pembaruan); [updateAvailable] menampilkan titik `Badge` pada ikon Pembaruan.
  */
 @Composable
 internal fun LagNavBar(
     selectedTab: Int,
     updateAvailable: Boolean,
+    position: () -> Float,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val theme = LocalAppTheme.current
+    val skin = LocalNeoSkin.current
+    val scheme = MaterialTheme.colorScheme
+    val accent = if (theme.raisedControls) skin.chip.accent else scheme.primary
+    val glassContainer = lagNavContainer()
+    val glassLine = scheme.onSurface.copy(alpha = 0.14f)
+    val glassTint = scheme.onSurface.copy(alpha = 0.12f)
+    // Dekorasi di-`remember` (pola NeoCard v145): rekomposisi bilah (tab/badge berganti) tak merakit ulang pelat.
+    val capsule = remember(theme, skin, glassContainer, glassLine) {
+        if (theme.raisedControls) {
+            val fill = skin.chip.raised
+            Modifier.neoRaised(NAV_BAR_HEIGHT / 2, NeoLevel.CONTROL, fill.top, fill.bottom, fill.ink)
+        } else {
+            Modifier
+                .background(glassContainer, CircleShape)
+                .border(NAV_HAIRLINE, glassLine, CircleShape)
+        }
+    }
+    val indicator = remember(theme, skin, glassTint) {
+        if (theme.raisedControls) {
+            val well = skin.chip.sunk
+            Modifier.neoInset(NAV_INDICATOR_HEIGHT / 2, NeoLevel.CONTROL, well.top, well.bottom, well.ink)
+        } else {
+            Modifier.background(glassTint, CircleShape)
+        }
+    }
+    var pressed by remember { mutableStateOf(false) }
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed) NAV_PRESS_SCALE else 1f,
+        animationSpec = tween(durationMillis = NAV_PRESS_MS),
+        label = "lagNavPress"
+    )
+    val latestSelect = rememberUpdatedState(onSelect)
     val navIcon = Modifier.size(NAV_ICON_SIZE)
-    Surface(color = lagNavContainer(), modifier = modifier.lagTopEdge(LocalAppTheme.current)) {
-        Row(
+    Box(
+        modifier
+            .fillMaxWidth()
+            .windowInsetsPadding(NavigationBarDefaults.windowInsets)
+            .padding(start = NAV_SIDE_MARGIN, end = NAV_SIDE_MARGIN, top = NAV_FLOAT_GAP)
+    ) {
+        Box(
             Modifier
                 .fillMaxWidth()
-                .windowInsetsPadding(NavigationBarDefaults.windowInsets)
                 .height(NAV_BAR_HEIGHT)
+                .graphicsLayer {
+                    scaleX = pressScale
+                    scaleY = pressScale
+                }
+                .then(capsule)
+                .lagNavScrub(TAB_COUNT, onPress = { pressed = it }, onIndex = { latestSelect.value(it) })
                 .selectableGroup()
         ) {
-            LagNavItem(selected = selectedTab == 0, onClick = { onSelect(0) }, label = "Utama") {
-                Icon(painterResource(R.drawable.ic_nav_home), contentDescription = null, modifier = navIcon)
-            }
-            LagNavItem(selected = selectedTab == 1, onClick = { onSelect(1) }, label = "Pengaturan") {
-                Icon(painterResource(R.drawable.ic_nav_settings), contentDescription = null, modifier = navIcon)
-            }
-            LagNavItem(
-                selected = selectedTab == TAB_UPDATE,
-                onClick = { onSelect(TAB_UPDATE) },
-                label = "Pembaruan",
-                // Titik penanda bila hasil cek terakhir = rilis tersedia (terlihat di semua tab).
-                modifier = if (updateAvailable) {
-                    Modifier.semantics { stateDescription = "Ada pembaruan" }
-                } else {
-                    Modifier
+            NavIndicator(position = position, surface = indicator)
+            Row(Modifier.fillMaxSize()) {
+                LagNavItem(0, selectedTab == 0, { onSelect(0) }, "Utama", position, accent) {
+                    Icon(painterResource(R.drawable.ic_nav_home), contentDescription = null, modifier = navIcon)
                 }
-            ) {
-                BadgedBox(badge = { if (updateAvailable) Badge() }) {
-                    Icon(painterResource(R.drawable.ic_nav_update), contentDescription = null, modifier = navIcon)
+                LagNavItem(1, selectedTab == 1, { onSelect(1) }, "Pengaturan", position, accent) {
+                    Icon(painterResource(R.drawable.ic_nav_settings), contentDescription = null, modifier = navIcon)
+                }
+                LagNavItem(
+                    index = TAB_UPDATE,
+                    selected = selectedTab == TAB_UPDATE,
+                    onClick = { onSelect(TAB_UPDATE) },
+                    label = "Pembaruan",
+                    position = position,
+                    accent = accent,
+                    // Titik penanda bila hasil cek terakhir = rilis tersedia (terlihat di semua tab).
+                    modifier = if (updateAvailable) {
+                        Modifier.semantics { stateDescription = "Ada pembaruan" }
+                    } else {
+                        Modifier
+                    }
+                ) {
+                    BadgedBox(badge = { if (updateAvailable) Badge() }) {
+                        Icon(painterResource(R.drawable.ic_nav_update), contentDescription = null, modifier = navIcon)
+                    }
                 }
             }
         }
@@ -238,26 +370,48 @@ internal fun LagNavBar(
 }
 
 /**
- * Satu item [LagNavBar]: kolom selebar bagiannya (`weight(1f)`), tinggi penuh bilah (area sentuh >= 48 dp). Pil dan
- * ripple digambar pada lapisan TERPISAH yg dipotong `CircleShape`, jadi ikon + titik `Badge` (yg sedikit keluar dari
- * tepi ikon) tidak ikut terpotong. Ripple memakai `LocalIndication` tema pada pil, bukan pada seluruh item.
+ * Indikator tab terpilih: SATU kotak selebar satu item (dikurangi [NAV_INDICATOR_INSET]) setinggi
+ * [NAV_INDICATOR_HEIGHT], digeser `position * lebar item` dan dilebarkan [indicatorStretch] di lapisan gambar
+ * (`graphicsLayer`, posisi dibaca di fase gambar). UKURAN layout tetap -> bake pelat NEO (kunci = ukuran) tak
+ * berganti slot selama meluncur. [surface] = relief/latar indikator per tema. Posisi dijepit ke 0..TAB_COUNT-1
+ * (overscroll pager di tepi).
+ */
+@Composable
+private fun NavIndicator(position: () -> Float, surface: Modifier) {
+    Box(
+        Modifier
+            .fillMaxWidth(1f / TAB_COUNT)
+            .fillMaxHeight()
+            .padding(NAV_INDICATOR_INSET)
+            .graphicsLayer {
+                val pos = position().coerceIn(0f, (TAB_COUNT - 1).toFloat())
+                translationX = pos * (size.width + 2f * NAV_INDICATOR_INSET.toPx())
+                scaleX = indicatorStretch(pos)
+            }
+            .then(surface)
+    )
+}
+
+/**
+ * Satu item [LagNavBar]: kotak selebar bagiannya (`weight(1f)`), tinggi penuh kapsul (area sentuh >= 48 dp), isi di
+ * tengah. Wajah item digambar DUA kali ([NavItemFace]): warna tak-terpilih sebagai dasar, lalu warna [accent] di
+ * atasnya dgn alpha = [tabOverlap] (dibaca di fase gambar) -> warna ikon + label beralih mengikuti indikator tanpa
+ * rekomposisi. Salinan aksen dikosongkan dari semantik (tak terbaca ganda). Tanpa ripple: umpan balik sentuh =
+ * kapsul membesar + indikator meluncur.
  */
 @Composable
 private fun RowScope.LagNavItem(
+    index: Int,
     selected: Boolean,
     onClick: () -> Unit,
     label: String,
+    position: () -> Float,
+    accent: Color,
     modifier: Modifier = Modifier,
     icon: @Composable () -> Unit
 ) {
-    val scheme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
-    // Tujuan tak-terpilih = warna pil dgn alpha 0 (bukan `Color.Transparent`): animasi tak melewati rona gelap.
-    val pill by animateColorAsState(
-        targetValue = scheme.secondaryContainer.copy(alpha = if (selected) 1f else 0f),
-        label = "lagNavPill"
-    )
-    Column(
+    Box(
         modifier
             .weight(1f)
             .fillMaxHeight()
@@ -268,27 +422,33 @@ private fun RowScope.LagNavItem(
                 interactionSource = interaction,
                 indication = null
             ),
+        contentAlignment = Alignment.Center
+    ) {
+        NavItemFace(MaterialTheme.colorScheme.onSurfaceVariant, label, Modifier, icon)
+        NavItemFace(
+            accent,
+            label,
+            Modifier
+                .graphicsLayer { alpha = tabOverlap(position(), index) }
+                .clearAndSetSemantics { },
+            icon
+        )
+    }
+}
+
+/** Satu wajah item (ikon di atas label satu baris `labelSmall`) berwarna [color]; ukuran sama utk kedua salinan. */
+@Composable
+private fun NavItemFace(color: Color, label: String, modifier: Modifier, icon: @Composable () -> Unit) {
+    Column(
+        modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Box(Modifier.size(NAV_PILL_WIDTH, NAV_PILL_HEIGHT), contentAlignment = Alignment.Center) {
-            Box(
-                Modifier
-                    .matchParentSize()
-                    .clip(CircleShape)
-                    .background(pill)
-                    .indication(interaction, LocalIndication.current)
-            )
-            CompositionLocalProvider(
-                LocalContentColor provides if (selected) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
-                content = icon
-            )
-        }
-        // Batch 1.3.9: `labelSmall` (baris 16 sp di keempat tema; 1.3.8 `labelMedium` 16-18 sp + jarak atas 2 dp).
+        CompositionLocalProvider(LocalContentColor provides color, content = icon)
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = if (selected) scheme.onSurface else scheme.onSurfaceVariant,
+            color = color,
             maxLines = 1,
             overflow = TextOverflow.Clip
         )

@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Batch 1.3.7: kerangka 3 tab (pudar tepi gulir, konstanta tab); 1.3.8-1.3.9: tinggi bilah, slider. Semua murni. */
+/** Batch 1.3.7: kerangka 3 tab (pudar tepi, konstanta); 1.3.8-1.3.9: tinggi bilah, slider; 1.4.0: kapsul. Murni. */
 class TabChromeTest {
     @Test
     fun tabConstants_areConsistent() {
@@ -28,10 +28,50 @@ class TabChromeTest {
     }
 
     @Test
-    fun navPillIconAndLabel_fitInsideBar() {
-        // Pil (berisi ikon) + satu baris label `labelSmall` (16 sp pada skala font 1,0) harus muat di tinggi bilah.
-        assertTrue(NAV_ICON_SIZE.value <= NAV_PILL_HEIGHT.value)
-        assertTrue(NAV_PILL_HEIGHT.value + NAV_LABEL_LINE_DP <= NAV_BAR_HEIGHT.value)
+    fun navIconAndLabel_fitInsideIndicator() {
+        // Batch 1.4.0: indikator mengelilingi ikon + satu baris label `labelSmall` (16 sp pada skala font 1,0) dan
+        // = tinggi kapsul - 2 x inset; kapsul sendiri tak boleh lebih tebal dari 1.3.9.
+        assertEquals(NAV_BAR_HEIGHT.value - 2f * NAV_INDICATOR_INSET.value, NAV_INDICATOR_HEIGHT.value, 0f)
+        assertTrue(NAV_ICON_SIZE.value + NAV_LABEL_LINE_DP <= NAV_INDICATOR_HEIGHT.value)
+        assertTrue(NAV_INDICATOR_HEIGHT.value < NAV_BAR_HEIGHT.value)
+    }
+
+    @Test
+    fun navPress_staysSubtleAndWithinMotionBudget() {
+        // Contoh video: kapsul membesar sedikit saat disentuh (~4%), tween pendek (aturan animasi app <= 300 ms).
+        assertTrue(NAV_PRESS_SCALE > 1f && NAV_PRESS_SCALE <= 1.1f)
+        assertTrue(NAV_PRESS_MS in 1..300)
+    }
+
+    @Test
+    fun tabOverlap_isOneAtTab_andFadesToZeroOneTabAway() {
+        assertEquals(1f, tabOverlap(1f, 1), 0f)
+        assertEquals(0.5f, tabOverlap(1.5f, 1), 0f)
+        assertEquals(0.5f, tabOverlap(1.5f, 2), 0f)
+        assertEquals(0f, tabOverlap(0f, 2), 0f) // dua tab jauhnya: tak ada warna aksen
+        assertEquals(0f, tabOverlap(3f, 1), 0f) // jauh di luar: dijepit 0, tak negatif
+    }
+
+    @Test
+    fun indicatorStretch_isOneAtTab_peaksBetweenTabs_andIsSymmetric() {
+        assertEquals(1f, indicatorStretch(0f), 0f)
+        assertEquals(1f, indicatorStretch(2f), 0f)
+        assertEquals(1f + NAV_STRETCH, indicatorStretch(0.5f), 1e-6f)
+        assertEquals(1f + NAV_STRETCH, indicatorStretch(1.5f), 1e-6f)
+        assertEquals(indicatorStretch(0.25f), indicatorStretch(0.75f), 1e-6f)
+        assertTrue(indicatorStretch(0.25f) in 1f..(1f + NAV_STRETCH))
+    }
+
+    @Test
+    fun tabIndexAt_mapsFingerToTab_andClamps() {
+        // lebar 300 px, 3 tab -> 100 px per tab
+        assertEquals(0, tabIndexAt(0f, 300f, 3))
+        assertEquals(0, tabIndexAt(99f, 300f, 3))
+        assertEquals(1, tabIndexAt(100f, 300f, 3))
+        assertEquals(2, tabIndexAt(299f, 300f, 3))
+        assertEquals(0, tabIndexAt(-40f, 300f, 3)) // jari keluar kiri: dijepit
+        assertEquals(2, tabIndexAt(900f, 300f, 3)) // jari keluar kanan: dijepit
+        assertEquals(0, tabIndexAt(50f, 0f, 3)) // belum diukur: aman
     }
 
     @Test

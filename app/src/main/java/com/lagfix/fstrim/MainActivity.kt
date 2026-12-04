@@ -201,12 +201,13 @@ private fun HomeScreen(vm: MainViewModel) {
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
             // Batch 1.3.8 (laporan user: bilah navigasi terlalu tebal): `LagNavBar` (TabChrome.kt), dulu
-            // `NavigationBar` M3 80 dp; 1.3.9: 48 dp + inset gestur. Warna, garis tepi, semantik tab, titik Badge
-            // tak berubah.
-            // Ketuk = geser animasi pager (`slideToTab`); item terpilih = halaman terdekat dari jari.
+            // `NavigationBar` M3 80 dp; 1.3.9: 48 dp + inset gestur. Semantik tab, titik Badge tak berubah.
+            // Batch 1.4.0: kapsul melayang + indikator meluncur; `position` = halaman + pecahan geser pager (dibaca
+            // di fase gambar, tanpa rekomposisi per frame). Ketuk/geser jari di bilah = `slideToTab`.
             LagNavBar(
                 selectedTab = pagerState.currentPage,
                 updateAvailable = ui.updateResult is UpdateResult.Available,
+                position = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
                 onSelect = { tab -> scope.launch { pagerState.slideToTab(tab) } }
             )
         }

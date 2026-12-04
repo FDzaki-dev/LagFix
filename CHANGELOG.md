@@ -1,5 +1,14 @@
 # Changelog
 
+## Batch 1.4.0
+- Perintah user (video contoh 364673.mp4, kode 1.3.9): "bisalah navbar dikasih efek depth Neumorphism. lalu amati, tiru, modifikasi sesuai contoh video".
+- Bilah navigasi bawah jadi kapsul melayang (margin 12 dp; tinggi isi tetap 48 dp, + jarak atas 4 dp untuk bayangan). Tema Neumorphism, Midnight Forest, dan Desert Titanium: kapsul = pelat timbul, indikator tab terpilih = sumur cekung (mesin relief Neo yang sama dengan kartu dan chip); tema Glass: kapsul translusen bergaris tepi tipis, tanpa relief.
+- Meniru video: satu indikator mengelilingi ikon + label, meluncur mengikuti geseran halaman dan ketukan, melar di antara dua tab (maks 1,35x); ikon + label terpilih berwarna aksen tema dan warnanya beralih mulus mengikuti indikator; kapsul membesar 4% saat disentuh; geser jari di atas kapsul memindahkan tab.
+- Dibuang dari bilah: ripple pil, garis tepi atas selebar layar, pil 48x24 dp.
+- Tes: `TabChromeTest` 7 -> 11 (ikon + label muat di indikator, skala sentuh, `tabOverlap`, `indicatorStretch`, `tabIndexAt`); total 313 tes.
+- Bukti: CI run 61 (Batch 1.3.9; commit afc012e; 309 tes): semua exit Gradle 0, kompilator 0 peringatan, ArchUnit 7/0, detekt 0, typed 0, assembleDebug lulus; lint hanya hint `compose-bom`; SpotBugs 2 temuan lama.
+- Belum dijalankan di CI (kompilasi, 313 tes, detekt biasa/typed, lint, ArchUnit, SpotBugs) dan belum teramati di perangkat. Sandbox tanpa `kotlinc` dan Google Maven tak terjangkau: hanya keseimbangan kurung, impor tak terpakai, dan panjang baris yang diperiksa.
+
 ## Batch 1.3.9
 - Perintah user (rekaman layar 364666.mp4, kode 1.3.8): "masih bisa dibikin lebih slim lagi. dan sekalian tambahkan mekanisme slider antar tab". Dari rekaman 1.3.8: bilah bawah 72 dp (56 dp + inset gestur), pil 56x28 dp.
 - Lebih ramping: isi bilah navigasi bawah 56 -> 48 dp (`NAV_BAR_HEIGHT`, tetap sama dengan batas area sentuh), bilah judul 48 -> 40 dp (`TOP_BAR_HEIGHT`), pil 56x28 -> 48x24 dp, ikon 24 -> 20 dp, label `labelMedium` -> `labelSmall` tanpa jarak atas (pil 24 + label 16 = 40 dp di bilah 48 dp). Hasil: bilah bawah ~72 -> ~64 dp, bilah judul 48 -> 40 dp; isi bertambah ~16 dp. Warna, garis tepi, semantik tab dan titik penanda Pembaruan tak berubah.
