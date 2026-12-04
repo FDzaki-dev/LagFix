@@ -1,6 +1,7 @@
 package com.lagfix.fstrim
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -9,12 +10,14 @@ class TabChromeTest {
     @Test
     fun tabConstants_areConsistent() {
         assertEquals(3, TAB_COUNT)
-        assertEquals(TAB_COUNT, TAB_TITLES.size)
         assertEquals(TAB_COUNT - 1, TAB_UPDATE)
-        assertEquals("Pembaruan", TAB_TITLES[TAB_UPDATE])
+        assertEquals("Pembaruan", tabTitle(TAB_UPDATE))
         // indeks 0/1 tetap = halaman pager yg tersimpan (dulu nilai `rememberSaveable`): Utama, Pengaturan
-        assertEquals("LagFix (fstrim)", TAB_TITLES[0])
-        assertEquals("Pengaturan", TAB_TITLES[1])
+        assertEquals("LagFix (fstrim)", tabTitle(0))
+        assertEquals("Pengaturan", tabTitle(1))
+        // Batch 1.4.1: `TAB_TITLES.size == TAB_COUNT` (daftar kini privat) dijaga dua arah: indeks terakhir ada
+        // (`tabTitle(TAB_UPDATE)` di atas), indeks `TAB_COUNT` = galat -> jumlah judul tak bisa lebih dari `TAB_COUNT`.
+        assertThrows(IndexOutOfBoundsException::class.java) { tabTitle(TAB_COUNT) }
     }
 
     @Test

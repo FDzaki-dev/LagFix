@@ -1,5 +1,14 @@
 # Changelog
 
+## Batch 1.4.1
+- Perintah user (ZIP 1.4.0; laporan CI run 62): "beresin temuan spotbugs".
+- SpotBugs `MS_EXPOSE_REP` (`TAB_TITLES`): diperbaiki di kode. Daftar judul tab jadi `private` di `TabChrome.kt` (tanpa getter statis publik) dan dibaca lewat `tabTitle(index)`; judul bilah atas di `MainActivity.kt` memanggil `tabTitle(pagerState.currentPage)`. Judul dan urutannya tidak berubah.
+- SpotBugs `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE` x4 (`TabChrome.kt` 3, `UpdateTab.kt` 1): disaring di `config/spotbugs/exclude.xml`, kode tidak diubah. Blok yang sudah ada untuk `MainActivity`/`Design`/`NeoTheme` diperluas ke `TabChrome` dan `UpdateTab`; bukti per titik dari sumber ada di komentar blok (pola `remember`/`rememberSaveable`/`pointerInput` hasil kompilator Compose, tanpa `!!`, satu-satunya lokal nullable selalu dicek). Pencocokan bytecode belum dilakukan.
+- Lint (ikut di laporan yang sama, baru sejak 1.4.0): error `ModifierParameter` pada `NavIndicator`; parameter `surface` diganti nama jadi `modifier`, perilaku tidak berubah.
+- Tes: `TabChromeTest.tabConstants_areConsistent` memakai `tabTitle`; jumlah judul = `TAB_COUNT` tetap dijaga (indeks `TAB_COUNT` harus melempar). Total tetap 313 tes.
+- Bukti: CI run 62 (Batch 1.4.0; commit a817c8d; 313 tes): kompilasi lulus, kompilator 0 peringatan, ArchUnit 7/0, detekt 0, typed 0, assembleDebug lulus; lint 1 error; SpotBugs 5 temuan (rincian: `docs/archive/PROJECT_STATE_batch-1.4.0.md`).
+- Belum dijalankan di CI (kompilasi, 313 tes, detekt biasa/typed, lint, ArchUnit, SpotBugs) dan belum teramati di perangkat. Sandbox tanpa `kotlinc` dan Google Maven tak terjangkau: hanya keseimbangan kurung, panjang baris, sisa referensi `TAB_TITLES`, dan validitas XML filter yang diperiksa.
+
 ## Batch 1.4.0
 - Perintah user (video contoh 364673.mp4, kode 1.3.9): "bisalah navbar dikasih efek depth Neumorphism. lalu amati, tiru, modifikasi sesuai contoh video".
 - Bilah navigasi bawah jadi kapsul melayang (margin 12 dp; tinggi isi tetap 48 dp, + jarak atas 4 dp untuk bayangan). Tema Neumorphism, Midnight Forest, dan Desert Titanium: kapsul = pelat timbul, indikator tab terpilih = sumur cekung (mesin relief Neo yang sama dengan kartu dan chip); tema Glass: kapsul translusen bergaris tepi tipis, tanpa relief.

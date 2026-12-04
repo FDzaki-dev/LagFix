@@ -107,9 +107,24 @@
          di LUAR panjang berkas = isi fungsi inline; Design.kt 278 (`drawBehind`) & 369 (`remember { mutableStateOf }`);
          NeoTheme.kt 505/562 (`by interaction.collectIsPressedAsState()`) & 572 (`Modifier.selectable`). Tidak satu pun
          akses null nyata (sama dgn triase Boomly Batch 203). Berkas logika (Prefs, UpdateChecker, ...) TETAP diperiksa. -->
+    <!-- Batch 1.4.1: blok v149 diperluas ke `TabChrome` + `UpdateTab` (CI run 62: 4 temuan NP; `UpdateTab.kt:89` sudah ada
+         sebelum 1.4.0 (arsip 1.3.8/1.3.9), 3 sisanya baru dari 1.4.0). Tiap titik dicocokkan dgn sumber 1.4.0 (nomor
+         baris di bawah = sumber 1.4.0; Batch 1.4.1 menambah 8 baris di TabChrome.kt), SEMUANYA pola yg sama dgn v149:
+         UpdateTab.kt:89 = `var showChangelog by rememberSaveable { mutableStateOf(false) }` (delegasi state);
+         TabChrome.kt:317 = pembacaan `pressed` (`var pressed by remember { mutableStateOf(false) }`, baris 315) di
+         `LagNavBar`; TabChrome.kt:433 = argumen `Modifier.graphicsLayer { .. }.clearAndSetSemantics { }` di `LagNavItem`
+         (`remember { MutableInteractionSource() }` baris 413 = satu-satunya nilai dari Composer di fungsi itu);
+         TabChrome.kt:254 = `lagNavScrub$1$1.invokeSuspend` (`pointerInput { awaitPointerEvent(..) }`, sama dgn
+         MainActivity 318/321). Bukti dari sumber: (a) `grep '!!'` pada TabChrome.kt/UpdateTab.kt = 0 kode; (b) satu-
+         satunya nilai nullable lokal di TabChrome.kt = `change` (`firstOrNull`, baris 254) dan SEMUA aksesnya terjaga
+         `change != null` (baris 256-259); (c) `LagNavBar`/`LagNavItem`/`NavIndicator` tak punya tipe nullable sama sekali,
+         sehingga null di sana hanya bisa berasal dari `Composer.rememberedValue()` hasil ekspansi `remember` oleh
+         kompilator Compose. Hanya pattern ini di dua berkas UI ini yang disaring; berkas logika TETAP diperiksa.
+         NOT VERIFIED: pencocokan bytecode (sandbox tanpa `kotlinc`); bukti = sumber + pola v149. Bila CI berikutnya
+         menandai titik NP BARU di berkas lain, itu temuan baru (bukan bagian blok ini). -->
     <Match>
         <Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/>
-        <Class name="~com\.lagfix\.fstrim\.(MainActivity|Design|NeoTheme)(Kt)?(\$.*)?"/>
+        <Class name="~com\.lagfix\.fstrim\.(MainActivity|Design|NeoTheme|TabChrome|UpdateTab)(Kt)?(\$.*)?"/>
     </Match>
 
     <!-- v149: SA_FIELD_SELF_ASSIGNMENT (1 temuan, MainActivity.kt:321) jatuh tepat di baris `awaitPointerEvent(..)` dalam

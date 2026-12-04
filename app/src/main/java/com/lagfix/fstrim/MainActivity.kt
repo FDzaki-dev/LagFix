@@ -189,9 +189,9 @@ private fun HomeScreen(vm: MainViewModel) {
         topBar = {
             TopAppBar(
                 // v171: judul = layar aktif (dulu "LagFix (fstrim)" di kedua tab -> tak jelas sedang di layar mana).
-                // Batch 1.3.7: + "Pembaruan" (indeks = `TAB_TITLES`).
+                // Batch 1.3.7: + "Pembaruan" (indeks = `tabTitle`; Batch 1.4.1: daftar privat di TabChrome.kt).
                 // Batch 1.3.9: judul mengikuti `pagerState.currentPage` (berganti di tengah geseran).
-                title = { Text(TAB_TITLES[pagerState.currentPage]) },
+                title = { Text(tabTitle(pagerState.currentPage)) },
                 // Batch 1.3.8 (laporan user: header terlalu tebal): 64 dp (bawaan M3) -> 48 dp; 1.3.9 (user: "masih
                 // bisa dibikin lebih slim lagi") -> `TOP_BAR_HEIGHT` 40 dp.
                 expandedHeight = TOP_BAR_HEIGHT,
@@ -270,9 +270,6 @@ private fun HomeScreen(vm: MainViewModel) {
         }
     }
 }
-
-// Batch 1.3.7: judul bilah atas per tab (indeks = nomor tab; ukuran = `TAB_COUNT`).
-internal val TAB_TITLES = listOf("LagFix (fstrim)", "Pengaturan", "Pembaruan")
 
 // v98: batas tampil daftar (laporan user: Riwayat & daftar log terlalu panjang ke bawah). Data TIDAK dihapus/
 // diubah: Riwayat tetap maks 30 baris (Prefs) & daftar log tetap maks 50 file FIFO terbaru (CrashLogger.listLogs);

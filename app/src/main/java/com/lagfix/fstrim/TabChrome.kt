@@ -78,6 +78,14 @@ internal const val TAB_COUNT = 3
 /** Indeks tab Pembaruan. */
 internal const val TAB_UPDATE = 2
 
+// Batch 1.4.1 (SpotBugs `MS_EXPOSE_REP`: `internal val TAB_TITLES` di MainActivity.kt = getter statis publik yang
+// mengembalikan `List` yang bisa diubah): daftar judul kini PRIVAT (tanpa getter) dan hanya dibaca lewat `tabTitle`.
+// Judul bilah atas per tab; ukuran = `TAB_COUNT` (dijaga `TabChromeTest`).
+private val TAB_TITLE_LIST = listOf("LagFix (fstrim)", "Pengaturan", "Pembaruan")
+
+/** Judul bilah atas tab [index] (0 Utama, 1 Pengaturan, [TAB_UPDATE] Pembaruan); indeks di luar rentang = galat. */
+internal fun tabTitle(index: Int): String = TAB_TITLE_LIST[index]
+
 /** Lebar maksimum pudar tepi gulir. */
 internal val EDGE_FADE = 28.dp
 
@@ -338,7 +346,7 @@ internal fun LagNavBar(
                 .lagNavScrub(TAB_COUNT, onPress = { pressed = it }, onIndex = { latestSelect.value(it) })
                 .selectableGroup()
         ) {
-            NavIndicator(position = position, surface = indicator)
+            NavIndicator(position = position, modifier = indicator)
             Row(Modifier.fillMaxSize()) {
                 LagNavItem(0, selectedTab == 0, { onSelect(0) }, "Utama", position, accent) {
                     Icon(painterResource(R.drawable.ic_nav_home), contentDescription = null, modifier = navIcon)
@@ -373,11 +381,11 @@ internal fun LagNavBar(
  * Indikator tab terpilih: SATU kotak selebar satu item (dikurangi [NAV_INDICATOR_INSET]) setinggi
  * [NAV_INDICATOR_HEIGHT], digeser `position * lebar item` dan dilebarkan [indicatorStretch] di lapisan gambar
  * (`graphicsLayer`, posisi dibaca di fase gambar). UKURAN layout tetap -> bake pelat NEO (kunci = ukuran) tak
- * berganti slot selama meluncur. [surface] = relief/latar indikator per tema. Posisi dijepit ke 0..TAB_COUNT-1
+ * berganti slot selama meluncur. [modifier] = relief/latar indikator per tema. Posisi dijepit ke 0..TAB_COUNT-1
  * (overscroll pager di tepi).
  */
 @Composable
-private fun NavIndicator(position: () -> Float, surface: Modifier) {
+private fun NavIndicator(position: () -> Float, modifier: Modifier) {
     Box(
         Modifier
             .fillMaxWidth(1f / TAB_COUNT)
@@ -388,7 +396,7 @@ private fun NavIndicator(position: () -> Float, surface: Modifier) {
                 translationX = pos * (size.width + 2f * NAV_INDICATOR_INSET.toPx())
                 scaleX = indicatorStretch(pos)
             }
-            .then(surface)
+            .then(modifier)
     )
 }
 
