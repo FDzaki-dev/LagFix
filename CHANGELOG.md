@@ -1,5 +1,12 @@
 # Changelog
 
+## Batch 1.4.2
+- Perintah user: memilih opsi 3 (Abyssal Teal) dari inspirasi tema; laporan CI run 63 membuktikan 1.4.1 hijau (313 tes, SpotBugs 0, lint 0 error).
+- Tema ke-5 "Abyssal Teal" (gelap saja) di Pengaturan > Tampilan: pelat navy-teal berelief timbul (mesin Neo yang sama dgn Forest/Desert), aksen biolumin teal, tombol tonal coral lembut, bentuk bulat 8-34 dp, judul bertracking lebar.
+- Ornamen statis (dibake sekali, tanpa blur/shader/animasi): latar kolom air dengan tiga berkas cahaya miring, cincin kaustik, salju-laut, dan gelembung; kartu dengan kolom gelembung naik, sonar bercincin dengan ping coral, bingkai ganda, kilau sisi atas.
+- Berkas: `AbyssTheme.kt` (baru), `Design.kt` (+enum dan cabang tema), `ArchitectureTest.kt` (`UI_FILES`), `AbyssThemeTest.kt` (baru, 17 tes: pilihan tema, kontras WCAG termasuk skenario ornamen terburuk, skin, geometri murni).
+- Belum dijalankan di CI (kompilasi, tes, detekt, lint, ArchUnit, SpotBugs) dan belum teramati di perangkat; sandbox tanpa `kotlinc`. Palet dan geometri dicek dgn rumus yang sama seperti tes.
+
 ## Batch 1.4.1
 - Perintah user (ZIP 1.4.0; laporan CI run 62): "beresin temuan spotbugs".
 - SpotBugs `MS_EXPOSE_REP` (`TAB_TITLES`): diperbaiki di kode. Daftar judul tab jadi `private` di `TabChrome.kt` (tanpa getter statis publik) dan dibaca lewat `tabTitle(index)`; judul bilah atas di `MainActivity.kt` memanggil `tabTitle(pagerState.currentPage)`. Judul dan urutannya tidak berubah.
