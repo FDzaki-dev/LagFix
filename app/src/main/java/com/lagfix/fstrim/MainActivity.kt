@@ -17,15 +17,9 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -34,10 +28,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.heightIn
@@ -60,22 +54,15 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -102,7 +89,6 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.net.toUri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -174,7 +160,9 @@ private fun HomeScreen(vm: MainViewModel) {
         runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull()
     }
     var showAbout by rememberSaveable { mutableStateOf(false) } // v9 (E2)
-    var selectedTab by rememberSaveable { mutableIntStateOf(0) } // v10: 0=Utama, 1=Pengaturan; 1.3.7: 2=Pembaruan
+    // Batch 1.3.9: tab aktif = halaman pager (`pagerState.currentPage`; 0=Utama, 1=Pengaturan, 2=Pembaruan; sebelumnya
+    // `selectedTab`). `rememberPagerState` menyimpan halaman saat rotasi/pembuatan ulang proses.
+    val pagerState = rememberPagerState { TAB_COUNT }
     var showRunConfirm by rememberSaveable { mutableStateOf(false) } // v11: konfirmasi sebelum jalankan manual
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -192,50 +180,9 @@ private fun HomeScreen(vm: MainViewModel) {
         wasRunning = ui.running
     }
 
-    // v76 (fix fade tab, rekaman layar ke-2): v75 mengganti tab SAAT alpha 0 -> komposisi tab baru yang
-    // berat jatuh di tengah fade -> layar kosong 83-200 ms (8 dari 8 pindah tab di rekaman) di antara
-    // fade-out & fade-in. Kini tab tujuan DIKOMPOSISI DULU (alpha 0) selagi tab lama masih tampak penuh
-    // & diam; frame berat itu lewat DULU (2x withFrameNanos), BARU fade dimulai: lama 1->0 (TAB_OUT_MS),
-    // lalu baru 0->1 (TAB_IN_MS) -> fade murni di fase gambar (graphicsLayer), 0 rekomposisi/frame, tanpa
-    // layar kosong. Tab lama dibuang dari komposisi setelah alpha 0. Tiap tab pakai `key(tab)` sendiri
-    // (scroll per tab, mulai dari atas; komposisi tab tak diulang saat tab lain dibuang). Selama transisi
-    // (~300 ms) 2 tab terkomposisi & sentuhan diblokir (`transitioning`) agar tak menekan widget tak
-    // terlihat. Ketuk bolak-balik cepat: efek restart, alpha lanjut dari nilai terkini.
-    // Batch 1.3.7: umum utk TAB_COUNT (3) tab. Semua tab SELAIN tujuan memudar keluar bersamaan (ketuk beruntun
-    // cepat bisa meninggalkan >1 tab terlihat); yg sudah alpha 0 langsung dibuang (tanpa jeda 100 ms).
-    val tabAlphas = remember { List(TAB_COUNT) { Animatable(if (selectedTab == it) 1f else 0f) } }
-    val tabComposed = remember { mutableStateListOf<Boolean>().apply { repeat(TAB_COUNT) { add(selectedTab == it) } } }
-    var transitioning by remember { mutableStateOf(false) }
-    LaunchedEffect(selectedTab) {
-        val target = selectedTab
-        val others = tabAlphas.indices.filter { it != target }
-        val needsFade = tabAlphas[target].value < 1f || others.any { tabAlphas[it].value > 0f }
-        if (needsFade) {
-            transitioning = true
-            if (!tabComposed[target]) {
-                tabComposed[target] = true // tab tujuan masuk komposisi, alpha 0 (tak terlihat)
-                withFrameNanos { } // frame komposisi/layout berat jatuh di sini, tab lama masih utuh
-                withFrameNanos { } // pastikan frame itu selesai sebelum animasi mulai
-            }
-            coroutineScope {
-                others.forEach { other ->
-                    if (tabAlphas[other].value > 0f) {
-                        launch {
-                            tabAlphas[other].animateTo(
-                                0f,
-                                tween(durationMillis = LagMotion.TAB_OUT_MS, easing = FastOutLinearInEasing)
-                            )
-                            tabComposed[other] = false
-                        }
-                    } else {
-                        tabComposed[other] = false
-                    }
-                }
-            }
-            tabAlphas[target].animateTo(1f, tween(durationMillis = LagMotion.TAB_IN_MS, easing = FastOutSlowInEasing))
-            transitioning = false
-        }
-    }
+    // Batch 1.3.9: transisi tab = slider `LagTabPager` (TabChrome.kt). Fade manual v76 (`tabAlphas`/`tabComposed`/
+    // `transitioning`, pra-komposisi sebelum fade, pemblokir sentuhan) dan gestur geser v77 dihapus: pager membawa
+    // halaman mengikuti jari dan menangani gulir anak sendiri.
 
     Scaffold(
         containerColor = Color.Transparent, // v61: backdrop berglow dari LagFixTheme tampil di belakang
@@ -243,102 +190,52 @@ private fun HomeScreen(vm: MainViewModel) {
             TopAppBar(
                 // v171: judul = layar aktif (dulu "LagFix (fstrim)" di kedua tab -> tak jelas sedang di layar mana).
                 // Batch 1.3.7: + "Pembaruan" (indeks = `TAB_TITLES`).
-                title = { Text(TAB_TITLES[selectedTab]) },
-                // Batch 1.3.8 (laporan user: header terlalu tebal): 64 dp (bawaan M3) -> `TOP_BAR_HEIGHT` 48 dp.
+                // Batch 1.3.9: judul mengikuti `pagerState.currentPage` (berganti di tengah geseran).
+                title = { Text(TAB_TITLES[pagerState.currentPage]) },
+                // Batch 1.3.8 (laporan user: header terlalu tebal): 64 dp (bawaan M3) -> 48 dp; 1.3.9 (user: "masih
+                // bisa dibikin lebih slim lagi") -> `TOP_BAR_HEIGHT` 40 dp.
                 expandedHeight = TOP_BAR_HEIGHT,
                 colors = glassTopBarColors()
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
-            // Batch 1.3.8 (laporan user: bilah navigasi terlalu tebal): `LagNavBar` (TabChrome.kt) = 56 dp + inset
-            // gestur (dulu `NavigationBar` M3 80 dp). Warna, garis tepi, semantik tab, titik Badge tak berubah.
+            // Batch 1.3.8 (laporan user: bilah navigasi terlalu tebal): `LagNavBar` (TabChrome.kt), dulu
+            // `NavigationBar` M3 80 dp; 1.3.9: 48 dp + inset gestur. Warna, garis tepi, semantik tab, titik Badge
+            // tak berubah.
+            // Ketuk = geser animasi pager (`slideToTab`); item terpilih = halaman terdekat dari jari.
             LagNavBar(
-                selectedTab = selectedTab,
+                selectedTab = pagerState.currentPage,
                 updateAvailable = ui.updateResult is UpdateResult.Available,
-                onSelect = { selectedTab = it }
+                onSelect = { tab -> scope.launch { pagerState.slideToTab(tab) } }
             )
         }
     ) { pad ->
-        // v76: lihat efek `tabAlphas` di atas. Isi tiap tab memakai `tab` dari loop (BUKAN selectedTab)
-        // agar tab yang sedang memudar tetap menampilkan dirinya sendiri. Callback/state/argumen tab
-        // identik v73.
-        // v77: swipe horizontal lintas tab (geser kiri = Pengaturan, geser kanan = Utama). Jalur transisi
-        // SAMA dgn tap ikon nav (cukup ubah `selectedTab` -> efek v76), 0 komponen baru (bukan Pager).
-        // Gestur yg sudah dikonsumsi anak (mis. kolom teks) tak memicu pindah
-        // tab; diabaikan selama `transitioning`. Ambang 72dp: cukup sengaja agar tak bentrok dgn gulir.
-        Box(
-            Modifier
-                .padding(pad)
-                .fillMaxSize()
-                .pointerInput(Unit) {
-                    val threshold = SWIPE_THRESHOLD.toPx()
-                    var dragged = 0f
-                    detectHorizontalDragGestures(
-                        onDragStart = { dragged = 0f },
-                        onDragCancel = { dragged = 0f },
-                        onDragEnd = {
-                            // Batch 1.3.7: aturan geser = `swipeTargetTab` (murni, diuji): kiri = tab berikutnya.
-                            if (!transitioning) selectedTab = swipeTargetTab(selectedTab, dragged, threshold)
-                            dragged = 0f
-                        },
-                        onHorizontalDrag = { _, amount -> dragged += amount }
-                    )
-                }
-        ) {
-            for (tab in 0 until TAB_COUNT) {
-                if (tabComposed[tab]) {
-                    key(tab) {
-                        // Batch 1.3.7: keadaan gulir dihoist agar `lagEdgeFade` (TabChrome.kt) memudarkan tepi
-                        // atas/bawah sesuai gulir yg SAMA (laporan user: isi terpotong keras di bawah judul/atas nav).
-                        val scroll = rememberScrollState()
-                        Column(
-                            Modifier
-                                .fillMaxSize()
-                                .graphicsLayer { alpha = tabAlphas[tab].value }
-                                .imePadding()
-                                .lagEdgeFade(scroll)
-                                .verticalScroll(scroll)
-                                .padding(LagSpacing.lg),
-                            verticalArrangement = Arrangement.spacedBy(LagSpacing.md)
-                        ) {
-                            when (tab) {
-                                0 -> MainTab(
-                                    ui = ui,
-                                    ctx = ctx,
-                                    onRunNow = { showRunConfirm = true }, // v11: minta konfirmasi dulu
-                                    onGrant = ::requestShizukuPermission
-                                )
-                                1 -> SettingsTab(
-                                    ui = ui,
-                                    ctx = ctx,
-                                    vm = vm,
-                                    onFeedback = onFeedback,
-                                    onAboutClick = { showAbout = true }
-                                )
-                                else -> UpdateTab(
-                                    ui = ui,
-                                    ctx = ctx,
-                                    versionName = versionName,
-                                    downloadProgress = { vm.downloadProgress }, // v171: dibaca di bilah progres saja
-                                    installing = { vm.installing }, // v179
-                                    onCheckUpdate = vm::checkUpdate,
-                                    onInstallUpdate = vm::installUpdate
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-            if (transitioning) { // blokir sentuhan selama transisi (~300 ms): tab tujuan belum terlihat
-                Box(
-                    Modifier.fillMaxSize().pointerInput(Unit) {
-                        awaitPointerEventScope {
-                            while (true) {
-                                awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
-                            }
-                        }
-                    }
+        // Batch 1.3.9: slider antar tab (`LagTabPager`, TabChrome.kt): halaman mengikuti jari lalu menempel; kolom
+        // gulir + `imePadding` + pudar tepi per halaman ada di dalam pager. Callback/state/argumen tab identik 1.3.8.
+        LagTabPager(state = pagerState, modifier = Modifier.padding(pad).fillMaxSize()) { tab ->
+            when (tab) {
+                0 -> MainTab(
+                    ui = ui,
+                    ctx = ctx,
+                    onRunNow = { showRunConfirm = true }, // v11: minta konfirmasi dulu
+                    onGrant = ::requestShizukuPermission
+                )
+                1 -> SettingsTab(
+                    ui = ui,
+                    ctx = ctx,
+                    vm = vm,
+                    onFeedback = onFeedback,
+                    onAboutClick = { showAbout = true }
+                )
+                else -> UpdateTab(
+                    ui = ui,
+                    ctx = ctx,
+                    versionName = versionName,
+                    downloadProgress = { vm.downloadProgress }, // v171: dibaca di bilah progres saja
+                    installing = { vm.installing }, // v179
+                    onCheckUpdate = vm::checkUpdate,
+                    onInstallUpdate = vm::installUpdate
                 )
             }
         }

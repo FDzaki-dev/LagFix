@@ -1,5 +1,15 @@
 # Changelog
 
+## Batch 1.3.9
+- Perintah user (rekaman layar 364666.mp4, kode 1.3.8): "masih bisa dibikin lebih slim lagi. dan sekalian tambahkan mekanisme slider antar tab". Dari rekaman 1.3.8: bilah bawah 72 dp (56 dp + inset gestur), pil 56x28 dp.
+- Lebih ramping: isi bilah navigasi bawah 56 -> 48 dp (`NAV_BAR_HEIGHT`, tetap sama dengan batas area sentuh), bilah judul 48 -> 40 dp (`TOP_BAR_HEIGHT`), pil 56x28 -> 48x24 dp, ikon 24 -> 20 dp, label `labelMedium` -> `labelSmall` tanpa jarak atas (pil 24 + label 16 = 40 dp di bilah 48 dp). Hasil: bilah bawah ~72 -> ~64 dp, bilah judul 48 -> 40 dp; isi bertambah ~16 dp. Warna, garis tepi, semantik tab dan titik penanda Pembaruan tak berubah.
+- Slider antar tab: geser kiri/kanan kini menggerakkan halaman mengikuti jari lalu menempel ke tab terdekat (`HorizontalPager` dalam `LagTabPager`, `TabChrome.kt`); dulu tab baru berganti (fade) hanya setelah jari lepas dan melewati ambang 72 dp. Ketuk bilah bawah menggeser halaman 300 ms (melintasi tab di antara untuk Utama <-> Pembaruan). Judul bilah atas dan item terpilih mengikuti halaman terdekat. Tab tetangga dikomposisi lebih dulu (`beyondViewportPageCount = 1`) supaya komposisi berat tak jatuh di tengah geseran. Gulir vertikal dan kolom teks mendahului geser horizontal lewat nested scroll bawaan pager.
+- Perubahan perilaku: posisi gulir tiap tab kini bertahan saat pindah tab (dulu kembali ke atas); tak ada lagi pemblokir sentuhan selama transisi.
+- Dihapus: fade manual v76 (`tabAlphas`, `tabComposed`, `transitioning`), gestur `detectHorizontalDragGestures` v77, `swipeTargetTab`, `SWIPE_THRESHOLD`, `LagMotion.TAB_OUT_MS`/`TAB_IN_MS` (diganti `TAB_SLIDE_MS`).
+- Tes: `TabChromeTest` 9 -> 7 (4 tes aturan geser dihapus; +2: pil dan label muat di bilah, gerak tab <= 300 ms; tes tinggi bilah dinaikkan ke batas 1.3.9); total 309 tes.
+- Bukti: CI run 60 (Batch 1.3.8; penanda batch laporan = n/a, tetapi 311 tes cocok): semua exit Gradle 0, kompilator 0 peringatan, 311 tes lulus, ArchUnit 7/0, detekt 0, typed 0, assembleDebug lulus; lint hanya hint `compose-bom` 2026.12.00; SpotBugs 2 temuan lama (`TAB_TITLES`, `UpdateTab.kt:89`) tak disentuh.
+- Belum dijalankan di CI (kompilasi API pager, 309 tes, detekt biasa/typed, lint, ArchUnit, SpotBugs) dan belum teramati di perangkat. Sandbox tanpa `kotlinc` dan Google Maven tak terjangkau: hanya keseimbangan kurung, impor tak terpakai, dan panjang baris yang diperiksa.
+
 ## Batch 1.3.8
 - Laporan user (rekaman layar 364664.mp4, kode 1.3.7): "navigation bar terlalu fat, tidak slim kebawah. begitupun dengan header sama aja!!". Dari rekaman (~2 px per dp): bilah navigasi ~96 dp (80 dp bawaan `NavigationBar` M3 + inset gestur) dan bilah judul 64 dp (bawaan `TopAppBar` M3).
 - Bilah navigasi bawah: `NavigationBar`/`NavigationBarItem` diganti `LagNavBar` (`TabChrome.kt`): isi 56 dp (`NAV_BAR_HEIGHT`) + inset gestur, ikon dalam pil 56x28 dp, label tepat di bawahnya. Wadah, garis tepi atas, warna, semantik tab (`Role.Tab`) dan titik penanda Pembaruan tak berubah; pil dan ripple di lapisan terpisah supaya titik penanda tak terpotong.

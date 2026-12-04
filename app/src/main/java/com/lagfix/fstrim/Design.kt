@@ -252,8 +252,7 @@ private val glassBorder = Brush.linearGradient(
 // membaca skala animasi sistem (Opsi Pengembang) -> 0x = langsung ke keadaan akhir (INFERENSI, belum
 // diuji device).
 internal object LagMotion {
-    const val TAB_OUT_MS = 100 // ganti tab: tab lama memudar (v74; v76: setelah tab baru siap dikomposisi)
-    const val TAB_IN_MS = 200 // ganti tab: tab baru memudar masuk, tanpa layar kosong (v76); total 300 ms
+    const val TAB_SLIDE_MS = 300 // ketuk tab: geseran pager ke tab tujuan (Batch 1.3.9; dulu fade 100 + 200 ms, v76)
     const val CONTENT_MS = 250 // kartu menyesuaikan tinggi saat isinya berubah
     const val FADE_MS = 150 // progress run muncul/hilang
 }
