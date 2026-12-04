@@ -86,6 +86,20 @@
         <Field name="$stable"/>
     </Match>
 
+    <!-- Batch 1.3.5: SA_FIELD_SELF_COMPUTATION (CI run 56, satu-satunya temuan SpotBugs tersisa) @ NeoBake.kt:0
+         [com.lagfix.fstrim.NeoSurfaceBaker.$stable]. FALSE POSITIVE TERBUKTI DENGAN EKSKLUSI: (a) `grep '$stable'`
+         pada app/src = 0 baris -> kode sendiri tak pernah membaca/menulis `$stable`, jadi bytecode yg membaca field itu
+         dua kali lalu menghitung (`x | x`, bentuk gabungan bit stabilitas) HANYA dapat dihasilkan plugin Compose; (b)
+         titik temuan = baris 0 (tanpa LineNumberTable) = kode sintetis; (c) replika `NeoSurfaceBaker` dikompilasi dgn
+         compose-compiler-plugin 2.4.10: `$stable` + `@StabilityInferred` ditambahkan kompilator, tak ada di sumber;
+         ekspresi yg ditandai TIDAK tereproduksi di replika (stub runtime Compose) -> bukti = eksklusi, bukan reproduksi.
+         Disaring SEMPIT: pattern + field bernama `$stable` (tanpa filter kelas: kelas utama temuan bisa kelas lain, cf.
+         lambda PersistentTrimService v150). Self-computation di field lain TETAP dilaporkan. -->
+    <Match>
+        <Bug pattern="SA_FIELD_SELF_COMPUTATION"/>
+        <Field name="$stable"/>
+    </Match>
+
     <!-- v149 (triase laporan CI LagFix run 1; tiap titik dicocokkan dgn sumber v148, SEMUANYA noise).
          NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE (25 temuan, HANYA berkas UI Compose MainActivity/Design/NeoTheme):
          MainActivity.kt baris 177-179, 186, 411, 469-470, 838-841, 1371 = `var x by rememberSaveable { mutableStateOf(..) }`

@@ -1,5 +1,12 @@
 # Changelog
 
+## Batch 1.3.5
+- Perbaikan: SpotBugs `SA_FIELD_SELF_COMPUTATION` `NeoBake.kt:0 [NeoSurfaceBaker.$stable]` (CI run 56, satu-satunya temuan tersisa) = false positive terbukti dengan eksklusi (`$stable` tak pernah disebut di `app/src`; field sintetis plugin Compose) -> disaring sempit (pattern + field `$stable`) di `config/spotbugs/exclude.xml`. Hint lint `compose-bom` 2026.12.00 sengaja ditunda ke batch sendiri.
+- Tema baru **Desert Titanium** (Pengaturan > Tampilan, dark only): pelat titanium pasir berelief Neo, aksen dingin biru-es (primer) dan baja-es (tersier), pasir hangat sebagai sekunder; ornamen STATIS: langit malam dengan piringan jam es, tiga lapis bukit pasir berpita riak angin, kartu berkontur bukit pasir + skala ukur berpenanda es + baut segi enam di dua sudut, bingkai ganda hairline, kilau sisi atas. Dibake sekali (latar 1 `drawImage`, kartu 2 sprite); tanpa blur/shader/animasi/dependency/font baru.
+- Tes: `DesertThemeTest` +17 (pilihan tema, kontras WCAG termasuk skenario terburuk ornamen, aksen dingin vs badan hangat, tinta, skin, geometri murni); total 302 tes.
+- Bukti: CI run 56 (Batch 1.3.4): kompilasi, 285 tes, ArchUnit 7/0, detekt 0, typed 0, lint 0 error, APK debug lulus. Paket log perangkat 20261204_094152: tanpa FATAL/ANR/OOM dan tanpa log E/W bertag LagFix.
+- Belum dijalankan di CI (kompilasi penuh, detekt biasa/typed, lint, ArchUnit, SpotBugs, 302 tes) dan belum teramati di perangkat. Sandbox: geometri murni dikompilasi (kotlinc 2.4.10) dan harness lulus.
+
 ## Batch 1.3.4
 - Perbaikan: `LogTailSpool` tak lagi mengabaikan hasil `File.delete()`/`File.mkdirs()` (SpotBugs `RV_RETURN_VALUE_IGNORED_BAD_PRACTICE` x3, CI run 53 dan 54). Berkas sementara spool yang gagal dihapus dihitung di `deleteFailures` (bukan tertinggal diam-diam di `cacheDir`), dan direktori spool yang tak bisa dibuat menghasilkan `IOException("Direktori spool tak bisa dibuat: <path>")` yang tercatat di `meta` paket log (dulu `FileNotFoundException` samar dari pembukaan segmen).
 - Penilaian SpotBugs: 2x `OBL_UNSATISFIED_OBLIGATION` (`LogTailSpool.copySegment`, `LogcatSnapshot.writeRawText`) = false positive terbukti (Kotlin `use` memanggil `closeFinally` di semua jalur; bukti bytecode, replika identik, dan tes fd) -> disaring sempit di `config/spotbugs/exclude.xml`. Laporan CI kini mencetak lokasi logis + pesan SARIF tiap titik SpotBugs agar `SA_FIELD_SELF_COMPUTATION` `NeoBake.kt:0` bisa dilokalisasi.

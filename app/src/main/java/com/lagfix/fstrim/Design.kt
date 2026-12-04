@@ -299,6 +299,10 @@ internal fun GlassCard(
             ForestCard(modifier, animateSize, content)
             return
         }
+        AppTheme.DESERT -> { // Batch 1.3.5: kartu pelat titanium berornamen
+            DesertCard(modifier, animateSize, content)
+            return
+        }
         AppTheme.GLASS -> Unit
     }
     val shape = MaterialTheme.shapes.large
@@ -362,7 +366,8 @@ internal fun Modifier.glassTopEdge(): Modifier = this.drawWithContent {
 internal enum class AppTheme(val label: String, val caption: String) {
     GLASS("Glassmorphism", "Kaca translusen dengan midnight biru."),
     NEO("Neumorphism", "Timbul dan cekung, burgundy dengan sage."),
-    FOREST("Midnight Forest", "Hutan tengah malam: relief timbul zamrud dan ultramarine, daun pakis dan rasi bintang.");
+    FOREST("Midnight Forest", "Hutan tengah malam: relief timbul zamrud dan ultramarine, daun pakis dan rasi bintang."),
+    DESERT("Desert Titanium", "Titanium gurun malam: relief pasir-titanium beraksen es, riak bukit pasir, baut.");
 
     /** Tema berelief Neumorphism: kartu/tombol/chip/switch memakai mesin Neo (kulit lewat [LocalNeoSkin]). */
     val raisedControls: Boolean get() = this != GLASS
@@ -389,6 +394,7 @@ internal fun applyWindowBackground(activity: Activity, theme: AppTheme = readApp
     val color = when (theme) {
         AppTheme.NEO -> NeoPalette.BackdropTop.toArgb()
         AppTheme.FOREST -> ForestPalette.SkyTop.toArgb()
+        AppTheme.DESERT -> DesertPalette.SkyTop.toArgb()
         AppTheme.GLASS -> activity.getColor(R.color.lag_window_background)
     }
     activity.window.setBackgroundDrawable(color.toDrawable())
@@ -409,11 +415,13 @@ internal fun LagFixTheme(content: @Composable () -> Unit) {
     val scheme = when (theme) {
         AppTheme.NEO -> neoScheme
         AppTheme.FOREST -> forestScheme
+        AppTheme.DESERT -> desertScheme
         AppTheme.GLASS -> glassScheme
     }
     val statusColors = when (theme) {
         AppTheme.NEO -> neoStatusColors
         AppTheme.FOREST -> forestStatusColors
+        AppTheme.DESERT -> desertStatusColors
         AppTheme.GLASS -> glassStatusColors
     }
     CompositionLocalProvider(
@@ -421,18 +429,25 @@ internal fun LagFixTheme(content: @Composable () -> Unit) {
         LocalAppThemeSetter provides setTheme,
         LocalStatusColors provides statusColors,
         LocalForestSprites provides rememberForestSprites(theme == AppTheme.FOREST),
-        LocalNeoSkin provides (if (theme == AppTheme.FOREST) ForestSkin else WineSkin)
+        LocalDesertSprites provides rememberDesertSprites(theme == AppTheme.DESERT),
+        LocalNeoSkin provides when (theme) {
+            AppTheme.FOREST -> ForestSkin
+            AppTheme.DESERT -> DesertSkin
+            AppTheme.NEO, AppTheme.GLASS -> WineSkin
+        }
     ) {
         MaterialTheme(
             colorScheme = scheme,
             shapes = when (theme) {
                 AppTheme.NEO -> neoShapes
                 AppTheme.FOREST -> forestShapes
+                AppTheme.DESERT -> desertShapes
                 AppTheme.GLASS -> glassShapes
             },
             typography = when (theme) {
                 AppTheme.NEO -> neoTypography
                 AppTheme.FOREST -> forestTypography
+                AppTheme.DESERT -> desertTypography
                 AppTheme.GLASS -> lagTypography
             }
         ) {
@@ -442,6 +457,7 @@ internal fun LagFixTheme(content: @Composable () -> Unit) {
                 val backdrop = when (theme) {
                     AppTheme.NEO -> Modifier.neoBackdrop()
                     AppTheme.FOREST -> Modifier.forestBackdrop()
+                    AppTheme.DESERT -> Modifier.desertBackdrop()
                     AppTheme.GLASS -> Modifier.glassBackdrop()
                 }
                 Box(Modifier.fillMaxSize().then(backdrop)) {
@@ -458,12 +474,14 @@ internal fun LagFixTheme(content: @Composable () -> Unit) {
 internal fun lagNavContainer(): Color = when (LocalAppTheme.current) {
     AppTheme.NEO -> NeoPalette.NavBar
     AppTheme.FOREST -> ForestPalette.NavBar
+    AppTheme.DESERT -> DesertPalette.NavBar
     AppTheme.GLASS -> GlassNavContainer
 }
 
 internal fun Modifier.lagTopEdge(theme: AppTheme): Modifier = when (theme) {
     AppTheme.NEO -> this.neoTopEdge()
     AppTheme.FOREST -> this.forestTopEdge()
+    AppTheme.DESERT -> this.desertTopEdge()
     AppTheme.GLASS -> this.glassTopEdge()
 }
 
