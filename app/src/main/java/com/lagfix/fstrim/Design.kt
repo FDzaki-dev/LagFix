@@ -290,21 +290,23 @@ internal fun GlassCard(
     animateSize: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    // Batch 1.3.7: satu `when` tanpa `return` (detekt ReturnCount maks 2; 1.3.5 menambah cabang ke-3). Kompilator tetap
+    // memaksa cabang eksplisit tiap tema (tanpa `else`); isi Glass dipindah ke `GlassPlate` apa adanya.
     when (LocalAppTheme.current) {
-        AppTheme.NEO -> { // v142: kartu pelat timbul
-            NeoCard(modifier, animateSize, content)
-            return
-        }
-        AppTheme.FOREST -> { // Batch 1.2.0: kartu pelat daun berornamen
-            ForestCard(modifier, animateSize, content)
-            return
-        }
-        AppTheme.DESERT -> { // Batch 1.3.5: kartu pelat titanium berornamen
-            DesertCard(modifier, animateSize, content)
-            return
-        }
-        AppTheme.GLASS -> Unit
+        AppTheme.NEO -> NeoCard(modifier, animateSize, content) // v142: kartu pelat timbul
+        AppTheme.FOREST -> ForestCard(modifier, animateSize, content) // Batch 1.2.0: kartu pelat daun berornamen
+        AppTheme.DESERT -> DesertCard(modifier, animateSize, content) // Batch 1.3.5: kartu pelat titanium berornamen
+        AppTheme.GLASS -> GlassPlate(modifier, animateSize, content)
     }
+}
+
+/** Kartu tema Glass (isi identik v141): kaca translusen + cahaya biru sudut kiri-atas + tepi 1dp. */
+@Composable
+private fun GlassPlate(
+    modifier: Modifier,
+    animateSize: Boolean,
+    content: @Composable ColumnScope.() -> Unit
+) {
     val shape = MaterialTheme.shapes.large
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
         Column(

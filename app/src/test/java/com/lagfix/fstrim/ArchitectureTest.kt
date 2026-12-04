@@ -35,6 +35,7 @@ private val UI_FREE_CORE_FILES = listOf(
 )
 private val UI_FILES = listOf(
     "MainActivity", "MainViewModel", "Design", "HomeHero", "NeoTheme", "ForestTheme", "DesertTheme", "FrameJank",
+    "TabChrome", "UpdateTab",
 )
 
 /** Regex nama kelas dari berkas [files]: kelas `X`, fasad top-level `XKt`, dan kelas bersarang/lambda `X$...`. */

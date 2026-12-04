@@ -56,21 +56,26 @@ import kotlin.math.sin
 // dipakai bersama semua kartu. Tanpa blur/shader/animasi abadi/dependency/font baru. Geometri ornamen = fungsi murni
 // (`DesertGeometry`, deterministik, diuji unit); `DesertPainter` hanya menggambarnya.
 //
+// Batch 1.3.7 (laporan user: "tema nya agak mid"): akar = tiga warna tombol tak sekeluarga (teal kusam, cokelat,
+// abu) di atas pelat abu-abu yg nyaris sama gelap dgn langit. Perbaikan nilai warna saja (mesin/ornamen TAK berubah):
+// tombol utama = es TERANG berteks gelap (satu aksen tegas), tonal = pasir-titanium lebih hangat/terang, langit lebih
+// dalam & kebiruan, pelat sedikit lebih hangat dan terang (kontras pelat-langit 1,57 -> 1,78), chip/switch senada.
+//
 // Kontras (WCAG 2.x, dijaga DesertThemeTest): teks di atas pelat terterang >= 4.5, termasuk skenario terburuk saat
 // teks menimpa dua kelompok kontur terkuat, baut, atau tanda skala (warna ornamen = Dune, alpha <= 0,20).
 internal object DesertPalette {
-    val SkyTop = Color(0xFF080D13)
-    val SkyMid = Color(0xFF14181C)
-    val GroundBottom = Color(0xFF211B14)
-    val PlateTop = Color(0xFF3C3A36)
-    val PlateBottom = Color(0xFF30343A)
+    val SkyTop = Color(0xFF060A12)
+    val SkyMid = Color(0xFF0D131B)
+    val GroundBottom = Color(0xFF261B10)
+    val PlateTop = Color(0xFF433F38)
+    val PlateBottom = Color(0xFF32363C)
     val Ice = Color(0xFF7CD3F0)
     val Frost = Color(0xFFDCEBF2)
     val Steel = Color(0xFF9FC1D3)
     val Sand = Color(0xFFD8C2A0)
     val Dune = Color(0xFF8C8577)
     val Ivory = Color(0xFFF1E8D8)
-    val IvoryMuted = Color(0xFFC4B9A6)
+    val IvoryMuted = Color(0xFFCDC2AF)
     val Success = Color(0xFF7EDDB8)
     val Warning = Color(0xFFF0C070)
     val NavBar = Color(0xCC0D1115)
@@ -105,7 +110,7 @@ internal val desertScheme = darkColorScheme(
     onError = Color(0xFF4A0A0A),
     errorContainer = Color(0xFF6B1F22),
     onErrorContainer = Color(0xFFFFDAD8),
-    outline = Color(0xFF9A9486),
+    outline = Color(0xFFA39D8F),
     outlineVariant = Color(0xFF4A4C50),
     surfaceDim = Color(0xFF101315),
     surfaceBright = Color(0xFF3A3E43),
@@ -131,27 +136,27 @@ internal val DesertInk = NeoInk(
  */
 internal val DesertSkin = NeoSkin(
     primary = NeoVariant(
-        raised = NeoFill(Color(0xFF1F7390), Color(0xFF175C75), DesertInk),
-        sunk = NeoFill(Color(0xFF0F4457), Color(0xFF145064), DesertInk),
-        text = Color(0xFFF2FBFF)
+        raised = NeoFill(Color(0xFF8EDCF4), Color(0xFF63C4E4), DesertInk),
+        sunk = NeoFill(Color(0xFF4BA9C8), Color(0xFF55B4D4), DesertInk),
+        text = Color(0xFF04222C)
     ),
     tonal = NeoVariant(
-        raised = NeoFill(Color(0xFF5A5040), Color(0xFF453D31), DesertInk),
-        sunk = NeoFill(Color(0xFF2F2A22), Color(0xFF383228), DesertInk),
-        text = Color(0xFFF6EBD7)
+        raised = NeoFill(Color(0xFF6E604A), Color(0xFF574C3B), DesertInk),
+        sunk = NeoFill(Color(0xFF3A3328), Color(0xFF41392C), DesertInk),
+        text = Color(0xFFFAF0DC)
     ),
     chip = NeoVariant(
-        raised = NeoFill(Color(0xFF3A3C3E), Color(0xFF2E3338), DesertInk),
-        sunk = NeoFill(Color(0xFF1A1D20), Color(0xFF22262A), DesertInk),
+        raised = NeoFill(Color(0xFF3E4144), Color(0xFF31373C), DesertInk),
+        sunk = NeoFill(Color(0xFF181B1E), Color(0xFF202427), DesertInk),
         text = DesertPalette.IvoryMuted,
         accent = DesertPalette.Ice
     ),
     disabled = NeoFill(Color(0xFF35373A), Color(0xFF2D3033), DesertInk),
     switch = NeoSwitchSkin(
-        trackOn = NeoFill(Color(0xFF0F4457), Color(0xFF17607A), DesertInk),
-        trackOff = NeoFill(Color(0xFF1A1D20), Color(0xFF22262A), DesertInk),
-        knobOn = NeoFill(Color(0xFFA9E6F7), Color(0xFF6CC4E0), DesertInk),
-        knobOff = NeoFill(Color(0xFF9A9486), Color(0xFF857F72), DesertInk)
+        trackOn = NeoFill(Color(0xFF0C3D4F), Color(0xFF17607A), DesertInk),
+        trackOff = NeoFill(Color(0xFF171A1D), Color(0xFF1D2125), DesertInk),
+        knobOn = NeoFill(Color(0xFFD6F4FC), Color(0xFF8FD8EF), DesertInk),
+        knobOff = NeoFill(Color(0xFFA39D8F), Color(0xFF8E887A), DesertInk)
     )
 )
 

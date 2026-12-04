@@ -31,10 +31,13 @@ CI: GitHub Actions (`.github/workflows/build.yml`). Lokal: `gradle assembleDebug
 `Documents/LagFix/LagFix_crash_*.txt` (sebelum v51: `Download/LagFix/`)
 
 ## Tautan di app
-Kartu "Tautan" di layar utama membuka rilis terbaru, source, dan lapor masalah di `github.com/FDzaki-dev/LagFix`.
+Kartu "Info & diagnostik" (tab Pengaturan) membuka source dan lapor masalah di `github.com/FDzaki-dev/LagFix`; tautan rilis terbaru ada di tab Pembaruan.
+
+## Tiga tab (Batch 1.3.7)
+Utama = operasi (status Shizuku, jalankan fstrim, Riwayat, Statistik); Pengaturan = konfigurasi; Pembaruan = siklus hidup aplikasi (versi terpasang, cek, unduh, pasang, tautan rilis). Geser kiri/kanan atau ketuk bilah bawah; titik di ikon Pembaruan = rilis lebih baru tersedia (hasil cek terakhir). Isi yang digulir memudar di tepi atas/bawah (tak lagi terpotong keras di bawah judul dan di atas bilah navigasi).
 
 ## Pembaruan di app
-Kartu "Pembaruan" mengecek rilis terbaru (`releases/latest`) + `CHANGELOG.md` mentah dari branch main. Menampilkan versi terpasang vs tersedia (build number = run_number CI) dan changelog dalam dialog scrollable. Tombol "Update sekarang" mengunduh APK ke cache privat app lalu langsung membuka Package Installer (FileProvider) — bukan lewat browser, dan tidak menyimpan file ke folder Download publik (sisa unduhan lama dihapus tiap unduh baru). Butuh izin `INTERNET` + `REQUEST_INSTALL_PACKAGES`; Android akan minta izin "unknown sources" sekali di awal (proteksi OS bawaan, tidak bisa dilewati tanpa root).
+Tab "Pembaruan" mengecek rilis terbaru (`releases/latest`) + `CHANGELOG.md` mentah dari branch main. Menampilkan versi terpasang vs tersedia (build number = run_number CI) dan changelog dalam dialog scrollable. Tombol "Update sekarang" mengunduh APK ke cache privat app lalu langsung membuka Package Installer (FileProvider) — bukan lewat browser, dan tidak menyimpan file ke folder Download publik (sisa unduhan lama dihapus tiap unduh baru). Butuh izin `INTERNET` + `REQUEST_INSTALL_PACKAGES`; Android akan minta izin "unknown sources" sekali di awal (proteksi OS bawaan, tidak bisa dilewati tanpa root).
 
 ## Catatan teknis — reflection Shizuku (D1, tech debt)
 `FstrimExecutor.sh()` memanggil `Shizuku.newProcess(String[], String[], String)` — method

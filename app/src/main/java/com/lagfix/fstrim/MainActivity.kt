@@ -45,12 +45,12 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 // v142: alias ke pembungkus tema (Glass = Material3 identik; Neo = neumorphic). Call site tak berubah.
 import com.lagfix.fstrim.LagButton as Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import com.lagfix.fstrim.LagChip as FilterChip
-import com.lagfix.fstrim.LagTonalButton as FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -108,6 +108,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.net.toUri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -179,7 +180,7 @@ private fun HomeScreen(vm: MainViewModel) {
         runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull()
     }
     var showAbout by rememberSaveable { mutableStateOf(false) } // v9 (E2)
-    var selectedTab by rememberSaveable { mutableIntStateOf(0) } // v10: 0=Utama, 1=Pengaturan; v108: IntState
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) } // v10: 0=Utama, 1=Pengaturan; 1.3.7: 2=Pembaruan
     var showRunConfirm by rememberSaveable { mutableStateOf(false) } // v11: konfirmasi sebelum jalankan manual
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -206,15 +207,15 @@ private fun HomeScreen(vm: MainViewModel) {
     // (scroll per tab, mulai dari atas; komposisi tab tak diulang saat tab lain dibuang). Selama transisi
     // (~300 ms) 2 tab terkomposisi & sentuhan diblokir (`transitioning`) agar tak menekan widget tak
     // terlihat. Ketuk bolak-balik cepat: efek restart, alpha lanjut dari nilai terkini.
-    val tabAlphas = remember {
-        listOf(Animatable(if (selectedTab == 0) 1f else 0f), Animatable(if (selectedTab == 1) 1f else 0f))
-    }
-    val tabComposed = remember { mutableStateListOf(selectedTab == 0, selectedTab == 1) }
+    // Batch 1.3.7: umum utk TAB_COUNT (3) tab. Semua tab SELAIN tujuan memudar keluar bersamaan (ketuk beruntun
+    // cepat bisa meninggalkan >1 tab terlihat); yg sudah alpha 0 langsung dibuang (tanpa jeda 100 ms).
+    val tabAlphas = remember { List(TAB_COUNT) { Animatable(if (selectedTab == it) 1f else 0f) } }
+    val tabComposed = remember { mutableStateListOf<Boolean>().apply { repeat(TAB_COUNT) { add(selectedTab == it) } } }
     var transitioning by remember { mutableStateOf(false) }
     LaunchedEffect(selectedTab) {
         val target = selectedTab
-        val other = 1 - target
-        val needsFade = tabAlphas[target].value < 1f || tabAlphas[other].value > 0f
+        val others = tabAlphas.indices.filter { it != target }
+        val needsFade = tabAlphas[target].value < 1f || others.any { tabAlphas[it].value > 0f }
         if (needsFade) {
             transitioning = true
             if (!tabComposed[target]) {
@@ -222,8 +223,21 @@ private fun HomeScreen(vm: MainViewModel) {
                 withFrameNanos { } // frame komposisi/layout berat jatuh di sini, tab lama masih utuh
                 withFrameNanos { } // pastikan frame itu selesai sebelum animasi mulai
             }
-            tabAlphas[other].animateTo(0f, tween(durationMillis = LagMotion.TAB_OUT_MS, easing = FastOutLinearInEasing))
-            tabComposed[other] = false
+            coroutineScope {
+                others.forEach { other ->
+                    if (tabAlphas[other].value > 0f) {
+                        launch {
+                            tabAlphas[other].animateTo(
+                                0f,
+                                tween(durationMillis = LagMotion.TAB_OUT_MS, easing = FastOutLinearInEasing)
+                            )
+                            tabComposed[other] = false
+                        }
+                    } else {
+                        tabComposed[other] = false
+                    }
+                }
+            }
             tabAlphas[target].animateTo(1f, tween(durationMillis = LagMotion.TAB_IN_MS, easing = FastOutSlowInEasing))
             transitioning = false
         }
@@ -234,7 +248,8 @@ private fun HomeScreen(vm: MainViewModel) {
         topBar = {
             TopAppBar(
                 // v171: judul = layar aktif (dulu "LagFix (fstrim)" di kedua tab -> tak jelas sedang di layar mana).
-                title = { Text(if (selectedTab == 0) "LagFix (fstrim)" else "Pengaturan") },
+                // Batch 1.3.7: + "Pembaruan" (indeks = `TAB_TITLES`).
+                title = { Text(TAB_TITLES[selectedTab]) },
                 colors = glassTopBarColors()
             )
         },
@@ -254,6 +269,23 @@ private fun HomeScreen(vm: MainViewModel) {
                     icon = { Icon(painterResource(R.drawable.ic_nav_settings), contentDescription = null) }, // v62 (M2)
                     label = { Text("Pengaturan") }
                 )
+                val updateAvailable = ui.updateResult is UpdateResult.Available
+                NavigationBarItem(
+                    selected = selectedTab == TAB_UPDATE,
+                    onClick = { selectedTab = TAB_UPDATE },
+                    // Batch 1.3.7: titik penanda bila ada rilis lebih baru (hasil cek terakhir), terlihat di semua tab
+                    icon = {
+                        BadgedBox(badge = { if (updateAvailable) Badge() }) {
+                            Icon(painterResource(R.drawable.ic_nav_update), contentDescription = null)
+                        }
+                    },
+                    label = { Text("Pembaruan") },
+                    modifier = if (updateAvailable) {
+                        Modifier.semantics { stateDescription = "Ada pembaruan" }
+                    } else {
+                        Modifier
+                    }
+                )
             }
         }
     ) { pad ->
@@ -269,56 +301,58 @@ private fun HomeScreen(vm: MainViewModel) {
                 .padding(pad)
                 .fillMaxSize()
                 .pointerInput(Unit) {
-                    val threshold = 72.dp.toPx()
+                    val threshold = SWIPE_THRESHOLD.toPx()
                     var dragged = 0f
                     detectHorizontalDragGestures(
                         onDragStart = { dragged = 0f },
                         onDragCancel = { dragged = 0f },
                         onDragEnd = {
-                            if (!transitioning) {
-                                if (dragged <= -threshold && selectedTab == 0) {
-                                    selectedTab = 1
-                                } else if (dragged >= threshold && selectedTab == 1) {
-                                    selectedTab = 0
-                                }
-                            }
+                            // Batch 1.3.7: aturan geser = `swipeTargetTab` (murni, diuji): kiri = tab berikutnya.
+                            if (!transitioning) selectedTab = swipeTargetTab(selectedTab, dragged, threshold)
                             dragged = 0f
                         },
                         onHorizontalDrag = { _, amount -> dragged += amount }
                     )
                 }
         ) {
-            for (tab in 0..1) {
+            for (tab in 0 until TAB_COUNT) {
                 if (tabComposed[tab]) {
                     key(tab) {
+                        // Batch 1.3.7: keadaan gulir dihoist agar `lagEdgeFade` (TabChrome.kt) memudarkan tepi
+                        // atas/bawah sesuai gulir yg SAMA (laporan user: isi terpotong keras di bawah judul/atas nav).
+                        val scroll = rememberScrollState()
                         Column(
                             Modifier
                                 .fillMaxSize()
                                 .graphicsLayer { alpha = tabAlphas[tab].value }
                                 .imePadding()
-                                .verticalScroll(rememberScrollState())
+                                .lagEdgeFade(scroll)
+                                .verticalScroll(scroll)
                                 .padding(LagSpacing.lg),
                             verticalArrangement = Arrangement.spacedBy(LagSpacing.md)
                         ) {
-                            if (tab == 0) {
-                                MainTab(
+                            when (tab) {
+                                0 -> MainTab(
                                     ui = ui,
                                     ctx = ctx,
-                                    versionName = versionName,
-                                    downloadProgress = { vm.downloadProgress }, // v171: dibaca di bilah progres saja
-                                    installing = { vm.installing }, // v179
                                     onRunNow = { showRunConfirm = true }, // v11: minta konfirmasi dulu
-                                    onGrant = ::requestShizukuPermission,
-                                    onCheckUpdate = vm::checkUpdate,
-                                    onInstallUpdate = vm::installUpdate
+                                    onGrant = ::requestShizukuPermission
                                 )
-                            } else {
-                                SettingsTab(
+                                1 -> SettingsTab(
                                     ui = ui,
                                     ctx = ctx,
                                     vm = vm,
                                     onFeedback = onFeedback,
                                     onAboutClick = { showAbout = true }
+                                )
+                                else -> UpdateTab(
+                                    ui = ui,
+                                    ctx = ctx,
+                                    versionName = versionName,
+                                    downloadProgress = { vm.downloadProgress }, // v171: dibaca di bilah progres saja
+                                    installing = { vm.installing }, // v179
+                                    onCheckUpdate = vm::checkUpdate,
+                                    onInstallUpdate = vm::installUpdate
                                 )
                             }
                         }
@@ -368,6 +402,9 @@ private fun HomeScreen(vm: MainViewModel) {
     }
 }
 
+// Batch 1.3.7: judul bilah atas per tab (indeks = nomor tab; ukuran = `TAB_COUNT`).
+internal val TAB_TITLES = listOf("LagFix (fstrim)", "Pengaturan", "Pembaruan")
+
 // v98: batas tampil daftar (laporan user: Riwayat & daftar log terlalu panjang ke bawah). Data TIDAK dihapus/
 // diubah: Riwayat tetap maks 30 baris (Prefs) & daftar log tetap maks 50 file FIFO terbaru (CrashLogger.listLogs);
 // yang dibatasi hanya berapa baris yang langsung terlihat, sisanya lewat tombol "Tampilkan semua".
@@ -377,19 +414,14 @@ private const val PREVIEW_COUNT = 5
 // dilepas & user diberi tahu; pekerjaan di latar belakang dibiarkan selesai sendiri (tak bisa dibatalkan paksa).
 private const val SNAPSHOT_UI_TIMEOUT_MS = 240_000L
 
-// v10: tab "Utama" — status Shizuku, aksi jalankan fstrim, Riwayat, Tautan (+ Tentang), Pembaruan,
-// label versi. Persis konten yang sebelumnya ada di layar tunggal, cuma dipindah ke tab ini.
+// v10: tab "Utama" — status Shizuku, aksi jalankan fstrim, Riwayat, Statistik. (Batch 1.3.7: Pembaruan + label
+// versi pindah ke tab Pembaruan.)
 @Composable
 private fun MainTab(
     ui: UiState,
     ctx: Context,
-    versionName: String?,
-    downloadProgress: () -> DownloadProgress?,
-    installing: () -> Boolean,
     onRunNow: () -> Unit,
-    onGrant: () -> Unit,
-    onCheckUpdate: () -> Unit,
-    onInstallUpdate: (String) -> Unit
+    onGrant: () -> Unit
 ) {
     // v68 (M3): status Shizuku + tombol run digabung jadi hero (HomeHero.kt). Callback, kondisi
     // enabled (READY && !running), dan semua teks identik v67; progress hanya saat running.
@@ -458,23 +490,7 @@ private fun MainTab(
     // v37 (fitur user-facing baru, permintaan eksplisit user): kartu "Statistik" — ringkasan +
     // grafik batang durasi dari Riwayat yang sama persis (0 data baru, 0 perubahan Prefs.kt).
     StatsCard(ui.log)
-
-    UpdateCard(
-        checking = ui.updateChecking,
-        result = ui.updateResult,
-        downloading = ui.downloading,
-        downloadProgress = downloadProgress,
-        installing = installing,
-        downloadError = ui.downloadError,
-        onCheck = onCheckUpdate,
-        onInstall = onInstallUpdate
-    )
-
-    Text(
-        "LagFix" + if (!versionName.isNullOrBlank()) " • v$versionName" else "",
-        style = MaterialTheme.typography.labelSmall,
-        modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)
-    )
+    // Batch 1.3.7: kartu Pembaruan + label versi pindah ke tab Pembaruan (`UpdateTab.kt`); tab Utama = operasi saja.
 }
 
 private const val INTERVAL_MIN_PER_DAY = 1440L
@@ -899,8 +915,6 @@ private fun SettingsTab(
             FoldHeader("Log diagnostik", logOpen) { logOpen = !logOpen }
             if (logOpen) LogReaderCard(ctx = ctx, onFeedback = onFeedback)
             SectionDivider()
-            LinkRow("Unduh rilis terbaru") { openUrl(ctx, AppLinks.releases) }
-            SectionDivider()
             LinkRow("Lihat kode sumber") { openUrl(ctx, AppLinks.source) }
             SectionDivider()
             LinkRow("Laporkan masalah") { openUrl(ctx, AppLinks.newIssue) }
@@ -1125,7 +1139,7 @@ private val FlushShape = RectangleShape
 private const val PRESETS_PER_ROW = 3
 
 @Composable
-private fun LinkRow(label: String, onClick: () -> Unit) {
+internal fun LinkRow(label: String, onClick: () -> Unit) {
     TextButton(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
@@ -1137,7 +1151,7 @@ private fun LinkRow(label: String, onClick: () -> Unit) {
     }
 }
 
-private fun openUrl(ctx: Context, url: String) {
+internal fun openUrl(ctx: Context, url: String) {
     runCatching { ctx.startExternal(Intent(Intent.ACTION_VIEW, url.toUri())) }
 }
 
@@ -1500,127 +1514,6 @@ private fun StatsLegend(
 }
 
 @Composable
-private fun UpdateCard(
-    checking: Boolean,
-    result: UpdateResult?,
-    downloading: Boolean,
-    downloadProgress: () -> DownloadProgress?,
-    installing: () -> Boolean,
-    downloadError: String?,
-    onCheck: () -> Unit,
-    onInstall: (String) -> Unit
-) {
-    var showChangelog by rememberSaveable { mutableStateOf(false) }
-
-    GlassCard(Modifier.fillMaxWidth(), animateSize = true) { // v71 (M4): tinggi kartu halus saat isi berubah
-        Column(Modifier.padding(LagSpacing.lg), verticalArrangement = Arrangement.spacedBy(LagSpacing.sm)) {
-            CardTitle("Pembaruan", "Versi aplikasi dari GitHub Releases")
-
-            when (result) {
-                null -> Text(if (checking) "Memeriksa pembaruan…" else "Ketuk untuk memeriksa versi terbaru di GitHub.")
-                is UpdateResult.UpToDate -> Text("Sudah versi terbaru (build ${result.installedBuild}).")
-                is UpdateResult.Error -> {
-                    // v178 (tangkapan layar user): satu kalimat error panjang bergaya isi biasa tampak lebih besar
-                    // dan berat dari judul kartu. Kini 2 tingkat: ringkasan (titleSmall) + sebab (bodySmall).
-                    Text(
-                        "Gagal memeriksa pembaruan",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                    Text(
-                        result.message,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-                is UpdateResult.Available -> {
-                    // v171: versi tersedia = baris utama, versi terpasang = keterangan (dulu 2 baris teks sama berat).
-                    // v174: nama rilis hanya tampil bila memuat info lain; "LagFix build 147" mengulang "build 147"
-                    // (dulu "Pembaruan tersedia: build 147 (LagFix build 147)").
-                    val releaseName = result.info.latestName
-                        .takeUnless { it.contains("build ${result.info.latestBuild}", ignoreCase = true) }
-                    Text(
-                        "Pembaruan tersedia: build ${result.info.latestBuild}",
-                        style = MaterialTheme.typography.titleSmall
-                    )
-                    if (releaseName != null) {
-                        Text(
-                            releaseName,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Text(
-                        "Terpasang: build ${result.installedBuild}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    // v174: galat unduhan kini tepat di bawah status versi (dulu terselip ANTARA tombol Lihat
-                    // changelog dan Cek ulang, terbaca sbg milik tombol). Label netral: bisa juga galat pemasangan.
-                    if (downloadError != null) {
-                        Text(
-                            "Gagal memperbarui: $downloadError",
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                    SectionDivider() // v175: sekat antara status versi dan bagian unduhan/aksi
-                    // v171 (laporan user: unduhan tak punya bilah progres): bilah + persen + "x MB dari y MB".
-                    if (downloading) DownloadProgressBar(downloadProgress, installing = installing)
-                    // v65: aksi disusun simetris — semua tombol selebar kartu & setinggi sama (sebelumnya
-                    // TextButton + Button berdampingan: teks Update membungkus 2 baris, tinggi tak sama,
-                    // TextButton menjorok ke dalam). Hierarki: Update = primer (filled), changelog = tonal.
-                    Button(
-                        onClick = { onInstall(result.info.downloadUrl) },
-                        enabled = !downloading,
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text(if (downloading) "Mengunduh…" else "Update sekarang") }
-                    FilledTonalButton(
-                        onClick = { showChangelog = true },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("Lihat changelog") }
-                }
-            }
-
-            if (checking) {
-                CircularProgressIndicator(Modifier.padding(top = 4.dp))
-            } else {
-                // v171: cek pembaruan = aksi sekunder (tonal) di semua keadaan; dulu terisi (primer) saat belum ada
-                // update, sehingga bersaing dgn "Jalankan fstrim sekarang" sbg aksi primer layar. Nonaktif saat
-                // mengunduh: cek ulang mengosongkan hasil & menyembunyikan bilah progres.
-                // v174: bila hasil sudah ada, "Cek ulang" jadi aksi tersier (teks) -> 3 tingkat jelas: Update (terisi),
-                // Lihat changelog (tonal), Cek ulang (teks); dulu 2 tombol tonal bertumpuk tampak setara.
-                if (result == null) {
-                    FilledTonalButton(onClick = onCheck, modifier = Modifier.fillMaxWidth()) { Text("Cek pembaruan") }
-                } else {
-                    TextButton(onClick = onCheck, enabled = !downloading, modifier = Modifier.fillMaxWidth()) {
-                        Text("Cek ulang")
-                    }
-                }
-            }
-        }
-    }
-
-    if (showChangelog && result is UpdateResult.Available) {
-        AlertDialog(
-            onDismissRequest = { showChangelog = false },
-            confirmButton = { TextButton(onClick = { showChangelog = false }) { Text("Tutup") } },
-            title = { Text("Changelog — ${result.info.latestName}") },
-            text = {
-                Text(
-                    result.info.changelog,
-                    modifier = Modifier
-                        .heightIn(max = 400.dp)
-                        .verticalScroll(rememberScrollState()),
-                    fontFamily = FontFamily.Monospace,
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-        )
-    }
-}
-
-@Composable
 private fun ToggleRow(label: String, checked: Boolean, description: String? = null, onChange: (Boolean) -> Unit) {
     // v82 (M9): seluruh baris = SATU target Switch (`toggleable`): TalkBack membaca label + status "aktif/nonaktif"
     // (sebelumnya Switch terbaca tanpa label), target sentuh >= 48dp (dulu hanya Switch ~32dp).
@@ -1652,7 +1545,7 @@ private fun ToggleRow(label: String, checked: Boolean, description: String? = nu
 // v171: `subtitle` (opsional) = 1 baris keterangan fungsi kartu tepat di bawah judul -> tiap kartu terbaca
 // "apa ini" sebelum isinya (hierarki 3 tingkat: judul, keterangan, isi).
 @Composable
-private fun CardTitle(text: String, subtitle: String? = null) {
+internal fun CardTitle(text: String, subtitle: String? = null) {
     Column {
         Text(text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
         if (subtitle != null) {
