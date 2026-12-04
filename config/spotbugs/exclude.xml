@@ -136,4 +136,27 @@
         <Bug pattern="RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT"/>
         <Class name="~com\.lagfix\.fstrim\.PersistentTrimService(\$.*)?"/>
     </Match>
+
+    <!-- Batch 1.3.4: OBL_UNSATISFIED_OBLIGATION x2 (CI run 53/54) = FALSE POSITIVE TERBUKTI, bukan kebocoran:
+         (1) `LogTailSpool.copySegment` (`file.inputStream().use { .. }`) dan (2) `LogcatSnapshot.writeRawText`
+         (`file.outputStream().buffered().use(fill)`). Kotlin menginline `use` menjadi try/catch/finally yang memanggil
+         `kotlin.io.CloseableKt.closeFinally(stream, exception)` di SEMUA jalur keluar (normal, `Throwable`, `any`);
+         SpotBugs tak mengenali `closeFinally` sbg penutup, jadi menganggap aliran tak ditutup. Bukti: (a) javap -c
+         `copySegment`: `closeFinally` di dua jalur + tabel pengecualian `Throwable`/`any`; (b) replika identik
+         `file.outputStream().buffered().use(fill)` dipindai SpotBugs 4.9.8 -> aturan SAMA ditandai, bytecode punya
+         `closeFinally` di semua jalur; (c) tes `copyTo_whenOutputFails_closesSegmentInputs` (LogTailSpoolTest) memanggil
+         `copyTo` 40x dgn keluaran yg selalu galat: jumlah fd `/proc/self/fd` tak naik (tanpa `use` tes ini merah).
+         Hanya DUA metode ini yang disaring (class + method + pattern); aliran lain TETAP dilaporkan. Catatan: replika
+         (b) dipindai di sandbox (LogcatSnapshot.kt butuh stub Android, tak dikompilasi); bila CI berikutnya MASIH
+         melaporkan OBL di LogcatSnapshot.kt, nama kelas/metode blok ini perlu disesuaikan. -->
+    <Match>
+        <Class name="com.lagfix.fstrim.LogTailSpool"/>
+        <Method name="copySegment"/>
+        <Bug pattern="OBL_UNSATISFIED_OBLIGATION"/>
+    </Match>
+    <Match>
+        <Class name="com.lagfix.fstrim.LogcatSnapshot"/>
+        <Method name="writeRawText"/>
+        <Bug pattern="OBL_UNSATISFIED_OBLIGATION"/>
+    </Match>
 </FindBugsFilter>

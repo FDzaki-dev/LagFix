@@ -1,6 +1,7 @@
 package com.lagfix.fstrim
 
 import java.io.File
+import java.io.IOException
 import java.io.OutputStream
 import java.util.Locale
 
@@ -28,6 +29,10 @@ private fun newlineIndex(b: ByteArray, n: Int): Int {
  * tambahan. [copyTo] menulis ulang bagian terbaru ke tujuan dan melewati sisa baris terpotong di awal bila ada yg
  * dibuang, jadi hasilnya hanya berisi baris utuh. [copyTo] boleh dipanggil berulang (hasil & [droppedBytes] sama).
  * Pemanggil WAJIB memanggil [close] (menghapus berkas sementara) — juga bila dump galat.
+ *
+ * Batch 1.3.4 (SpotBugs `RV_RETURN_VALUE_IGNORED_BAD_PRACTICE` x3, CI run 53/54, direproduksi lokal): hasil `delete()`
+ * dan `mkdirs()` tak lagi diabaikan. Berkas sementara yg GAGAL dihapus dihitung di [deleteFailures] (bukan diam-diam
+ * tertinggal di `cacheDir`), dan direktori spool yg tak bisa dibuat menghasilkan [IOException] yg menyebut path-nya.
  */
 internal class LogTailSpool(
     private val dir: File,
@@ -53,6 +58,10 @@ internal class LogTailSpool(
 
     /** Jumlah byte segmen yang masih tersimpan (sebelum sisa baris terpotong di awal dibuang oleh [copyTo]). */
     var keptBytes = 0L
+        private set
+
+    /** Jumlah berkas sementara yang GAGAL dihapus (masih ada di disk) selama spool ini hidup; 0 = bersih. */
+    var deleteFailures = 0
         private set
 
     init {
@@ -98,11 +107,18 @@ internal class LogTailSpool(
     }
 
     private fun wipe() {
-        dir.listFiles()?.forEach { if (it.name.startsWith(SPOOL_FILE_PREFIX)) it.delete() }
+        dir.listFiles()?.forEach { if (it.name.startsWith(SPOOL_FILE_PREFIX)) removeFile(it) }
+    }
+
+    /** Hapus [file]; bila berkas MASIH ada sesudahnya, dihitung di [deleteFailures] (tak dibiarkan diam). */
+    private fun removeFile(file: File) {
+        if (!file.delete() && file.exists()) deleteFailures++
     }
 
     private fun openSegment(): OutputStream {
-        dir.mkdirs()
+        if (!dir.isDirectory && !dir.mkdirs() && !dir.isDirectory) {
+            throw IOException("Direktori spool tak bisa dibuat: ${dir.path}")
+        }
         val file = File(dir, "%s%05d.log".format(Locale.US, SPOOL_FILE_PREFIX, serial++))
         val out = file.outputStream().buffered(SPOOL_IO_BUFFER)
         sink = out
@@ -125,7 +141,7 @@ internal class LogTailSpool(
             val old = segments.removeFirst()
             keptBytes -= old.rawBytes
             droppedSegmentBytes += old.rawBytes
-            old.file.delete()
+            removeFile(old.file)
         }
     }
 

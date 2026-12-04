@@ -132,7 +132,9 @@ if [ -s "$SARIF" ] && jq -e '.runs' "$SARIF" > /dev/null 2>&1 && S_COUNT=$(jq '[
       jq -r '[.runs[].results[]?] | group_by(.ruleId) | map({r: .[0].ruleId, n: length}) | sort_by(-.n)[] | "  \(.n)x \(.r)"' "$SARIF" 2>/dev/null | head -n 40
       echo ""
       echo "Titik temuan (noise Kotlin disaring di config/spotbugs/exclude.xml; maks 120):"
-      jq -r '[.runs[].results[]?] | map({k: "\(.ruleId) @ \(.locations[0].physicalLocation.artifactLocation.uri // "?"):\(.locations[0].physicalLocation.region.startLine // 0)"}) | group_by(.k) | map("- \(.[0].k)" + (if length > 1 then " x\(length)" else "" end)) | .[:120][]' "$SARIF" 2>/dev/null
+      # Batch 1.3.4: tiap titik juga mencetak lokasi logis (kelas/metode/field) + pesan SARIF (<= 200 karakter) -> temuan tanpa
+      # nomor baris (mis. SA_FIELD_SELF_COMPUTATION NeoBake.kt:0) bisa dilokalisasi. Semua field opsional (`//` cadangan).
+      jq -r '[.runs[].results[]?] | map({k: "\(.ruleId) @ \(.locations[0].physicalLocation.artifactLocation.uri // "?"):\(.locations[0].physicalLocation.region.startLine // 0)", l: ((.locations[0].logicalLocations // []) | map(.fullyQualifiedName // .name // "") | map(select(length > 0)) | join(" ; ")), m: ((.message.text // .message.markdown // "") | gsub("[\\r\\n]+"; " ") | .[0:200])}) | map(.k + (if .l != "" then " [" + .l + "]" else "" end) + (if .m != "" then " :: " + .m else "" end)) | group_by(.) | map("- \(.[0])" + (if length > 1 then " x\(length)" else "" end)) | .[:120][]' "$SARIF" 2>/dev/null
     fi
   } > report-sarif.tmp
 else

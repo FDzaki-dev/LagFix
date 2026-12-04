@@ -2,12 +2,16 @@ package com.lagfix.fstrim
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
+import java.io.OutputStream
 import java.util.Random
 
 /** Batch 1.3.1/1.3.2: ekor logcat berbatas ukuran MENTAH (murni JVM): urutan, baris utuh, anggaran, pembersihan. */
@@ -161,6 +165,82 @@ class LogTailSpoolTest {
         assertTrue(text.endsWith(copy)) // persis ekor mentah: tak ada kompresi, tak ada marker tambahan
         assertTrue(copy.startsWith("12-03 06:")) // dimulai di awal baris utuh
         assertTrue(copy.toByteArray().size <= 60L * 1024L)
+        spool.close()
+    }
+
+    // ---- Batch 1.3.4: hasil delete()/mkdirs() tak lagi diabaikan (SpotBugs RV_RETURN_VALUE_IGNORED_BAD_PRACTICE x3)
+
+    /** Direktori TIDAK-KOSONG bernama [name] di dalam spool: `File.delete()` pasti gagal (juga bagi root). */
+    private fun stuckEntry(name: String): File {
+        val stuck = File(spoolDir(), name)
+        File(stuck, "isi").apply { parentFile?.mkdirs() }.writeText("x")
+        return stuck
+    }
+
+    @Test
+    fun create_staleSegmentThatCannotBeDeleted_isCounted() {
+        val stuck = stuckEntry("seg_00002.log")
+        val spool = LogTailSpool(spoolDir(), 1_000L, 100L)
+        assertEquals(1, spool.deleteFailures)
+        assertTrue(stuck.exists())
+        spool.close()
+    }
+
+    @Test
+    fun create_staleSegmentThatDeletes_isNotCounted() {
+        spoolDir().mkdirs()
+        val stale = File(spoolDir(), "seg_00001.log").apply { writeText("sisa") }
+        val spool = LogTailSpool(spoolDir(), 1_000L, 100L)
+        assertEquals(0, spool.deleteFailures)
+        assertFalse(stale.exists())
+        spool.close()
+    }
+
+    @Test
+    fun overBudget_evictedSegmentThatCannotBeDeleted_isCounted() {
+        val spool = LogTailSpool(spoolDir(), 150L, 100L)
+        spool.write(ByteArray(100) { 'a'.code.toByte() }, 0, 100) // segmen 0 tersegel (100 byte)
+        val first = File(spoolDir(), "seg_00000.log")
+        assertTrue(first.delete())
+        File(first, "isi").apply { parentFile?.mkdirs() }.writeText("x") // kini direktori tak-kosong: delete() gagal
+        spool.write(ByteArray(100) { 'b'.code.toByte() }, 0, 100) // segmen 1 tersegel: 200 > 150 -> segmen 0 dibuang
+        assertEquals(1, spool.deleteFailures)
+        assertEquals(100L, spool.droppedBytes)
+        spool.close()
+    }
+
+    @Test
+    fun write_whenSpoolDirCannotBeCreated_throwsIOExceptionNamingPath() {
+        tmp.root.mkdirs()
+        spoolDir().writeText("berkas biasa, bukan direktori") // mkdirs() pasti gagal: path sudah ada sbg berkas
+        val spool = LogTailSpool(spoolDir(), 1_000L, 100L)
+        val e = assertThrows(IOException::class.java) { spool.write(byteArrayOf(1, 2, 3), 0, 3) }
+        assertTrue(e.message.orEmpty().startsWith("Direktori spool tak bisa dibuat"))
+        assertTrue(e.message.orEmpty().contains(spoolDir().path))
+        spool.close()
+    }
+
+    @Test
+    fun copyTo_whenOutputFails_closesSegmentInputs() {
+        val fdDir = File("/proc/self/fd")
+        assumeTrue("butuh /proc/self/fd (Linux)", fdDir.isDirectory)
+        val data = lines(2_000).toByteArray()
+        val spool = LogTailSpool(spoolDir(), 10L * 1024L * 1024L, 8L * 1024L)
+        spool.write(data, 0, data.size)
+        val failing = object : OutputStream() {
+            override fun write(b: Int) {
+                throw IOException("tulis gagal")
+            }
+
+            override fun write(b: ByteArray, off: Int, len: Int) {
+                throw IOException("tulis gagal")
+            }
+        }
+        val before = fdDir.list()?.size ?: 0
+        repeat(40) { assertThrows(IOException::class.java) { spool.copyTo(failing) } }
+        val after = fdDir.list()?.size ?: 0
+        // Kebocoran = +1 fd per panggilan (+40); sisa <20 menoleransi utas lain di JVM tes yg membuka/menutup fd.
+        assertTrue("fd bocor: $before -> $after", after - before < 20)
         spool.close()
     }
 }
