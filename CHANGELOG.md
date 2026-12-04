@@ -1,5 +1,9 @@
 # Changelog
 
+## Batch 1.3.6
+- Perbaikan tes (CI run 178, Batch 1.3.5: 302 tes, 2 gagal, keduanya bug tes; produksi tak diubah): `DesertThemeTest.accentIsCold_bodyIsWarm` memakai `assertSame` pada `Color` (value class, kotak berbeda tiap pemanggilan) -> `assertEquals`; `diamond_isSymmetricAroundCenter` salah menghitung jumlah y simetris (20 -> 40 = 2 x pusat y 20).
+- Belum dijalankan di CI untuk 1.3.6 (302 tes, detekt biasa/typed, lint, ArchUnit, SpotBugs).
+
 ## Batch 1.3.5
 - Perbaikan: SpotBugs `SA_FIELD_SELF_COMPUTATION` `NeoBake.kt:0 [NeoSurfaceBaker.$stable]` (CI run 56, satu-satunya temuan tersisa) = false positive terbukti dengan eksklusi (`$stable` tak pernah disebut di `app/src`; field sintetis plugin Compose) -> disaring sempit (pattern + field `$stable`) di `config/spotbugs/exclude.xml`. Hint lint `compose-bom` 2026.12.00 sengaja ditunda ke batch sendiri.
 - Tema baru **Desert Titanium** (Pengaturan > Tampilan, dark only): pelat titanium pasir berelief Neo, aksen dingin biru-es (primer) dan baja-es (tersier), pasir hangat sebagai sekunder; ornamen STATIS: langit malam dengan piringan jam es, tiga lapis bukit pasir berpita riak angin, kartu berkontur bukit pasir + skala ukur berpenanda es + baut segi enam di dua sudut, bingkai ganda hairline, kilau sisi atas. Dibake sekali (latar 1 `drawImage`, kartu 2 sprite); tanpa blur/shader/animasi/dependency/font baru.

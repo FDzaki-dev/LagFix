@@ -66,8 +66,8 @@ class DesertThemeTest {
 
     @Test
     fun accentIsCold_bodyIsWarm() {
-        assertSame(DesertPalette.Ice, desertScheme.primary)
-        assertSame(DesertPalette.Sand, desertScheme.secondary)
+        assertEquals(DesertPalette.Ice, desertScheme.primary)
+        assertEquals(DesertPalette.Sand, desertScheme.secondary)
         assertTrue(DesertPalette.Ice.blue > DesertPalette.Ice.red + 0.25f)
         assertTrue(DesertPalette.Steel.blue > DesertPalette.Steel.red)
         assertTrue(DesertPalette.Sand.red > DesertPalette.Sand.blue + 0.15f)
@@ -208,7 +208,7 @@ class DesertThemeTest {
     fun diamond_isSymmetricAroundCenter() {
         val d = DesertGeometry.diamond(10f, 20f, 4f)
         assertEquals(8, d.size)
-        assertEquals(20f, d[1] + d[5], 1e-4f)
+        assertEquals(40f, d[1] + d[5], 1e-4f)
         assertEquals(20f, d[2] + d[6], 1e-4f)
     }
 
