@@ -24,6 +24,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -349,9 +350,12 @@ internal object AbyssGeometry {
     }
 }
 
-/** Dua sprite ornamen kartu (dibake sekali per kepadatan layar, dipakai bersama semua kartu). */
+/**
+ * Satu-satunya sprite ornamen kartu (dibake sekali per kepadatan layar, dipakai bersama semua kartu). Batch 1.4.3
+ * (tuning GPU): sprite gelembung kanan-atas dicabut (gelembung sudah ada di latar); tinggal sonar.
+ */
 @Immutable
-internal class AbyssSprites(val bubbles: ImageBitmap, val sonar: ImageBitmap)
+internal class AbyssSprites(val sonar: ImageBitmap)
 
 internal val LocalAbyssSprites = staticCompositionLocalOf<AbyssSprites?> { null }
 
@@ -370,10 +374,7 @@ private fun polyline(points: FloatArray, scale: Float, dx: Float = 0f, dy: Float
 }
 
 private const val ABYSS_BAKE_SCALE = 0.5f
-private const val BUBBLE_SPRITE_DP = 84f
 private const val SONAR_SPRITE_DP = 64f
-private const val BUBBLE_COUNT = 6
-private const val BUBBLE_ACCENT_INDEX = 3
 private const val GLINT_SCALE = 0.2f
 private const val GLINT_SHIFT = 0.35f
 private const val SONAR_SAMPLES = 24
@@ -484,30 +485,6 @@ internal object AbyssPainter {
         }
     }
 
-    /** Sprite kanan-atas kartu: kolom gelembung naik (satu gelembung beraksen teal). Sisi sprite = lebar bitmap. */
-    private fun bubbleSprite(s: DrawScope, u: Float) = with(s) {
-        val side = size.width
-        val column = AbyssGeometry.bubbleColumn(BUBBLE_COUNT)
-        val ring = AbyssPalette.Drift.copy(alpha = AbyssGeometry.BUBBLE_ALPHA)
-        val accentRing = AbyssPalette.Biolume.copy(alpha = AbyssGeometry.ACCENT_ALPHA)
-        for (i in column.indices step 3) {
-            val accent = i / 3 == BUBBLE_ACCENT_INDEX
-            val c = Offset(column[i] * side, column[i + 1] * side)
-            val r = column[i + 2] * side
-            drawCircle(
-                if (accent) accentRing else ring,
-                radius = r,
-                center = c,
-                style = Stroke(width = (if (accent) 1.2f else 0.9f) * u)
-            )
-            drawCircle(
-                ring,
-                radius = r * GLINT_SCALE,
-                center = Offset(c.x - r * GLINT_SHIFT, c.y - r * GLINT_SHIFT)
-            )
-        }
-    }
-
     /** Sprite kiri-bawah kartu: sonar seperempat lingkaran (busur, jari-jari) dan satu ping coral. */
     private fun sonarSprite(s: DrawScope, u: Float) = with(s) {
         val side = size.width
@@ -537,14 +514,11 @@ internal object AbyssPainter {
         drawCircle(pingColor, radius = 5f * u, center = c, style = Stroke(width = 0.8f * u))
     }
 
-    /** Membake dua sprite kartu pada kepadatan [density] (utas pemanggil; kecil: puluhan KB). */
+    /** Membake sprite kartu pada kepadatan [density] (utas pemanggil; kecil: puluhan KB). */
     fun bakeSprites(density: Density): AbyssSprites {
         val u = density.density
-        val bubbleSide = (BUBBLE_SPRITE_DP * u).roundToInt()
         val sonarSide = (SONAR_SPRITE_DP * u).roundToInt()
-        val bubbles = bakeNeoBitmap(bubbleSide, bubbleSide, 0, density) { bubbleSprite(this, u) }
-        val sonar = bakeNeoBitmap(sonarSide, sonarSide, 0, density) { sonarSprite(this, u) }
-        return AbyssSprites(bubbles, sonar)
+        return AbyssSprites(bakeNeoBitmap(sonarSide, sonarSide, 0, density) { sonarSprite(this, u) })
     }
 }
 
@@ -557,7 +531,9 @@ internal fun rememberAbyssSprites(active: Boolean): AbyssSprites? {
 
 /**
  * Latar Abyssal Teal: digambar SEKALI ke bitmap setengah resolusi (dibangun ulang hanya bila ukuran berubah), lalu
- * 1 `drawImage` per frame. Setengah resolusi cukup: gradien mulus, berkas cahaya dan cincin lembut.
+ * 1 `drawImage` per frame. Setengah resolusi cukup: gradien mulus, berkas cahaya dan cincin lembut. Batch 1.4.3
+ * (tuning GPU): bitmap latar buram penuh (gradien langit menutup seluruh bidang), jadi digambar dengan
+ * `BlendMode.Src` supaya GPU tak mencampur 2,6 juta piksel per frame.
  */
 internal fun Modifier.abyssBackdrop(): Modifier = this.drawWithCache {
     val bw = (size.width * ABYSS_BAKE_SCALE).roundToInt().coerceAtLeast(1)
@@ -565,7 +541,7 @@ internal fun Modifier.abyssBackdrop(): Modifier = this.drawWithCache {
     val px = density * ABYSS_BAKE_SCALE
     val bitmap = bakeNeoBitmap(bw, bh, 0, this) { AbyssPainter.backdrop(this, px) }
     val target = IntSize(size.width.roundToInt(), size.height.roundToInt())
-    onDrawBehind { drawImage(bitmap, dstSize = target) }
+    onDrawBehind { drawImage(bitmap, dstSize = target, blendMode = BlendMode.Src) }
 }
 
 /** Garis tepi atas bilah bawah: teal ke coral, memudar di kedua ujung. */
@@ -596,9 +572,9 @@ private const val SHEEN_ALPHA = 0.18f
 private val AbyssCardFill = NeoFill(AbyssPalette.PlateTop, AbyssPalette.PlateBottom, AbyssInk)
 
 /**
- * Ornamen kartu Abyssal Teal di atas pelat timbul: kolom gelembung (kanan-atas), sonar + ping coral (kiri-bawah),
- * bingkai ganda hairline (teal luar, drift dalam), dan kilau sisi atas. Dipasang SESUDAH `clip` bentuk kartu, jadi
- * sprite yang menjorok keluar sudut terpotong rapi. Statis.
+ * Ornamen kartu Abyssal Teal di atas pelat timbul: sonar + ping coral (kiri-bawah; Batch 1.4.3: satu-satunya sprite,
+ * kolom gelembung kanan-atas dicabut untuk anggaran GPU), bingkai ganda hairline (teal luar, drift dalam), dan kilau
+ * sisi atas. Dipasang SESUDAH `clip` bentuk kartu, jadi sprite yang menjorok keluar sudut terpotong rapi. Statis.
  */
 private fun Modifier.abyssOrnaments(sprites: AbyssSprites?): Modifier = this.drawWithCache {
     val w = size.width
@@ -617,10 +593,7 @@ private fun Modifier.abyssOrnaments(sprites: AbyssSprites?): Modifier = this.dra
         fade(AbyssInk.light, 0f).let { ends -> listOf(ends[1], AbyssInk.light.copy(alpha = SHEEN_ALPHA), ends[1]) }
     )
     onDrawBehind {
-        sprites?.let {
-            drawImage(it.bubbles, Offset(w - it.bubbles.width, 0f))
-            drawImage(it.sonar, Offset(0f, h - it.sonar.height))
-        }
+        sprites?.let { drawImage(it.sonar, Offset(0f, h - it.sonar.height)) }
         drawRoundRect(
             color = outerColor,
             topLeft = Offset(inset, inset),
@@ -642,7 +615,7 @@ private fun Modifier.abyssOrnaments(sprites: AbyssSprites?): Modifier = this.dra
 /**
  * Pengganti [GlassCard] untuk tema Abyssal Teal: pelat TIMBUL Neumorphism (bayangan ambient + kontak, isi cembung,
  * bevel cahaya kiri-atas; mesin `neoSurface` + bake yang sama dgn tema Neo) dengan tinta biru-teal gelap, lalu
- * ornamen gelembung, sonar, bingkai ganda, dan kilau. Parameter & isi `ColumnScope` identik dgn [GlassCard].
+ * ornamen sonar, bingkai ganda, dan kilau. Parameter & isi `ColumnScope` identik dgn [GlassCard].
  */
 @Composable
 internal fun AbyssCard(

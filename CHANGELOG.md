@@ -1,5 +1,13 @@
 # Changelog
 
+## Batch 1.4.3
+- Perintah user: "lampirkan opsi untuk tema selanjutnya" (ZIP 1.4.2 + paket log perangkat), lalu memilih opsi 1 (Ember Basalt) "beserta tuning GPU nya".
+- Tema ke-6 "Ember Basalt" (gelap saja) di Pengaturan > Tampilan: pelat basalt cokelat-arang berelief timbul (mesin Neo yang sama), aksen bara jingga, tombol tonal slate-biru, bentuk tegas 6-24 dp, judul bertracking rapat.
+- Ornamen statis (dibake sekali, tanpa blur/shader/animasi): latar basalt dengan cahaya lava dari bawah, tiga rekahan magma, dan percikan bara; kartu dengan SATU sprite rekahan yang merambat dari sudut kanan-atas (empat retak, dua ranting, ujung terpanjang = bara), satu bingkai hairline, kilau sisi atas.
+- Tuning GPU: kartu Abyssal Teal turun dari 2 sprite ke 1 (kolom gelembung kanan-atas dicabut; sonar + ping coral tetap, gelembung tetap di latar); latar Abyss dan Ember digambar dgn `BlendMode.Src` (bitmap latar buram penuh, tanpa pencampuran). Dasar: paket log perangkat (build 185): gpu rata-rata Abyss 120 Hz 17,3 ms = tertinggi dari 21 sesi `frame_metrics`; variasi antar sesi tema yang sama sampai ~2,2x, jadi efeknya belum terbukti dan diukur lewat paket log berikutnya.
+- Berkas: `EmberTheme.kt` (baru), `AbyssTheme.kt` (tuning), `Design.kt` (+enum dan cabang tema), `ArchitectureTest.kt` (`UI_FILES`), `EmberThemeTest.kt` (baru, 15 tes: pilihan tema, kontras WCAG termasuk skenario ornamen terburuk, skin, geometri murni, anggaran sprite per kartu).
+- Belum dijalankan di CI dan belum teramati di perangkat; sandbox tanpa `kotlinc`. Palet dan geometri dicek dgn skrip yang membaca konstanta sumber Kotlin dan memakai rumus yang sama seperti tes.
+
 ## Batch 1.4.2
 - Perintah user: memilih opsi 3 (Abyssal Teal) dari inspirasi tema; laporan CI run 63 membuktikan 1.4.1 hijau (313 tes, SpotBugs 0, lint 0 error).
 - Tema ke-5 "Abyssal Teal" (gelap saja) di Pengaturan > Tampilan: pelat navy-teal berelief timbul (mesin Neo yang sama dgn Forest/Desert), aksen biolumin teal, tombol tonal coral lembut, bentuk bulat 8-34 dp, judul bertracking lebar.
