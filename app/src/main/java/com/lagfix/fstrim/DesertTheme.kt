@@ -572,7 +572,7 @@ internal object DesertPainter {
         val baseY = size.height - GAUGE_BASE_DP * u
         val marks = (0 until ticks.size / 2).map { k ->
             val x = (GAUGE_X_DP + ticks[2 * k]) * u
-            ridgeLine(Offset(x, baseY), Offset(x, baseY - GAUGE_MAJOR_DP * ticks[2 * k + 1] * u), 1.7f * u)
+            ridgeLine(Offset(x, baseY), Offset(x, baseY - GAUGE_MAJOR_DP * ticks[2 * k + 1] * u), 1.25f * u)
         }
         drawRidges(marks, DesertInk.shadow, DesertGeometry.GROOVE_ALPHA, DesertPalette.PlateTop, u)
         for (i in ticks.indices step 2) {

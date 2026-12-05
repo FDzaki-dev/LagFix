@@ -519,6 +519,7 @@ internal fun NeoCard(
     animateSize: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val sprites = LocalReliefSprites.current
     val decoration = remember {
         Modifier
             .graphicsLayer { clip = false }
@@ -529,6 +530,7 @@ internal fun NeoCard(
             modifier = modifier
                 .then(decoration)
                 .clip(RoundedCornerShape(CardRadius))
+                .reliefOrnament(sprites)
                 .then(
                     if (animateSize) {
                         Modifier.animateContentSize(animationSpec = tween(durationMillis = LagMotion.CONTENT_MS))

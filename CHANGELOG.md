@@ -1,5 +1,14 @@
 # Changelog
 
+## Batch 1.4.6
+- Laporan user: "not enough. sekalian terapkan relief pada tema yang belum terdampak!!". Punggungan 1.4.5 masih terbaca sebagai goresan pensil karena halo gelap simetris.
+- Relief diperkuat di `drawRidges`: bayangan jatuh lebih tegas ke kanan-bawah, bayangan lembah rapat, tepi terang tipis di sisi kiri-atas, badan punggungan sedikit terangkat (4% dan 7% menuju putih), lebar x1,35. Angkatan terang dibatasi supaya teks redup tetap >= 4,5 (AA) di enam tema.
+- NEO dan GLASS (tema yang belum terdampak) kini punya relief kartu: NEO = kipas art-deco, GLASS = kisi etsa kristal; satu sprite per kartu, berkas baru `ReliefOrnament.kt`.
+- Desert: tick skala dipertipis (1,7 -> 1,25 dp) supaya tak menyatu dengan bayangan yang lebih tegas.
+- Perbaikan galat kompilasi 1.4.5: kelas bersarang `Ridge` di `ForestPainter` menutupi `Ridge` bersama; diganti `Treeline`.
+- Berkas: `NeoBake.kt`, `ReliefOrnament.kt` (baru), `NeoTheme.kt`, `Design.kt`, `DesertTheme.kt`, `ForestTheme.kt`, `EngravingTest.kt`, `ArchitectureTest.kt`.
+- Belum dijalankan di CI dan belum dilihat di perangkat; sandbox tanpa `kotlinc`.
+
 ## Batch 1.4.5
 - Laporan user: "ukiran masih kurang timbul!!". Guratan 1.4.4 hanya garis gelap datar.
 - Ornamen kartu Ember, Abyssal Teal, Desert Titanium, dan Midnight Forest kini berupa punggungan timbul: halo gelap lebar di sekeliling, bayangan jatuh bergeser ke kanan-bawah (cahaya dari kiri-atas, sama dgn bevel pelat), dan punggungan berwarna pelat terang tema. Diterapkan pada retak dan ranting Ember, cincin dan jari sonar Abyss, kontur dan skala ukur Desert, tangkai dan sambungan rasi Forest.

@@ -407,7 +407,8 @@ private const val FERN_STEM_ALPHA = 0.30f
 
 /** Penggambar ornamen ke `DrawScope` (latar penuh, dua sprite kartu). `u` = piksel per dp pada bitmap bake. */
 internal object ForestPainter {
-    private class Ridge(
+    // Batch 1.4.6: dulu `Ridge`; menutupi `Ridge` bersama (NeoBake.kt) di dalam objek ini = galat kompilasi.
+    private class Treeline(
         val color: Color,
         val baseline: Float,
         val minDp: Float,
@@ -417,9 +418,9 @@ internal object ForestPainter {
     )
 
     private val ridges = listOf(
-        Ridge(ForestPalette.RidgeFar, 0.835f, 46f, 78f, 21f, 11),
-        Ridge(ForestPalette.RidgeMid, 0.915f, 66f, 108f, 29f, 23),
-        Ridge(ForestPalette.RidgeNear, 1f, 92f, 150f, 39f, 37)
+        Treeline(ForestPalette.RidgeFar, 0.835f, 46f, 78f, 21f, 11),
+        Treeline(ForestPalette.RidgeMid, 0.915f, 66f, 108f, 29f, 23),
+        Treeline(ForestPalette.RidgeNear, 1f, 92f, 150f, 39f, 37)
     )
 
     /** Latar penuh: langit, bintang, bulan sabit, tiga lapis hutan cemara berkabut, kunang-kunang. */
@@ -489,7 +490,7 @@ internal object ForestPainter {
         }
     }
 
-    private fun ridge(s: DrawScope, u: Float, ridge: Ridge) = with(s) {
+    private fun ridge(s: DrawScope, u: Float, ridge: Treeline) = with(s) {
         val baseY = size.height * ridge.baseline
         val mistTop = baseY - MIST_REACH_DP * u
         drawRect(

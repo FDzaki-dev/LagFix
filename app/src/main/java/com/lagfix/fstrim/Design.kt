@@ -309,6 +309,7 @@ private fun GlassPlate(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val shape = MaterialTheme.shapes.large
+    val sprites = LocalReliefSprites.current
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
         Column(
             modifier = modifier
@@ -323,6 +324,7 @@ private fun GlassPlate(
                         )
                     )
                 }
+                .reliefOrnament(sprites)
                 .border(1.dp, glassBorder, shape)
                 .then(
                     if (animateSize) {
@@ -443,6 +445,7 @@ internal fun LagFixTheme(content: @Composable () -> Unit) {
         LocalDesertSprites provides rememberDesertSprites(theme == AppTheme.DESERT),
         LocalAbyssSprites provides rememberAbyssSprites(theme == AppTheme.ABYSS),
         LocalEmberSprites provides rememberEmberSprites(theme == AppTheme.EMBER),
+        LocalReliefSprites provides rememberReliefSprites(theme),
         LocalNeoSkin provides when (theme) {
             AppTheme.FOREST -> ForestSkin
             AppTheme.DESERT -> DesertSkin

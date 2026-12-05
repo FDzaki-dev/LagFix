@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -65,22 +66,41 @@ internal fun neoBakeMarginPx(level: NeoLevel, density: Float): Int =
     ceil(maxOf(neoShadowReachDp(level.ambient), neoShadowReachDp(level.contact)) * density).toInt() + NEO_BAKE_PAD_PX
 
 /*
- * Batch 1.4.5 (laporan user: "ukiran masih kurang timbul!!"): ornamen kartu tema digambar sebagai PUNGGUNGAN timbul,
- * bukan garis datar. Tiga lintasan, semuanya dibake di bitmap sprite (nol draw call baru per frame): (1) halo gelap
- * lebar di sekeliling, (2) bayangan bergeser ke kanan-bawah (cahaya dari kiri-atas, sama dgn bevel pelat), (3)
- * punggungan berwarna pelat TERANG (`PlateTop`). Punggungan tak pernah lebih terang dari pelat paling terang yang sudah
- * lolos AA
- * untuk teks, dan halo/bayangan hanya menggelapkan latar teks terang, jadi keterbacaan tak turun.
+ * Batch 1.4.6 (laporan user setelah 1.4.5: \"not enough\"): punggungan ornamen kartu dibuat benar-benar TIMBUL, bukan
+ * garis datar berbingkai. Pratinjau PIL (Ember + Abyss) menunjukkan 1.4.5 = goresan pensil karena halo gelap simetris.
+ * Sinyal timbul yang dipakai kini, dari bawah ke atas, semuanya dibake di bitmap sprite yang sama (nol draw call baru):
+ * (1) halo gelap lebar tipis (lembah di sekeliling), (2) bayangan jatuh tegas ke kanan-bawah (cahaya kiri-atas, sama
+ * dgn bevel pelat), (3) bayangan lembah rapat tepat di bawah badan, (4) tepi terang tipis di sisi kiri-atas, (5) badan
+ * punggungan = `top` tema sedikit diangkat. Angkatan terang DIBATASI: kontras teks redup di atas tepi terang >= 4,5
+ * di enam tema (dijaga `EngravingTest`), sebab teks bisa berada tepat di atas punggungan. Lebar punggungan x1,35.
  */
 
 /** Halo gelap di sekeliling punggungan: alpha tinta bayangan, dan lebar tambahan (dp). */
-private const val RIDGE_HALO_ALPHA = 0.30f
-private const val RIDGE_HALO_EXTRA_DP = 3.2f
+private const val RIDGE_HALO_ALPHA = 0.22f
+private const val RIDGE_HALO_EXTRA_DP = 3.0f
 
-/** Bayangan jatuh punggungan: geseran (dp) ke kanan-bawah dan lebar tambahan (dp). */
-private const val RIDGE_SHIFT_X_DP = 1.0f
-private const val RIDGE_SHIFT_Y_DP = 1.2f
-private const val RIDGE_DROP_EXTRA_DP = 0.8f
+/** Pengali lebar badan punggungan (tema menentukan lebar dasar). */
+private const val RIDGE_WIDTH_BOOST = 1.35f
+
+/** Bayangan jatuh punggungan: geseran (dp) ke kanan-bawah, lebar tambahan (dp), dan penguat alpha (maks 1). */
+private const val RIDGE_SHIFT_X_DP = 2.0f
+private const val RIDGE_SHIFT_Y_DP = 2.4f
+private const val RIDGE_DROP_EXTRA_DP = 1.4f
+private const val RIDGE_DROP_GAIN = 1.2f
+
+/** Bayangan lembah rapat tepat di bawah badan: geseran (dp), lebar tambahan (dp), dan porsi alpha bayangan tema. */
+private const val RIDGE_VALLEY_SHIFT_X_DP = 0.9f
+private const val RIDGE_VALLEY_SHIFT_Y_DP = 1.1f
+private const val RIDGE_VALLEY_EXTRA_DP = 1.0f
+private const val RIDGE_VALLEY_SHARE = 0.8f
+
+/** Tepi terang sisi kiri-atas: geseran (dp, negatif = ke kiri/atas). */
+private const val RIDGE_RIM_SHIFT_X_DP = -0.6f
+private const val RIDGE_RIM_SHIFT_Y_DP = -0.7f
+
+/** Angkatan terang (porsi menuju putih) badan dan tepi; batas AA teks redup dijaga `EngravingTest` (enam tema). */
+internal const val RIDGE_BODY_LIFT = 0.04f
+internal const val RIDGE_RIM_LIFT = 0.07f
 
 /** Satu punggungan ornamen: lintasan [path] (px sprite) selebar [width] px. */
 internal class Ridge(val path: Path, val width: Float)
@@ -93,27 +113,40 @@ internal fun ridgeLine(from: Offset, to: Offset, width: Float): Ridge {
     return Ridge(path, width)
 }
 
-/**
- * Menggambar [ridges] sebagai relief timbul dalam tiga lintasan terpisah (semua halo, semua bayangan, semua punggungan)
- * supaya punggungan yang berdekatan tak saling tertimpa halo. [shadow] = tinta bayangan tema, [shadowAlpha] = kekuatan
- * bayangan jatuh, [top] = warna punggungan (isi `PlateTop` tema), [u] = kepadatan layar.
- */
-internal fun DrawScope.drawRidges(ridges: List<Ridge>, shadow: Color, shadowAlpha: Float, top: Color, u: Float) {
-    val halo = shadow.copy(alpha = RIDGE_HALO_ALPHA)
-    val drop = shadow.copy(alpha = shadowAlpha)
-    for (r in ridges) {
-        val width = r.width + RIDGE_HALO_EXTRA_DP * u
-        drawPath(r.path, halo, style = Stroke(width = width, cap = StrokeCap.Round, join = StrokeJoin.Round))
-    }
-    translate(left = RIDGE_SHIFT_X_DP * u, top = RIDGE_SHIFT_Y_DP * u) {
+/** Warna badan punggungan: [top] (isi `PlateTop` tema) diangkat [RIDGE_BODY_LIFT] menuju putih. Murni (diuji unit). */
+internal fun ridgeBodyColor(top: Color): Color = lerp(top, Color.White, RIDGE_BODY_LIFT)
+
+/** Warna tepi terang kiri-atas: [top] diangkat [RIDGE_RIM_LIFT] menuju putih. Murni (diuji unit). */
+internal fun ridgeRimColor(top: Color): Color = lerp(top, Color.White, RIDGE_RIM_LIFT)
+
+/** Menggoreskan semua [ridges] dgn [color]: lebar x[RIDGE_WIDTH_BOOST] + [extra] px, digeser ([dx], [dy]) px. */
+private fun DrawScope.strokeRidges(ridges: List<Ridge>, color: Color, extra: Float, dx: Float, dy: Float) {
+    translate(left = dx, top = dy) {
         for (r in ridges) {
-            val width = r.width + RIDGE_DROP_EXTRA_DP * u
-            drawPath(r.path, drop, style = Stroke(width = width, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            val width = r.width * RIDGE_WIDTH_BOOST + extra
+            drawPath(r.path, color, style = Stroke(width = width, cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
     }
-    for (r in ridges) {
-        drawPath(r.path, top, style = Stroke(width = r.width, cap = StrokeCap.Round, join = StrokeJoin.Round))
-    }
+}
+
+/**
+ * Menggambar [ridges] sebagai relief timbul dalam lintasan terpisah (semua halo, lalu semua bayangan, lalu semua tepi
+ * dan badan) supaya punggungan berdekatan tak saling tertimpa. [shadow] = tinta bayangan tema, [shadowAlpha] = kekuatan
+ * bayangan (alpha bayangan jatuh = x[RIDGE_DROP_GAIN]), [top] = warna dasar punggungan (isi `PlateTop` tema; Glass =
+ * warna etsa), [u] = kepadatan layar.
+ */
+internal fun DrawScope.drawRidges(ridges: List<Ridge>, shadow: Color, shadowAlpha: Float, top: Color, u: Float) {
+    val dropAlpha = (shadowAlpha * RIDGE_DROP_GAIN).coerceAtMost(1f)
+    strokeRidges(ridges, shadow.copy(alpha = RIDGE_HALO_ALPHA), RIDGE_HALO_EXTRA_DP * u, 0f, 0f)
+    strokeRidges(
+        ridges, shadow.copy(alpha = dropAlpha), RIDGE_DROP_EXTRA_DP * u, RIDGE_SHIFT_X_DP * u, RIDGE_SHIFT_Y_DP * u
+    )
+    strokeRidges(
+        ridges, shadow.copy(alpha = shadowAlpha * RIDGE_VALLEY_SHARE), RIDGE_VALLEY_EXTRA_DP * u,
+        RIDGE_VALLEY_SHIFT_X_DP * u, RIDGE_VALLEY_SHIFT_Y_DP * u
+    )
+    strokeRidges(ridges, ridgeRimColor(top), 0f, RIDGE_RIM_SHIFT_X_DP * u, RIDGE_RIM_SHIFT_Y_DP * u)
+    strokeRidges(ridges, ridgeBodyColor(top), 0f, 0f, 0f)
 }
 
 /** Bingkai yang digambar tiap frame: langsung (GPU), satu bitmap, atau lebur timbul+cekung. */
