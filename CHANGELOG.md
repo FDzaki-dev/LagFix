@@ -1,5 +1,13 @@
 # Changelog
 
+## Batch 1.4.8
+- Perintah user: "beresin temuan dan lanjutkan resume point!!" atas laporan CI run 69 dan paket log perangkat 2026-12-06 (build 190).
+- CI: detekt di `LogDiagnosis.kt` (2 ComplexCondition, 2 ReturnCount), 2 NullableToStringCall (`k.last`, `versionName`), lint UseKtx (`Uri.parse` -> `toUri()`). Hint compose-bom 2026.12.00 sengaja tidak diubah.
+- Diagnosis lebih akurat (3 salah-positif dari log nyata): kill dihitung hanya dari baris penyebab (`diedResults` di APP_START dan instal ulang `installPackageLI` tak lagi dianggap kill), E/F derau instal/vendor (dex2oat, InputDispatcher, TABE, phonemaster, perfctl) tak dihitung, jejak fstrim tak lagi memakai judul jendela app (`VRI[fstrim]`) atau paket lain berakhiran fstrim dan mengutamakan penanda jalannya fstrim (`vold: idle maintenance`).
+- Alasan proses berakhir 14/15/16 kini bernama (FREEZER, PACKAGE_STATE_CHANGE, PACKAGE_UPDATED); temuan INFO merinci alasan.
+- Berkas: `LogDiagnosis.kt`, `LogcatSnapshot.kt`, `MainActivity.kt`, `LogDiagnosisTest.kt`, `LogLineTeeTest.kt`.
+- Belum dijalankan di CI dan belum diuji di perangkat; aturan baru hanya disimulasikan pada log nyata; sandbox tanpa `kotlinc`.
+
 ## Batch 1.4.7
 - Perintah user: restrukturisasi pengumpulan/diagnostik logcat agar lebih actionable, mudah dipakai, dan andal.
 - Actionable: bagian pertama paket log kini `=== diagnosis ===` (jendela waktu logcat, temuan KRITIS/CEK/INFO dengan aksi, bukti crash/ANR/error/proses mati/fstrim, cara pakai). Dibangun lewat pemindai aliran yang menumpang dump yang sama (tanpa pass logcat baru, byte dump tak berubah).

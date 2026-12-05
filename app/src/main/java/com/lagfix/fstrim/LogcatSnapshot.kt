@@ -78,6 +78,7 @@ internal class LogLineTee(
     private val appMax: Int = TEE_APP_MAX
 ) : OutputStream() {
     private val fstrimRe = Regex(LogcatSnapshot.PATTERN_FSTRIM, RegexOption.IGNORE_CASE)
+    private val fstrimNoiseRe = Regex(LogcatSnapshot.PATTERN_FSTRIM_NOISE, RegexOption.IGNORE_CASE)
     private val appScopeRe = Regex(LogcatSnapshot.PATTERN_APP_SCOPE, RegexOption.IGNORE_CASE)
     private val appEventRe = Regex(LogcatSnapshot.PATTERN_APP_EVENT, RegexOption.IGNORE_CASE)
     private val buf = ByteArray(TEE_MAX_LINE_BYTES)
@@ -139,7 +140,8 @@ internal class LogLineTee(
     }
 
     private fun consider(line: String) {
-        val excluded = line.contains(LogcatSnapshot.PATTERN_FSTRIM_EXCLUDE, ignoreCase = true)
+        val excluded = line.contains(LogcatSnapshot.PATTERN_FSTRIM_EXCLUDE, ignoreCase = true) ||
+            fstrimNoiseRe.containsMatchIn(line)
         if (fstrimRe.containsMatchIn(line) && !excluded) keepLast(fstrim, fstrimMax, line)
         if (appScopeRe.containsMatchIn(line) && appEventRe.containsMatchIn(line)) keepLast(app, appMax, line)
     }
@@ -180,8 +182,13 @@ internal fun standbyBucketName(b: Int): String = when (b) {
 private fun stamp(ms: Long): String =
     SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(ms))
 
+/** Nilai `ApplicationExitInfo.REASON_*` API 33/34 sbg literal (minSdk 26: konstanta inline memicu InlinedApi). */
+private const val EXIT_FREEZER = 14
+private const val EXIT_PACKAGE_STATE_CHANGE = 15
+private const val EXIT_PACKAGE_UPDATED = 16
+
 /** Nama alasan; angka mentah selalu ikut dicetak di pemanggil, jadi nama tak dikenal aman. */
-private fun exitReasonName(r: Int): String = when (r) {
+internal fun exitReasonName(r: Int): String = when (r) {
     ApplicationExitInfo.REASON_EXIT_SELF -> "EXIT_SELF"
     ApplicationExitInfo.REASON_SIGNALED -> "SIGNALED"
     ApplicationExitInfo.REASON_LOW_MEMORY -> "LOW_MEMORY"
@@ -195,6 +202,9 @@ private fun exitReasonName(r: Int): String = when (r) {
     ApplicationExitInfo.REASON_DEPENDENCY_DIED -> "DEPENDENCY_DIED"
     ApplicationExitInfo.REASON_OTHER -> "OTHER"
     ApplicationExitInfo.REASON_UNKNOWN -> "UNKNOWN"
+    EXIT_FREEZER -> "FREEZER"
+    EXIT_PACKAGE_STATE_CHANGE -> "PACKAGE_STATE_CHANGE"
+    EXIT_PACKAGE_UPDATED -> "PACKAGE_UPDATED"
     else -> "reason#$r"
 }
 
@@ -360,6 +370,15 @@ object LogcatSnapshot {
     // = cakupan, tahap 2 = buang baris yg mengandung nama paket (fstrim) / hanya simpan baris peristiwa (app).
     internal const val PATTERN_FSTRIM = "fstrim|idle maint|disk maintenance"
     internal const val PATTERN_FSTRIM_EXCLUDE = "lagfix"
+
+    /**
+     * Derau TAMBAHAN utk jalur Tee (Regex; jalur cadangan `grep` tak memakainya). Bukti paket log nyata 2026-12-06:
+     * `viewroot_draw_event: [VRI[fstrim],...]` (judul jendela app sendiri) menjadi "jejak fstrim terakhir" palsu, dan
+     * paket LAIN ber-akhiran fstrim (`com.draco.mfstrim`, artd) ikut cocok. Jejak sistem asli di perangkat itu =
+     * `vold: idle maintenance`, `StorageManagerService`, `ActivityManager: Idle maintenance over`.
+     */
+    internal const val PATTERN_FSTRIM_NOISE = "VRI\\[|\\.\\w*fstrim"
+
     internal const val PATTERN_APP_SCOPE = "lagfix|PersistentTrimService|TranManualCleanMgr|FGS stop"
     internal const val PATTERN_APP_EVENT =
         "PersistentTrimService|LIFECYCLE|TranManualCleanMgr|FGS stop|Killing|am_kill|kill proc|SIGKILL|died|" +
@@ -800,7 +819,7 @@ object LogcatSnapshot {
         item(AppSideLabels.VERSION) {
             @Suppress("DEPRECATION") // PackageInfoFlags baru hanya API 33+; minSdk 26 -> overload lama cukup.
             val info = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
-            "${info.versionName} (${PackageInfoCompat.getLongVersionCode(info)})"
+            "${info.versionName ?: "?"} (${PackageInfoCompat.getLongVersionCode(info)})"
         }
         item(AppSideLabels.TOGGLE) { Prefs(ctx).persistentServiceEnabled }
         item("Umur proses app") {

@@ -88,6 +88,25 @@ class LogDiagnosisTest {
     }
 
     @Test
+    fun scanner_ignoresInstallAndVendorChatter_butKeepsRealLagFixErrors() {
+        val pkg = "com.lagfix.fstrim"
+        val text = listOf(
+            row("12-06 05:07:28.081", 'E', "dex2oat64", "hiddenapi: Accessing hidden method /$pkg-x/", 22384),
+            row("12-06 05:07:28.347", 'E', "InputDispatcher", "'$pkg/.A' ~ Channel is unrecoverably broken", 2037),
+            row("12-06 05:07:28.888", 'E', "TABE-TranTabeComponentImpl", "mPackageName='$pkg'", 2037),
+            row("12-06 05:07:29.474", 'E', "phonemaster_log", "APP_UPDATE action packageName=$pkg", 22398),
+            row("12-06 05:07:30.547", 'E', "m.lagfix.fstrim", "[perfctl] 22439 22439 FPSGO ver:7", 22439),
+            row("12-06 05:07:34.554", 'E', "m.lagfix.fstrim", "legacy_receive_flag: 1", 22439),
+            row("12-06 05:08:00.000", 'E', "LagFixSvc", "gagal tulis jurnal", 22439)
+        ).joinToString("\n") + "\n"
+        val (r, _) = scan(text)
+        assertEquals(1, r.errorCount)
+        assertTrue(r.errors.single().contains("gagal tulis jurnal"))
+        assertTrue(isInstallChatter(row("12-06 05:07:28.081", 'E', "dex2oat64", "x")))
+        assertTrue(!isInstallChatter(row("12-06 05:08:00.000", 'E', "LagFixSvc", "gagal")))
+    }
+
+    @Test
     fun scanner_unfinishedBlockAtEndOfStream_isStillKept() {
         val text = row("12-05 14:02:00.000", 'E', "AndroidRuntime", "FATAL EXCEPTION: main") + "\n" +
             row("12-05 14:02:00.001", 'E', "AndroidRuntime", "Process: com.lagfix.fstrim, PID: 1")
@@ -101,6 +120,14 @@ class LogDiagnosisTest {
         assertEquals(90L, windowSeconds("03-01 10:00:00.000", "03-01 10:01:30.000"))
         assertNull(windowSeconds(null, "03-01 10:00:00.000"))
         assertNull(stampSeconds("xx-yy zz:zz:zz.zzz"))
+    }
+
+    @Test
+    fun stampSeconds_rejectsShortStampAndImpossibleMonth() {
+        assertNull(stampSeconds("12-05"))
+        assertNull(stampSeconds("13-01 00:00:00.000"))
+        assertNull(stampSeconds("00-01 00:00:00.000"))
+        assertEquals(32L * 86_400L + 3_661L, stampSeconds("02-01 01:01:01.000"))
     }
 
     @Test
@@ -188,6 +215,61 @@ class LogDiagnosisTest {
         assertTrue(f.all { it.action.isNotBlank() })
         val ok = DiagnosisRules.diagnose(input(appSide = "${AppSideLabels.BUCKET}: ACTIVE (10)"))
         assertTrue(ok.none { it.title.startsWith("Standby bucket") })
+    }
+
+    @Test
+    fun diagnose_installKillsAndDiedFields_areNotSystemKills() {
+        val pkg = "com.lagfix.fstrim"
+        val stop = "stop $pkg due to installPackageLI"
+        val planned = listOf(
+            row("12-06 05:07:19.826", 'I', "_T_AppBehavior", "APP_START_OCCURRED ($pkg, diedResults:[{}])"),
+            row("12-06 05:07:28.308", 'I', "ActivityManager", "Killing 445:$pkg/u0a476 (adj 0): $stop"),
+            row("12-06 05:07:28.309", 'I', "am_kill ", "[0,445,$pkg,0,$stop,362668]"),
+            row("12-06 05:07:28.312", 'I', "tranpm_dfx_process_died", "process=$pkg reason=16 (PACKAGE UPDATED)"),
+            row("12-06 05:07:28.335", 'W', "ActivityTaskManager", "Force removing $pkg/.MainActivity: app died"),
+            row("12-06 05:07:28.369", 'I', "WindowManager", "WINDOW DIED Window{21b2a64 u0 $pkg/.MainActivity}")
+        )
+        assertTrue(DiagnosisRules.diagnose(input(events = planned)).none { it.title.contains("kill LagFix") })
+        val swipe = row("12-06 06:00:00.000", 'I', "ActivityManager", "Killing 500:$pkg/u0a476 (adj 900): remove task")
+        val died = row("12-06 06:01:00.000", 'I', "ActivityManager", "Process $pkg (pid 501) has died: fg SVC")
+        val all = DiagnosisRules.diagnose(input(events = planned + swipe + died))
+        val f = all.single { it.title.contains("kill LagFix") }
+        assertEquals(Severity.CHECK, f.severity)
+        assertTrue(f.title.startsWith("2 peristiwa"))
+        assertTrue(f.title.contains("has died"))
+    }
+
+    @Test
+    fun diagnose_packageUpdatedExits_areInfoWithNamedReason() {
+        assertEquals("FREEZER", exitReasonName(14))
+        assertEquals("PACKAGE_STATE_CHANGE", exitReasonName(15))
+        assertEquals("PACKAGE_UPDATED", exitReasonName(16))
+        assertEquals("reason#99", exitReasonName(99))
+        val exits = List(3) { ExitEntry(1_000L + it, exitReasonName(16)) } + ExitEntry(900L, "EXIT_SELF")
+        val f = DiagnosisRules.diagnose(input(exits = exits))
+        assertTrue(f.none { it.severity == Severity.CHECK || it.severity == Severity.CRITICAL })
+        assertTrue(f.any { it.severity == Severity.INFO && it.title.startsWith("4 catatan") })
+        assertTrue(f.any { it.title.contains("PACKAGE_UPDATED 3") && it.title.contains("EXIT_SELF 1") })
+    }
+
+    @Test
+    fun dumpFacts_usable_needsBytesNoErrorNotTruncated() {
+        assertTrue(DumpFacts(1L, 0L, false, null).usable)
+        assertTrue(!DumpFacts(0L, 0L, false, null).usable)
+        assertTrue(!DumpFacts(1L, 0L, true, null).usable)
+        assertTrue(!DumpFacts(1L, 0L, false, "x").usable)
+    }
+
+    @Test
+    fun diagnose_lastFstrimTrace_prefersRunMarkersOverHourlyConfigLines() {
+        val cfg = row("12-06 05:00:52.896", 'I', "StorageManagerService", "Set smart idle maintenance: latest write 96")
+        val run = row("12-06 03:06:34.713", 'I', "vold    ", "idle maintenance completed")
+        val f = DiagnosisRules.diagnose(input(fstrim = listOf(run, cfg)))
+        assertTrue(f.any { it.title.startsWith("Jejak fstrim") && it.title.contains("idle maintenance completed") })
+        assertEquals(listOf(run), DiagnosisRules.fstrimRuns(listOf(run, cfg)))
+        assertEquals(listOf(cfg), DiagnosisRules.fstrimRuns(listOf(cfg)))
+        val text = DiagnosisRender.build(input(fstrim = listOf(run, cfg))).text
+        assertTrue(text.contains("idle maintenance completed") && !text.contains("Set smart idle"))
     }
 
     @Test

@@ -45,6 +45,16 @@ class LogLineTeeTest {
     }
 
     @Test
+    fun fstrimLines_dropWindowTitleAndOtherFstrimPackages_keepSystemTraces() {
+        val vri = "12-06 05:07:19.827  2817  3276 I viewroot_draw_event: [VRI[fstrim],Not drawing due to not visible]"
+        val artd = "12-06 00:44:00.684 13221 13226 I artd    : GetBestInfo: /data/app/com.draco.mfstrim-Kf/base.odex"
+        val vold = "12-06 03:03:59.760   484 15544 I vold    : idle maintenance completed"
+        val am = "12-06 03:00:39.568  2037  2037 I ActivityManager: Idle maintenance over +19h20m55s254ms"
+        val (tee, _) = feed(listOf(vri, artd, vold, am).joinToString("\n") + "\n")
+        assertEquals(listOf(vold, am), tee.fstrimLines)
+    }
+
+    @Test
     fun appLines_needScopeAndEvent() {
         val text = "1 lagfix PersistentTrimService start\n" +
             "2 lagfix cuma nama tanpa peristiwa\n" +

@@ -45,6 +45,18 @@ private const val EVIDENCE_BLOCKS = 2
 private const val TITLE_CAP = 160
 
 private val DAYS_BEFORE_MONTH = intArrayOf(0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334)
+private val STAMP_FIELD_STARTS = intArrayOf(0, 3, 6, 9, 12) // offset MM, DD, HH, mm, ss pada "MM-DD HH:MM:SS.mmm"
+
+/**
+ * Penanda baris E/F yang menyebut LagFix tetapi BUKAN galat kode LagFix: derau tiap instal/ganti-proses dan vendor
+ * (bukti: paket log nyata 2026-12-06, 19 dari 19 baris di jendela berkas = dex2oat hiddenapi, InputDispatcher
+ * "Channel is unrecoverably broken", TABE install info, phonemaster, [perfctl]/legacy_receive_flag). Baris tetap ada
+ * utuh di bagian logcat; penanda hanya mencegahnya dihitung sbg temuan.
+ */
+private val CHATTER_MARKS = listOf(
+    " E dex2oat", " E TABE-", " E phonemaster_log:",
+    "Channel is unrecoverably broken", "[perfctl]", "legacy_receive_flag"
+)
 
 /** Label baris "Status sisi-app" (`LogcatSnapshot.appSideState`); dipakai pembuat DAN pembaca agar tak berselisih. */
 internal object AppSideLabels {
@@ -86,22 +98,26 @@ internal fun threadtimePid(line: String): String? {
 
 /** Detik sejak awal tahun (tahun diabaikan; logcat tak memuat tahun) dari stempel threadtime; null bila tak valid. */
 internal fun stampSeconds(stamp: String): Long? {
-    if (stamp.length < STAMP_LEN) return null
-    val mo = stamp.substring(0, 2).toIntOrNull()
-    val d = stamp.substring(3, 5).toIntOrNull()
-    val h = stamp.substring(6, 8).toIntOrNull()
-    val mi = stamp.substring(9, 11).toIntOrNull()
-    val s = stamp.substring(12, 14).toIntOrNull()
-    if (mo == null || d == null || h == null || mi == null || s == null || mo !in 1..12) return null
-    val day = DAYS_BEFORE_MONTH[mo - 1] + d
-    return ((day * 24L + h) * SECONDS_PER_MINUTE + mi) * SECONDS_PER_MINUTE + s
+    val fields = if (stamp.length < STAMP_LEN) {
+        emptyList<Int?>()
+    } else {
+        STAMP_FIELD_STARTS.map { stamp.substring(it, it + 2).toIntOrNull() }
+    }
+    val v = fields.filterNotNull().takeIf { it.size == STAMP_FIELD_STARTS.size && it[0] in 1..12 }
+    return v?.let { (mo, d, h, mi, s) ->
+        (((DAYS_BEFORE_MONTH[mo - 1] + d) * 24L + h) * SECONDS_PER_MINUTE + mi) * SECONDS_PER_MINUTE + s
+    }
 }
 
 /** Lebar jendela [first]..[last] dalam detik (melewati pergantian tahun ditambah 365 hari); null bila tak terbaca. */
 internal fun windowSeconds(first: String?, last: String?): Long? {
-    val a = first?.let(::stampSeconds) ?: return null
-    val b = last?.let(::stampSeconds) ?: return null
-    return if (b >= a) b - a else b - a + SECONDS_PER_YEAR
+    val a = first?.let(::stampSeconds)
+    val b = last?.let(::stampSeconds)
+    return when {
+        a == null || b == null -> null
+        b >= a -> b - a
+        else -> b - a + SECONDS_PER_YEAR
+    }
 }
 
 /** "1 j 29 mnt" / "5 mnt 12 dtk" / "42 dtk". Murni. */
@@ -118,6 +134,9 @@ internal fun formatWindowSpan(seconds: Long): String {
 
 /** Stempel "MM-dd HH:mm:ss" zona perangkat (sama dgn jam logcat) dari milidetik. */
 internal fun exitStamp(ms: Long): String = SimpleDateFormat("MM-dd HH:mm:ss", Locale.US).format(Date(ms))
+
+/** True bila [line] (E/F yang menyebut LagFix) hanya derau instal/vendor ([CHATTER_MARKS]), bukan galat kode LagFix. */
+internal fun isInstallChatter(line: String): Boolean = CHATTER_MARKS.any { line.contains(it) }
 
 /** Pasangan "label: nilai" dari teks status sisi-app (label = sebelum ": " pertama; label ganda: yg pertama). */
 internal fun parseAppSide(text: String): Map<String, String> {
@@ -159,6 +178,7 @@ private class EventCollector {
     fun offer(line: String, level: Char?, pid: String?) {
         val short = line.take(LINE_CAP)
         val mine = line.contains(LAGFIX_TAG, ignoreCase = true)
+        val failing = (level == 'E' || level == 'F') && mine
         val start = when {
             line.contains(FATAL_MARK) -> fatal to FATAL_BODY_LINES
             line.contains(ANR_MARK) && mine -> anr to ANR_BODY_LINES
@@ -178,7 +198,7 @@ private class EventCollector {
                 left--
                 if (left == 0) close()
             }
-            (level == 'E' || level == 'F') && mine -> {
+            failing && !isInstallChatter(short) -> {
                 errorCount++
                 keep(errors, short, KEEP_ERRORS)
             }
@@ -284,7 +304,10 @@ internal class LogEventScanner(
 }
 
 /** Fakta dump logcat untuk diagnosis (apa adanya dari `RawDump`). */
-internal data class DumpFacts(val logBytes: Long, val droppedBytes: Long, val truncated: Boolean, val error: String?)
+internal data class DumpFacts(val logBytes: Long, val droppedBytes: Long, val truncated: Boolean, val error: String?) {
+    /** Dump ada isinya, tanpa galat dan tak terpotong: aturan yg menyimpulkan "tak ada jejak X" baru berlaku. */
+    val usable: Boolean get() = logBytes > 0L && error == null && !truncated
+}
 
 /** Satu catatan `ApplicationExitInfo`: waktu (ms) dan nama alasan (mis. "CRASH", "SIGNALED"). */
 internal class ExitEntry(val timeMs: Long, val reason: String)
@@ -318,8 +341,28 @@ internal class DiagnosisReport(val text: String, val verdict: String)
 internal object DiagnosisRules {
     private val crashReasons = setOf("CRASH", "CRASH_NATIVE", "INITIALIZATION_FAILURE")
     private val killReasons = setOf("LOW_MEMORY", "EXCESSIVE_RESOURCE_USAGE", "SIGNALED", "DEPENDENCY_DIED")
-    private val killLine = Regex("killing|am_kill|sigkill|died", RegexOption.IGNORE_CASE)
+    private val handledReasons = crashReasons + killReasons + "ANR"
+
+    /**
+     * Baris PENYEBAB kill (bukan akibatnya): `am_kill`, `Killing <pid>:`, `Process ... has died`, SIGKILL. Kata "died"
+     * polos sengaja TIDAK dipakai: ia cocok dgn `diedResults:[...]` di tiap baris APP_START_OCCURRED (bukti log nyata
+     * 2026-12-06: 72 "kill" palsu) dan dgn akibat kill (WINDOW DIED, app died, onProcessDied).
+     */
+    private val killLine = Regex("am_kill|Killing \\d+:|has died|sigkill", RegexOption.IGNORE_CASE)
+
+    /** Kill terencana: instal/pembaruan paket dan force-stop (`stop <paket> due to ...`), bukan sistem yg membunuh. */
+    private val plannedKill = Regex("installPackageLI|PACKAGE UPDATED|stop \\S+ due to", RegexOption.IGNORE_CASE)
     private val bucketNumber = Regex("\\((\\d+)\\)")
+
+    /** Penanda JALANNYA pemeliharaan fstrim (`vold: idle maintenance started/completed`, `Running fstrim`). */
+    private val runTrace = Regex("idle maintenance (started|completed)|Running fstrim", RegexOption.IGNORE_CASE)
+
+    /**
+     * Baris yang menandai fstrim BENAR-BENAR jalan; bila tak ada, semua [lines] apa adanya. Bukti log nyata 2026-12-06:
+     * 80 baris fstrim terakhir didominasi `StorageManagerService: Set smart idle maintenance` per jam (pengaturan
+     * jadwal, bukan jalannya fstrim), sedangkan jalannya = `vold: idle maintenance started/completed`.
+     */
+    fun fstrimRuns(lines: List<String>): List<String> = lines.filter { runTrace.containsMatchIn(it) }.ifEmpty { lines }
 
     fun diagnose(i: DiagnosisInput): List<Finding> {
         val all = (dump(i) + crashes(i) + exits(i) + appState(i) + fstrim(i)).sortedBy { it.severity.ordinal }
@@ -461,12 +504,14 @@ internal object DiagnosisRules {
                 )
             )
         }
-        val rest = i.exits.size - crash.size - anr.size - kills.size
-        if (rest > 0) {
+        val rest = i.exits.filter { it.reason !in handledReasons }
+        if (rest.isNotEmpty()) {
+            val counts = rest.groupingBy { it.reason }.eachCount()
+            val detail = counts.entries.joinToString(", ") { "${it.key} ${it.value}" }
             out.add(
                 Finding(
                     Severity.INFO,
-                    "$rest catatan proses berakhir biasa/diminta (EXIT_SELF, USER_REQUESTED, dll.).",
+                    "${rest.size} catatan proses berakhir biasa/diminta ($detail).",
                     "Tak perlu tindakan kecuali waktunya cocok dengan keluhan."
                 )
             )
@@ -528,10 +573,9 @@ internal object DiagnosisRules {
     }
 
     private fun fstrim(i: DiagnosisInput): List<Finding> {
-        val d = i.dump
-        if (!i.shizukuReady || d.logBytes <= 0L || d.error != null || d.truncated) return emptyList()
+        if (!i.shizukuReady || !i.dump.usable) return emptyList()
         val out = ArrayList<Finding>()
-        val lastFstrim = i.fstrimLines.lastOrNull()
+        val lastFstrim = fstrimRuns(i.fstrimLines).lastOrNull()
         if (lastFstrim == null) {
             out.add(
                 Finding(
@@ -549,12 +593,13 @@ internal object DiagnosisRules {
                 )
             )
         }
-        val kills = i.appEvents.filter { killLine.containsMatchIn(it) }
+        val kills = i.appEvents.filter { killLine.containsMatchIn(it) && !plannedKill.containsMatchIn(it) }
         if (kills.isNotEmpty()) {
             out.add(
                 Finding(
                     Severity.CHECK,
-                    "${kills.size} peristiwa kill/died LagFix di logcat (terbaru: ${kills.last().take(TITLE_CAP)}).",
+                    "${kills.size} peristiwa kill LagFix di logcat selain instal/force-stop " +
+                        "(terbaru: ${kills.last().take(TITLE_CAP)}).",
                     "Cari baris itu di bagian logcat; lihat siapa yang mem-kill dan alasannya (am_kill reason)."
                 )
             )
@@ -590,9 +635,10 @@ internal object DiagnosisRender {
             !i.shizukuReady -> "Jendela logcat: (tidak ada: Shizuku belum siap)"
             k == null || first == null -> "Jendela logcat: (tidak terbaca)"
             else -> {
+                val last = k.last ?: "?"
                 val span = windowSeconds(first, k.last)?.let { formatWindowSpan(it) } ?: "?"
                 val kept = formatBytes((i.dump.logBytes - i.dump.droppedBytes).coerceAtLeast(0L))
-                "Jendela logcat (isi berkas): $first -> ${k.last} ($span; ${k.lines} baris; $kept)"
+                "Jendela logcat (isi berkas): $first -> $last ($span; ${k.lines} baris; $kept)"
             }
         }
     }
@@ -635,7 +681,8 @@ internal object DiagnosisRender {
         }
         if (i.fstrimLines.isNotEmpty()) {
             sb.append("Jejak fstrim sistem terakhir:\n")
-            for (l in i.fstrimLines.takeLast(EVIDENCE_FSTRIM)) sb.append("  ").append(l.take(LINE_CAP)).append('\n')
+            val runs = DiagnosisRules.fstrimRuns(i.fstrimLines).takeLast(EVIDENCE_FSTRIM)
+            for (l in runs) sb.append("  ").append(l.take(LINE_CAP)).append('\n')
         }
         if (sb.length == start) sb.append("(tidak ada bukti otomatis; baca bagian ringkasan dan logcat)\n")
     }

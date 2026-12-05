@@ -909,7 +909,7 @@ private fun LogReaderCard(ctx: Context, onFeedback: (String) -> Unit) {
                             runCatching {
                                 val send = Intent(Intent.ACTION_SEND).apply {
                                     type = "text/plain"
-                                    putExtra(Intent.EXTRA_STREAM, Uri.parse(uri))
+                                    putExtra(Intent.EXTRA_STREAM, uri.toUri())
                                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                 }
                                 val chooser = Intent.createChooser(send, "Kirim paket log")
