@@ -1,5 +1,14 @@
 # Changelog
 
+## Batch 1.4.9
+- Perintah user: "beresin temuan dan lanjutkan resume point!!" atas laporan CI run 70 (Batch 1.4.8) dan paket log perangkat 2026-12-06 05:35 (build 191).
+- CI: sisa 1 temuan detekt (`DestructuringDeclarationWithTooManyEntries`, `LogDiagnosis.kt:107` `stampSeconds`) diperbaiki tanpa destructuring; hasil identik, ditambah tes `stampSeconds_combinesAllFiveFields`. Lain-lain run 70 hijau (386 tes, ArchUnit, SpotBugs, lint 0 error); hint compose-bom 2026.12.00 sengaja tidak diubah.
+- Perangkat: diagnosis 1.4.8 terbukti benar pada log nyata (3 salah-positif hilang; 37 dari 37 baris E/F yang menyebut LagFix = derau instal; tanpa FATAL/ANR; kill hanya karena instal ulang).
+- Cacat nyata dari bukti: `umur=` notifikasi di status sisi-app dihitung dari awal pengambilan (8 dtk) padahal dibaca ~67 dtk kemudian; kini dihitung saat dibaca.
+- Skrip laporan CI: `BATCH_PROJECT_STATE` kini terbaca dari `[RESUME POINT] Batch x.y.z` (sebelumnya selalu `n/a`).
+- Berkas: `LogDiagnosis.kt`, `LogcatSnapshot.kt`, `LogDiagnosisTest.kt`, `laporan-untuk-claude.sh`.
+- Belum dijalankan di CI dan belum diuji di perangkat; sandbox tanpa `kotlinc`.
+
 ## Batch 1.4.8
 - Perintah user: "beresin temuan dan lanjutkan resume point!!" atas laporan CI run 69 dan paket log perangkat 2026-12-06 (build 190).
 - CI: detekt di `LogDiagnosis.kt` (2 ComplexCondition, 2 ReturnCount), 2 NullableToStringCall (`k.last`, `versionName`), lint UseKtx (`Uri.parse` -> `toUri()`). Hint compose-bom 2026.12.00 sengaja tidak diubah.

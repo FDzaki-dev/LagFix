@@ -496,7 +496,7 @@ object LogcatSnapshot {
         sb.append(dump.describe(name)).append('\n')
 
         sb.append("\n== Status sisi-app (tanpa Shizuku) ==\n")
-        val appSide = appSideState(app, now)
+        val appSide = appSideState(app)
         sb.append(capTail(appSide, CAP_APP_SIDE)).append('\n')
 
         sb.append("\n== Alasan proses LagFix terakhir mati (ApplicationExitInfo) ==\n")
@@ -810,7 +810,7 @@ object LogcatSnapshot {
 
     // ---------------------------------------------------------------- status sisi-app (tanpa Shizuku)
 
-    private fun appSideState(ctx: Context, now: Long): String {
+    private fun appSideState(ctx: Context): String {
         val lines = mutableListOf<String>()
         fun item(label: String, block: () -> Any?) {
             lines += "$label: " + runCatching { block()?.toString() ?: "null" }
@@ -834,7 +834,9 @@ object LogcatSnapshot {
             if (list.isEmpty()) "(tidak ada)" else list.joinToString(" | ") {
                 "id=${it.id} channel=${it.notification.channelId} " +
                     "flags=0x${Integer.toHexString(it.notification.flags)} " +
-                    "umur=${(now - it.postTime) / MS_PER_SECOND}dtk"
+                    // Batch 1.4.9: jam SAAT DIBACA (bukan awal pengambilan): paket 1.4.8 mencetak umur=8dtk padahal
+                    // dibaca ~67 dtk sesudah dump mulai (umur proses di baris atasnya 75 dtk).
+                    "umur=${(System.currentTimeMillis() - it.postTime) / MS_PER_SECOND}dtk"
             }
         }
         item(AppSideLabels.SERVICE) {

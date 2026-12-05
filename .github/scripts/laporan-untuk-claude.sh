@@ -299,7 +299,7 @@ fi
 APP_NAME=$(grep -m1 'name="app_name"' app/src/main/res/values/strings.xml 2>/dev/null | sed -E 's/.*>([^<]*)<.*/\1/')
 APPLICATION_ID=$(grep -m1 'applicationId' app/build.gradle.kts 2>/dev/null | sed -E 's/.*"([^"]+)".*/\1/')
 GRADLE_ROOT=$(grep -m1 'rootProject.name' settings.gradle.kts 2>/dev/null | sed -E 's/.*"([^"]+)".*/\1/')
-BATCH_PS=$(grep -o -m1 'RESUME POINT: v[0-9]*' PROJECT_STATE.md 2>/dev/null | grep -o '[0-9]*$')
+BATCH_PS=$(grep -o -m1 'RESUME POINT\] Batch [0-9.]*[0-9]' PROJECT_STATE.md 2>/dev/null | grep -o '[0-9.]*$')
 AGP_V=$(grep -m1 'com.android.application' build.gradle.kts 2>/dev/null | sed -E 's/.*version "([^"]+)".*/\1/')
 KOTLIN_V=$(grep -m1 'org.jetbrains.kotlin.plugin.compose' build.gradle.kts 2>/dev/null | sed -E 's/.*version "([^"]+)".*/\1/')
 DETEKT_V=$(grep -m1 'dev.detekt' build.gradle.kts 2>/dev/null | sed -E 's/.*version "([^"]+)".*/\1/')

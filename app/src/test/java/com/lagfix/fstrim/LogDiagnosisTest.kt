@@ -131,6 +131,13 @@ class LogDiagnosisTest {
     }
 
     @Test
+    fun stampSeconds_combinesAllFiveFields() { // Batch 1.4.9: penjaga refactor tanpa destructuring 5 entri
+        assertEquals((181L + 4L) * 86_400L + 5L * 3_600L + 6L * 60L + 7L, stampSeconds("07-04 05:06:07.890"))
+        assertEquals(365L * 86_400L + 23L * 3_600L + 59L * 60L + 59L, stampSeconds("12-31 23:59:59.999"))
+        assertEquals(86_400L, stampSeconds("01-01 00:00:00.000"))
+    }
+
+    @Test
     fun formatWindowSpan_picksReadableUnits() {
         assertEquals("42 dtk", formatWindowSpan(42))
         assertEquals("5 mnt 12 dtk", formatWindowSpan(312))

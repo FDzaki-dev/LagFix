@@ -104,8 +104,9 @@ internal fun stampSeconds(stamp: String): Long? {
         STAMP_FIELD_STARTS.map { stamp.substring(it, it + 2).toIntOrNull() }
     }
     val v = fields.filterNotNull().takeIf { it.size == STAMP_FIELD_STARTS.size && it[0] in 1..12 }
-    return v?.let { (mo, d, h, mi, s) ->
-        (((DAYS_BEFORE_MONTH[mo - 1] + d) * 24L + h) * SECONDS_PER_MINUTE + mi) * SECONDS_PER_MINUTE + s
+    return v?.let { f -> // f = [bulan, hari, jam, menit, detik]; tanpa destructuring 5 entri (detekt maks 3)
+        val days = DAYS_BEFORE_MONTH[f[0] - 1] + f[1]
+        ((days * 24L + f[2]) * SECONDS_PER_MINUTE + f[3]) * SECONDS_PER_MINUTE + f[4]
     }
 }
 
