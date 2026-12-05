@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -238,6 +239,8 @@ internal object EmberGeometry {
     /** Rekahan latar (warna Ember): goresan lebar = pendar, tipis = retakan; teks bilah judul tetap >= 4.5. */
     const val FISSURE_GLOW_ALPHA = 0.06f
     const val FISSURE_LINE_ALPHA = 0.20f
+    /** Batch 1.4.4: alpha guratan gelap (tinta bayangan) di bawah garis ornamen kartu: ukir, bukan cat terang. */
+    const val GROOVE_ALPHA = 0.70f
 
     private const val CRACK_SEED = 53
     private const val CRACK_JITTER = 0.035f
@@ -322,7 +325,7 @@ private fun polyline(points: FloatArray, scale: Float): Path = Path().apply {
 }
 
 private const val EMBER_BAKE_SCALE = 0.5f
-private const val FRACTURE_SPRITE_DP = 84f
+private const val FRACTURE_SPRITE_DP = 112f
 private const val SPARK_COUNT = 48
 private const val SPARK_SEED = 41
 private const val GLOW_LAVA_ALPHA = 0.16f
@@ -399,21 +402,27 @@ internal object EmberPainter {
         val side = size.width
         val major = EmberPalette.Cinder.copy(alpha = EmberGeometry.CRACK_MAJOR_ALPHA)
         val minor = EmberPalette.Cinder.copy(alpha = EmberGeometry.CRACK_MINOR_ALPHA)
+        val groove = EmberInk.shadow.copy(alpha = EmberGeometry.GROOVE_ALPHA)
         val cracks = Array(EmberGeometry.CRACK_COUNT) { EmberGeometry.crack(it, EmberGeometry.CRACK_SEGMENTS) }
         for (index in cracks.indices) {
             val isMajor = index < EmberGeometry.MAJOR_CRACKS
+            val path = polyline(cracks[index], side)
+            drawPath(path, groove, style = Stroke(width = (if (isMajor) 2.4f else 1.8f) * u, cap = StrokeCap.Round))
             drawPath(
-                polyline(cracks[index], side),
+                path,
                 if (isMajor) major else minor,
                 style = Stroke(width = (if (isMajor) 1.0f else 0.8f) * u)
             )
         }
         for (spec in EmberGeometry.TWIGS) {
             val t = EmberGeometry.twig(cracks[spec.crack], spec.node, spec.turnDeg, spec.length)
+            val from = Offset(t[0] * side, t[1] * side)
+            val to = Offset(t[2] * side, t[3] * side)
+            drawLine(groove, from, to, strokeWidth = 1.5f * u, cap = StrokeCap.Round)
             drawLine(
                 color = EmberPalette.Cinder.copy(alpha = EmberGeometry.TWIG_ALPHA),
-                start = Offset(t[0] * side, t[1] * side),
-                end = Offset(t[2] * side, t[3] * side),
+                start = from,
+                end = to,
                 strokeWidth = 0.7f * u
             )
         }

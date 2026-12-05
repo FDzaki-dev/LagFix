@@ -1,7 +1,7 @@
 # LagFix (fstrim)
 Utilitas Android non-root untuk memicu dan menjadwalkan `fstrim` (TRIM pada UFS/eMMC) dengan interval kustom.
 
-## Tema (Batch 1.2.0, relief Neumorphism Forest sejak 1.3.0, Desert Titanium sejak 1.3.5, Abyssal Teal sejak 1.4.2, Ember Basalt sejak 1.4.3)
+## Tema (Batch 1.2.0, relief Neumorphism Forest sejak 1.3.0, Desert Titanium sejak 1.3.5, Abyssal Teal sejak 1.4.2, Ember Basalt sejak 1.4.3, ornamen kartu berukir sejak 1.4.4)
 Pengaturan > Tampilan: Glassmorphism (default), Neumorphism, **Desert Titanium** (pelat titanium pasir beraksen es; ornamen statis bukit pasir berpita riak, kontur, skala ukur, dan baut), **Abyssal Teal** (pelat navy-teal beraksen biolumin teal dan coral lembut; ornamen statis berkas cahaya, cincin kaustik, gelembung, dan sonar), **Ember Basalt** (pelat basalt cokelat-arang beraksen bara jingga dan slate-biru; ornamen statis rekahan magma, percikan bara, dan retak yang merambat dari sudut kartu), dan **Midnight Forest** (zamrud + ultramarine; kartu, tombol, chip, dan switch berelief timbul/cekung seperti Neumorphism dengan tinta hijau-hitam; ornamen statis daun pakis, rasi bintang, dan hutan cemara di latar). Pilihan tersimpan di prefs `lagfix_theme`.
 
 ## Widget (Batch 1.0.0)

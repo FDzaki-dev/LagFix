@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -241,6 +242,8 @@ internal object DesertGeometry {
     const val BOLT_ALPHA = 0.20f
     const val TICK_MAJOR_ALPHA = 0.20f
     const val TICK_MINOR_ALPHA = 0.13f
+    /** Batch 1.4.4: alpha guratan gelap (tinta bayangan) di bawah garis ornamen kartu: ukir, bukan cat terang. */
+    const val GROOVE_ALPHA = 0.70f
     const val CONTOUR_COUNT = 7
     const val CONTOUR_ACCENT_INDEX = 3
 
@@ -379,7 +382,7 @@ private fun polyline(points: FloatArray, scale: Float): Path = Path().apply {
 }
 
 private const val DESERT_BAKE_SCALE = 0.5f
-private const val DUNE_SPRITE_DP = 84f
+private const val DUNE_SPRITE_DP = 112f
 private const val GAUGE_W_DP = 104f
 private const val GAUGE_H_DP = 36f
 private const val GAUGE_X_DP = 24f
@@ -540,13 +543,12 @@ internal object DesertPainter {
 
     private fun duneSprite(s: DrawScope, u: Float) = with(s) {
         val side = size.width
+        val groove = DesertInk.shadow.copy(alpha = DesertGeometry.GROOVE_ALPHA)
         for (index in 0 until DesertGeometry.CONTOUR_COUNT) {
             val alpha = DesertGeometry.CONTOUR_ALPHAS[DesertGeometry.contourGroup(index)]
-            drawPath(
-                polyline(DesertGeometry.contour(index, CONTOUR_SAMPLES), side),
-                DesertPalette.Dune.copy(alpha = alpha),
-                style = Stroke(width = 0.9f * u)
-            )
+            val contour = polyline(DesertGeometry.contour(index, CONTOUR_SAMPLES), side)
+            drawPath(contour, groove, style = Stroke(width = 2.0f * u, cap = StrokeCap.Round))
+            drawPath(contour, DesertPalette.Dune.copy(alpha = alpha), style = Stroke(width = 0.9f * u))
         }
         val accent = DesertGeometry.contour(DesertGeometry.CONTOUR_ACCENT_INDEX, CONTOUR_SAMPLES)
         drawPath(
@@ -568,6 +570,13 @@ internal object DesertPainter {
         for (i in ticks.indices step 2) {
             val major = ticks[i + 1] >= 1f
             val x = (GAUGE_X_DP + ticks[i]) * u
+            drawLine(
+                color = DesertInk.shadow.copy(alpha = DesertGeometry.GROOVE_ALPHA),
+                start = Offset(x, baseY),
+                end = Offset(x, baseY - GAUGE_MAJOR_DP * ticks[i + 1] * u),
+                strokeWidth = 1.7f * u,
+                cap = StrokeCap.Round
+            )
             drawLine(
                 color = DesertPalette.Dune.copy(
                     alpha = if (major) DesertGeometry.TICK_MAJOR_ALPHA else DesertGeometry.TICK_MINOR_ALPHA

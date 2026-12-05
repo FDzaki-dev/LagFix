@@ -1,5 +1,12 @@
 # Changelog
 
+## Batch 1.4.4
+- Laporan user: "ciri khas ornamen setiap tema gak kelihatan. karena kehalang kartu diatas nya!!". Penyebab (dari kode): kartu opak memenuhi layar (margin 16 dp, sela 12 dp), jadi ornamen latar nyaris tak terlihat; ornamen di kartu hanya garis terang tipis (alpha 0,06-0,20, kontras ~1,1 terhadap pelat).
+- Ornamen kartu Ember, Abyssal Teal, Desert Titanium, dan Midnight Forest kini berupa ukiran: setiap garis ornamen (retak dan ranting Ember, cincin dan jari sonar Abyss, kontur dan skala ukur Desert, tangkai/daun/rasi Forest) diberi guratan gelap (tinta bayangan tema, alpha 0,70) tepat di bawah garis terang lamanya. Guratan gelap hanya menggelapkan latar teks terang, jadi kontras teks naik; garis terang lama tidak diubah.
+- Sprite pojok kartu diperbesar: Ember 84 -> 112 dp, Abyss 64 -> 96 dp, Desert dune 84 -> 112 dp, Forest fern 84 -> 112 dp. Tanpa draw call baru (guratan dibake di bitmap sprite yang sama).
+- Berkas: `EmberTheme.kt`, `AbyssTheme.kt`, `DesertTheme.kt`, `ForestTheme.kt`, `EngravingTest.kt` (baru, 3 tes: guratan terlihat di kedua ujung pelat >= 1,45, tidak merugikan teks terang, kekuatan seragam 0,70).
+- Belum dijalankan di CI dan belum dilihat di perangkat; sandbox tanpa `kotlinc`. Kontras dicek dgn skrip yang membaca konstanta sumber Kotlin.
+
 ## Batch 1.4.3
 - Perintah user: "lampirkan opsi untuk tema selanjutnya" (ZIP 1.4.2 + paket log perangkat), lalu memilih opsi 1 (Ember Basalt) "beserta tuning GPU nya".
 - Tema ke-6 "Ember Basalt" (gelap saja) di Pengaturan > Tampilan: pelat basalt cokelat-arang berelief timbul (mesin Neo yang sama), aksen bara jingga, tombol tonal slate-biru, bentuk tegas 6-24 dp, judul bertracking rapat.

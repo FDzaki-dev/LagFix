@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -234,6 +235,8 @@ internal object AbyssGeometry {
     const val BUBBLE_ALPHA = 0.20f
     const val TICK_MAJOR_ALPHA = 0.20f
     const val TICK_MINOR_ALPHA = 0.13f
+    /** Batch 1.4.4: alpha guratan gelap (tinta bayangan) di bawah garis ornamen kartu: ukir, bukan cat terang. */
+    const val GROOVE_ALPHA = 0.70f
     const val ACCENT_ALPHA = 0.26f
     const val PING_ALPHA = 0.30f
     const val SHAFT_ALPHA = 0.07f
@@ -374,7 +377,7 @@ private fun polyline(points: FloatArray, scale: Float, dx: Float = 0f, dy: Float
 }
 
 private const val ABYSS_BAKE_SCALE = 0.5f
-private const val SONAR_SPRITE_DP = 64f
+private const val SONAR_SPRITE_DP = 96f
 private const val GLINT_SCALE = 0.2f
 private const val GLINT_SHIFT = 0.35f
 private const val SONAR_SAMPLES = 24
@@ -488,9 +491,12 @@ internal object AbyssPainter {
     /** Sprite kiri-bawah kartu: sonar seperempat lingkaran (busur, jari-jari) dan satu ping coral. */
     private fun sonarSprite(s: DrawScope, u: Float) = with(s) {
         val side = size.width
+        val groove = AbyssInk.shadow.copy(alpha = AbyssGeometry.GROOVE_ALPHA)
         for (index in AbyssGeometry.SONAR_RADII.indices) {
+            val arc = polyline(AbyssGeometry.sonarArc(index, SONAR_SAMPLES), side)
+            drawPath(arc, groove, style = Stroke(width = 2.0f * u, cap = StrokeCap.Round))
             drawPath(
-                polyline(AbyssGeometry.sonarArc(index, SONAR_SAMPLES), side),
+                arc,
                 AbyssPalette.Drift.copy(alpha = AbyssGeometry.RING_ALPHAS[index]),
                 style = Stroke(width = 0.9f * u)
             )
@@ -498,12 +504,15 @@ internal object AbyssPainter {
         val spokes = AbyssGeometry.sonarSpokes(SPOKE_COUNT, SPOKE_INNER, SPOKE_OUTER)
         for (i in spokes.indices step 4) {
             val major = i / 4 == 0 || i / 4 == SPOKE_COUNT - 1
+            val from = Offset(spokes[i] * side, spokes[i + 1] * side)
+            val to = Offset(spokes[i + 2] * side, spokes[i + 3] * side)
+            drawLine(groove, from, to, strokeWidth = 1.6f * u, cap = StrokeCap.Round)
             drawLine(
                 color = AbyssPalette.Drift.copy(
                     alpha = if (major) AbyssGeometry.TICK_MAJOR_ALPHA else AbyssGeometry.TICK_MINOR_ALPHA
                 ),
-                start = Offset(spokes[i] * side, spokes[i + 1] * side),
-                end = Offset(spokes[i + 2] * side, spokes[i + 3] * side),
+                start = from,
+                end = to,
                 strokeWidth = 0.7f * u
             )
         }

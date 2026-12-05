@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
@@ -216,6 +217,8 @@ internal object ForestGeometry {
     const val FERN_HALO_ALPHA = 0.06f
     const val NODE_ALPHA = 0.30f
     const val NODE_HALO_ALPHA = 0.14f
+    /** Batch 1.4.4: alpha guratan gelap (tinta bayangan) di bawah garis ornamen kartu: ukir, bukan cat terang. */
+    const val GROOVE_ALPHA = 0.70f
 
     /** Tangkai daun pakis: kurva kubik (x0, y0, x1, y1, x2, y2, x3, y3) dalam satuan sprite; dari sudut kanan-atas. */
     val SPINE = floatArrayOf(1.04f, -0.04f, 0.70f, 0.02f, 0.28f, 0.30f, 0.12f, 0.90f)
@@ -388,7 +391,8 @@ private fun Path.addLeaf(c: FloatArray, side: Float) {
 }
 
 private const val FOREST_BAKE_SCALE = 0.5f
-private const val FERN_DP = 84f
+private const val FERN_DP = 112f
+private const val LEAF_SHADE_SHARE = 0.6f // daun: bayangan lebih tipis dari garis (bidang isi, bukan goresan)
 private const val CONSTELLATION_W_DP = 96f
 private const val CONSTELLATION_H_DP = 60f
 private const val STAR_COUNT = 46
@@ -540,8 +544,13 @@ internal object ForestPainter {
             moveTo(sp[0] * side, sp[1] * side)
             cubicTo(sp[2] * side, sp[3] * side, sp[4] * side, sp[5] * side, sp[6] * side, sp[7] * side)
         }
+        val groove = ForestInk.shadow.copy(alpha = ForestGeometry.GROOVE_ALPHA)
+        drawPath(stem, groove, style = Stroke(width = 2.4f * u, cap = StrokeCap.Round))
         drawPath(stem, ForestPalette.EmeraldMist.copy(alpha = FERN_STEM_ALPHA), style = Stroke(width = 1.1f * u))
         val leaves = ForestGeometry.fernLeaves()
+        val shade = Path()
+        leaves.forEach { shade.addLeaf(ForestGeometry.leafControls(it), side) }
+        drawPath(shade, ForestInk.shadow.copy(alpha = ForestGeometry.GROOVE_ALPHA * LEAF_SHADE_SHARE))
         ForestGeometry.FERN_GROUP_ALPHAS.forEachIndexed { group, alpha ->
             val path = Path()
             leaves.filter { it.group == group }.forEach { path.addLeaf(ForestGeometry.leafControls(it), side) }
@@ -563,10 +572,19 @@ internal object ForestPainter {
         for (e in edges.indices step 2) {
             val a = edges[e] * 3
             val b = edges[e + 1] * 3
+            val from = Offset(nodes[a] * size.width, nodes[a + 1] * size.height)
+            val to = Offset(nodes[b] * size.width, nodes[b + 1] * size.height)
+            drawLine(
+                ForestInk.shadow.copy(alpha = ForestGeometry.GROOVE_ALPHA),
+                from,
+                to,
+                strokeWidth = 1.8f * u,
+                cap = StrokeCap.Round
+            )
             drawLine(
                 color = ForestPalette.UltramarineSpark.copy(alpha = 0.20f),
-                start = Offset(nodes[a] * size.width, nodes[a + 1] * size.height),
-                end = Offset(nodes[b] * size.width, nodes[b + 1] * size.height),
+                start = from,
+                end = to,
                 strokeWidth = 0.9f * u
             )
         }
