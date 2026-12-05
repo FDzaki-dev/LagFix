@@ -1,5 +1,12 @@
 # Changelog
 
+## Batch 1.4.5
+- Laporan user: "ukiran masih kurang timbul!!". Guratan 1.4.4 hanya garis gelap datar.
+- Ornamen kartu Ember, Abyssal Teal, Desert Titanium, dan Midnight Forest kini berupa punggungan timbul: halo gelap lebar di sekeliling, bayangan jatuh bergeser ke kanan-bawah (cahaya dari kiri-atas, sama dgn bevel pelat), dan punggungan berwarna pelat terang tema. Diterapkan pada retak dan ranting Ember, cincin dan jari sonar Abyss, kontur dan skala ukur Desert, tangkai dan sambungan rasi Forest.
+- Sisi terang sengaja tidak diperkuat: dihitung, alpha terang yang masih menjaga teks redup lolos AA hanya 0,09-0,14 (kontras ke pelat <= ~1,5), jadi relief bertumpu pada halo dan bayangan gelap, yang justru menaikkan kontras teks terang.
+- Berkas: `NeoBake.kt` (helper bersama `drawRidges`), `EmberTheme.kt`, `AbyssTheme.kt`, `DesertTheme.kt`, `ForestTheme.kt`. Nol draw call baru (semua dibake di bitmap sprite).
+- Belum dijalankan di CI dan belum dilihat di perangkat; sandbox tanpa `kotlinc`. Pratinjau render PIL hanya untuk Ember.
+
 ## Batch 1.4.4
 - Laporan user: "ciri khas ornamen setiap tema gak kelihatan. karena kehalang kartu diatas nya!!". Penyebab (dari kode): kartu opak memenuhi layar (margin 16 dp, sela 12 dp), jadi ornamen latar nyaris tak terlihat; ornamen di kartu hanya garis terang tipis (alpha 0,06-0,20, kontras ~1,1 terhadap pelat).
 - Ornamen kartu Ember, Abyssal Teal, Desert Titanium, dan Midnight Forest kini berupa ukiran: setiap garis ornamen (retak dan ranting Ember, cincin dan jari sonar Abyss, kontur dan skala ukur Desert, tangkai/daun/rasi Forest) diberi guratan gelap (tinta bayangan tema, alpha 0,70) tepat di bawah garis terang lamanya. Guratan gelap hanya menggelapkan latar teks terang, jadi kontras teks naik; garis terang lama tidak diubah.

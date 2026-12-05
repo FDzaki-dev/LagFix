@@ -29,7 +29,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -543,11 +542,15 @@ internal object DesertPainter {
 
     private fun duneSprite(s: DrawScope, u: Float) = with(s) {
         val side = size.width
-        val groove = DesertInk.shadow.copy(alpha = DesertGeometry.GROOVE_ALPHA)
-        for (index in 0 until DesertGeometry.CONTOUR_COUNT) {
+        val contours = (0 until DesertGeometry.CONTOUR_COUNT).map {
+            polyline(DesertGeometry.contour(it, CONTOUR_SAMPLES), side)
+        }
+        drawRidges(
+            contours.map { Ridge(it, 2.0f * u) },
+            DesertInk.shadow, DesertGeometry.GROOVE_ALPHA, DesertPalette.PlateTop, u
+        )
+        contours.forEachIndexed { index, contour ->
             val alpha = DesertGeometry.CONTOUR_ALPHAS[DesertGeometry.contourGroup(index)]
-            val contour = polyline(DesertGeometry.contour(index, CONTOUR_SAMPLES), side)
-            drawPath(contour, groove, style = Stroke(width = 2.0f * u, cap = StrokeCap.Round))
             drawPath(contour, DesertPalette.Dune.copy(alpha = alpha), style = Stroke(width = 0.9f * u))
         }
         val accent = DesertGeometry.contour(DesertGeometry.CONTOUR_ACCENT_INDEX, CONTOUR_SAMPLES)
@@ -567,16 +570,14 @@ internal object DesertPainter {
     private fun gaugeSprite(s: DrawScope, u: Float) = with(s) {
         val ticks = DesertGeometry.rulerTicks(GAUGE_LENGTH_DP, GAUGE_STEP_DP, GAUGE_MAJOR_EVERY)
         val baseY = size.height - GAUGE_BASE_DP * u
+        val marks = (0 until ticks.size / 2).map { k ->
+            val x = (GAUGE_X_DP + ticks[2 * k]) * u
+            ridgeLine(Offset(x, baseY), Offset(x, baseY - GAUGE_MAJOR_DP * ticks[2 * k + 1] * u), 1.7f * u)
+        }
+        drawRidges(marks, DesertInk.shadow, DesertGeometry.GROOVE_ALPHA, DesertPalette.PlateTop, u)
         for (i in ticks.indices step 2) {
             val major = ticks[i + 1] >= 1f
             val x = (GAUGE_X_DP + ticks[i]) * u
-            drawLine(
-                color = DesertInk.shadow.copy(alpha = DesertGeometry.GROOVE_ALPHA),
-                start = Offset(x, baseY),
-                end = Offset(x, baseY - GAUGE_MAJOR_DP * ticks[i + 1] * u),
-                strokeWidth = 1.7f * u,
-                cap = StrokeCap.Round
-            )
             drawLine(
                 color = DesertPalette.Dune.copy(
                     alpha = if (major) DesertGeometry.TICK_MAJOR_ALPHA else DesertGeometry.TICK_MINOR_ALPHA

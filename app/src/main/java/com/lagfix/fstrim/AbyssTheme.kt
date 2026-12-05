@@ -30,7 +30,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -491,22 +490,23 @@ internal object AbyssPainter {
     /** Sprite kiri-bawah kartu: sonar seperempat lingkaran (busur, jari-jari) dan satu ping coral. */
     private fun sonarSprite(s: DrawScope, u: Float) = with(s) {
         val side = size.width
-        val groove = AbyssInk.shadow.copy(alpha = AbyssGeometry.GROOVE_ALPHA)
-        for (index in AbyssGeometry.SONAR_RADII.indices) {
-            val arc = polyline(AbyssGeometry.sonarArc(index, SONAR_SAMPLES), side)
-            drawPath(arc, groove, style = Stroke(width = 2.0f * u, cap = StrokeCap.Round))
+        val arcs = AbyssGeometry.SONAR_RADII.indices.map { polyline(AbyssGeometry.sonarArc(it, SONAR_SAMPLES), side) }
+        val spokes = AbyssGeometry.sonarSpokes(SPOKE_COUNT, SPOKE_INNER, SPOKE_OUTER)
+        val ticks = (0 until spokes.size / 4).map { k ->
+            Offset(spokes[4 * k] * side, spokes[4 * k + 1] * side) to
+                Offset(spokes[4 * k + 2] * side, spokes[4 * k + 3] * side)
+        }
+        val ridges = arcs.map { Ridge(it, 2.0f * u) } + ticks.map { (from, to) -> ridgeLine(from, to, 1.6f * u) }
+        drawRidges(ridges, AbyssInk.shadow, AbyssGeometry.GROOVE_ALPHA, AbyssPalette.PlateTop, u)
+        arcs.forEachIndexed { index, arc ->
             drawPath(
                 arc,
                 AbyssPalette.Drift.copy(alpha = AbyssGeometry.RING_ALPHAS[index]),
                 style = Stroke(width = 0.9f * u)
             )
         }
-        val spokes = AbyssGeometry.sonarSpokes(SPOKE_COUNT, SPOKE_INNER, SPOKE_OUTER)
-        for (i in spokes.indices step 4) {
-            val major = i / 4 == 0 || i / 4 == SPOKE_COUNT - 1
-            val from = Offset(spokes[i] * side, spokes[i + 1] * side)
-            val to = Offset(spokes[i + 2] * side, spokes[i + 3] * side)
-            drawLine(groove, from, to, strokeWidth = 1.6f * u, cap = StrokeCap.Round)
+        ticks.forEachIndexed { k, (from, to) ->
+            val major = k == 0 || k == SPOKE_COUNT - 1
             drawLine(
                 color = AbyssPalette.Drift.copy(
                     alpha = if (major) AbyssGeometry.TICK_MAJOR_ALPHA else AbyssGeometry.TICK_MINOR_ALPHA

@@ -6,10 +6,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.inset
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -57,6 +63,58 @@ internal fun neoShadowReachDp(spec: ShadowSpec): Float =
 /** Margin bitmap bake (px) untuk satu tingkat: jangkauan terluas ambient/kontak pada kepadatan layar [density]. */
 internal fun neoBakeMarginPx(level: NeoLevel, density: Float): Int =
     ceil(maxOf(neoShadowReachDp(level.ambient), neoShadowReachDp(level.contact)) * density).toInt() + NEO_BAKE_PAD_PX
+
+/*
+ * Batch 1.4.5 (laporan user: "ukiran masih kurang timbul!!"): ornamen kartu tema digambar sebagai PUNGGUNGAN timbul,
+ * bukan garis datar. Tiga lintasan, semuanya dibake di bitmap sprite (nol draw call baru per frame): (1) halo gelap
+ * lebar di sekeliling, (2) bayangan bergeser ke kanan-bawah (cahaya dari kiri-atas, sama dgn bevel pelat), (3)
+ * punggungan berwarna pelat TERANG (`PlateTop`). Punggungan tak pernah lebih terang dari pelat paling terang yang sudah
+ * lolos AA
+ * untuk teks, dan halo/bayangan hanya menggelapkan latar teks terang, jadi keterbacaan tak turun.
+ */
+
+/** Halo gelap di sekeliling punggungan: alpha tinta bayangan, dan lebar tambahan (dp). */
+private const val RIDGE_HALO_ALPHA = 0.30f
+private const val RIDGE_HALO_EXTRA_DP = 3.2f
+
+/** Bayangan jatuh punggungan: geseran (dp) ke kanan-bawah dan lebar tambahan (dp). */
+private const val RIDGE_SHIFT_X_DP = 1.0f
+private const val RIDGE_SHIFT_Y_DP = 1.2f
+private const val RIDGE_DROP_EXTRA_DP = 0.8f
+
+/** Satu punggungan ornamen: lintasan [path] (px sprite) selebar [width] px. */
+internal class Ridge(val path: Path, val width: Float)
+
+/** Punggungan lurus dari [from] ke [to] (px sprite) selebar [width] px. */
+internal fun ridgeLine(from: Offset, to: Offset, width: Float): Ridge {
+    val path = Path()
+    path.moveTo(from.x, from.y)
+    path.lineTo(to.x, to.y)
+    return Ridge(path, width)
+}
+
+/**
+ * Menggambar [ridges] sebagai relief timbul dalam tiga lintasan terpisah (semua halo, semua bayangan, semua punggungan)
+ * supaya punggungan yang berdekatan tak saling tertimpa halo. [shadow] = tinta bayangan tema, [shadowAlpha] = kekuatan
+ * bayangan jatuh, [top] = warna punggungan (isi `PlateTop` tema), [u] = kepadatan layar.
+ */
+internal fun DrawScope.drawRidges(ridges: List<Ridge>, shadow: Color, shadowAlpha: Float, top: Color, u: Float) {
+    val halo = shadow.copy(alpha = RIDGE_HALO_ALPHA)
+    val drop = shadow.copy(alpha = shadowAlpha)
+    for (r in ridges) {
+        val width = r.width + RIDGE_HALO_EXTRA_DP * u
+        drawPath(r.path, halo, style = Stroke(width = width, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    }
+    translate(left = RIDGE_SHIFT_X_DP * u, top = RIDGE_SHIFT_Y_DP * u) {
+        for (r in ridges) {
+            val width = r.width + RIDGE_DROP_EXTRA_DP * u
+            drawPath(r.path, drop, style = Stroke(width = width, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        }
+    }
+    for (r in ridges) {
+        drawPath(r.path, top, style = Stroke(width = r.width, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    }
+}
 
 /** Bingkai yang digambar tiap frame: langsung (GPU), satu bitmap, atau lebur timbul+cekung. */
 internal enum class NeoFrame { DIRECT, REST, WELL, BLEND }

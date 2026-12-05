@@ -30,7 +30,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -402,27 +401,22 @@ internal object EmberPainter {
         val side = size.width
         val major = EmberPalette.Cinder.copy(alpha = EmberGeometry.CRACK_MAJOR_ALPHA)
         val minor = EmberPalette.Cinder.copy(alpha = EmberGeometry.CRACK_MINOR_ALPHA)
-        val groove = EmberInk.shadow.copy(alpha = EmberGeometry.GROOVE_ALPHA)
         val cracks = Array(EmberGeometry.CRACK_COUNT) { EmberGeometry.crack(it, EmberGeometry.CRACK_SEGMENTS) }
-        for (index in cracks.indices) {
+        val paths = cracks.map { polyline(it, side) }
+        val twigs = EmberGeometry.TWIGS.map { EmberGeometry.twig(cracks[it.crack], it.node, it.turnDeg, it.length) }
+        val ridges = paths.mapIndexed { index, path ->
+            Ridge(path, (if (index < EmberGeometry.MAJOR_CRACKS) 2.4f else 1.8f) * u)
+        } + twigs.map { ridgeLine(Offset(it[0] * side, it[1] * side), Offset(it[2] * side, it[3] * side), 1.5f * u) }
+        drawRidges(ridges, EmberInk.shadow, EmberGeometry.GROOVE_ALPHA, EmberPalette.PlateTop, u)
+        paths.forEachIndexed { index, path ->
             val isMajor = index < EmberGeometry.MAJOR_CRACKS
-            val path = polyline(cracks[index], side)
-            drawPath(path, groove, style = Stroke(width = (if (isMajor) 2.4f else 1.8f) * u, cap = StrokeCap.Round))
-            drawPath(
-                path,
-                if (isMajor) major else minor,
-                style = Stroke(width = (if (isMajor) 1.0f else 0.8f) * u)
-            )
+            drawPath(path, if (isMajor) major else minor, style = Stroke(width = (if (isMajor) 1.0f else 0.8f) * u))
         }
-        for (spec in EmberGeometry.TWIGS) {
-            val t = EmberGeometry.twig(cracks[spec.crack], spec.node, spec.turnDeg, spec.length)
-            val from = Offset(t[0] * side, t[1] * side)
-            val to = Offset(t[2] * side, t[3] * side)
-            drawLine(groove, from, to, strokeWidth = 1.5f * u, cap = StrokeCap.Round)
+        for (t in twigs) {
             drawLine(
                 color = EmberPalette.Cinder.copy(alpha = EmberGeometry.TWIG_ALPHA),
-                start = from,
-                end = to,
+                start = Offset(t[0] * side, t[1] * side),
+                end = Offset(t[2] * side, t[3] * side),
                 strokeWidth = 0.7f * u
             )
         }

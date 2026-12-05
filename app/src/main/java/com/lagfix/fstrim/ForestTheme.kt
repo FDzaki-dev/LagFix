@@ -32,7 +32,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
@@ -544,8 +543,10 @@ internal object ForestPainter {
             moveTo(sp[0] * side, sp[1] * side)
             cubicTo(sp[2] * side, sp[3] * side, sp[4] * side, sp[5] * side, sp[6] * side, sp[7] * side)
         }
-        val groove = ForestInk.shadow.copy(alpha = ForestGeometry.GROOVE_ALPHA)
-        drawPath(stem, groove, style = Stroke(width = 2.4f * u, cap = StrokeCap.Round))
+        drawRidges(
+            listOf(Ridge(stem, 2.0f * u)),
+            ForestInk.shadow, ForestGeometry.GROOVE_ALPHA, ForestPalette.PlateTop, u
+        )
         drawPath(stem, ForestPalette.EmeraldMist.copy(alpha = FERN_STEM_ALPHA), style = Stroke(width = 1.1f * u))
         val leaves = ForestGeometry.fernLeaves()
         val shade = Path()
@@ -569,18 +570,17 @@ internal object ForestPainter {
     private fun constellationSprite(s: DrawScope, u: Float) = with(s) {
         val nodes = ForestGeometry.CONSTELLATION_NODES
         val edges = ForestGeometry.CONSTELLATION_EDGES
-        for (e in edges.indices step 2) {
-            val a = edges[e] * 3
-            val b = edges[e + 1] * 3
-            val from = Offset(nodes[a] * size.width, nodes[a + 1] * size.height)
-            val to = Offset(nodes[b] * size.width, nodes[b + 1] * size.height)
-            drawLine(
-                ForestInk.shadow.copy(alpha = ForestGeometry.GROOVE_ALPHA),
-                from,
-                to,
-                strokeWidth = 1.8f * u,
-                cap = StrokeCap.Round
-            )
+        val links = (0 until edges.size / 2).map { k ->
+            val a = edges[2 * k] * 3
+            val b = edges[2 * k + 1] * 3
+            Offset(nodes[a] * size.width, nodes[a + 1] * size.height) to
+                Offset(nodes[b] * size.width, nodes[b + 1] * size.height)
+        }
+        drawRidges(
+            links.map { (from, to) -> ridgeLine(from, to, 1.6f * u) },
+            ForestInk.shadow, ForestGeometry.GROOVE_ALPHA, ForestPalette.PlateTop, u
+        )
+        for ((from, to) in links) {
             drawLine(
                 color = ForestPalette.UltramarineSpark.copy(alpha = 0.20f),
                 start = from,
