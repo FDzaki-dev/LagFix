@@ -1,5 +1,14 @@
 # Changelog
 
+## Batch 1.4.7
+- Perintah user: restrukturisasi pengumpulan/diagnostik logcat agar lebih actionable, mudah dipakai, dan andal.
+- Actionable: bagian pertama paket log kini `=== diagnosis ===` (jendela waktu logcat, temuan KRITIS/CEK/INFO dengan aksi, bukti crash/ANR/error/proses mati/fstrim, cara pakai). Dibangun lewat pemindai aliran yang menumpang dump yang sama (tanpa pass logcat baru, byte dump tak berubah).
+- Mudah dipakai: setelah paket jadi, layar menampilkan ringkasan temuan, tombol "Bagikan paket" dan "Salin temuan".
+- Andal: bila ekor logcat gagal ditulis, berkas "hanya kepala" tetap tersimpan; galat tak terduga di ringkasan tidak lagi menggagalkan seluruh paket.
+- Aturan lama tetap: satu berkas teks mentah, tanpa zip, logcat mentah di akhir, anggaran 24 MB.
+- Berkas: `LogcatSnapshot.kt`, `LogDiagnosis.kt` (baru), `MainActivity.kt`, `ArchitectureTest.kt`, `LogDiagnosisTest.kt` (baru).
+- Belum dijalankan di CI dan belum diuji di perangkat; sandbox tanpa `kotlinc`.
+
 ## Batch 1.4.6
 - Laporan user: "not enough. sekalian terapkan relief pada tema yang belum terdampak!!". Punggungan 1.4.5 masih terbaca sebagai goresan pensil karena halo gelap simetris.
 - Relief diperkuat di `drawRidges`: bayangan jatuh lebih tegas ke kanan-bawah, bayangan lembah rapat, tepi terang tipis di sisi kiri-atas, badan punggungan sedikit terangkat (4% dan 7% menuju putih), lebar x1,35. Angkatan terang dibatasi supaya teks redup tetap >= 4,5 (AA) di enam tema.

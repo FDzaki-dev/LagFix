@@ -12,6 +12,7 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.MediaStore
 import androidx.annotation.RequiresApi
+import androidx.core.content.pm.PackageInfoCompat
 import rikka.shizuku.Shizuku
 import java.io.File
 import java.io.IOException
@@ -238,19 +239,25 @@ data class SnapshotSummary(
     val rawLogBytes: Long = 0L,
     val rawTruncated: Boolean = false,
     val rawError: String? = null,
-    val rawDroppedBytes: Long = 0L
+    val rawDroppedBytes: Long = 0L,
+    val verdict: String = "",
+    val diagnosis: String = "",
+    val shareUri: String? = null
 )
 
 /** Kalimat umpan balik utk UI (murni -> bisa dites). Kegagalan dump mentah SELALU disebut, tak disembunyikan. */
 internal fun SnapshotSummary.feedback(): String {
+    val note = if (verdict.isNotEmpty()) " $verdict (rincian: bagian diagnosis di awal berkas)." else ""
     if (!shizukuReady) {
         val saved = rawName?.let { ": $it (${formatBytes(rawBytes)} txt)" }.orEmpty()
         return "Paket log tersimpan TANPA logcat sistem (Shizuku belum siap)$saved; " +
-            "$exitRecords catatan proses mati."
+            "$exitRecords catatan proses mati.$note"
     }
     val base = "Paket log tersimpan: $appLines baris LagFix, $fstrimLines baris fstrim sistem, " +
         "$exitRecords catatan proses mati."
     val raw = when {
+        rawError != null && rawName != null ->
+            " Paket: $rawName (${formatBytes(rawBytes)} txt) tersimpan, tapi ada galat: $rawError"
         rawError != null -> " Dump mentah GAGAL: $rawError"
         rawName != null ->
             " Paket: $rawName (${formatBytes(rawBytes)} txt, ${formatBytes(rawLogBytes)} logcat" +
@@ -259,7 +266,7 @@ internal fun SnapshotSummary.feedback(): String {
                 ")."
         else -> ""
     }
-    return base + raw
+    return base + raw + note
 }
 
 /**
@@ -311,6 +318,9 @@ object LogcatSnapshot {
     private const val LOG_SECTION = "=== logcat ===\n" // penanda awal bagian logcat mentah (bagian TERAKHIR berkas)
     private const val SPOOL_DIR = "lagfix_log_spool" // di `cacheDir`; dihapus sesudah dump
     private const val NO_FILE = "-" // `RawOutcome.where` / `RawWrite.where` bila tak ada berkas tertulis
+    private const val DIAG_COPY_CAP = 20_000 // batas teks diagnosis utk tombol salin di UI
+    private const val RESCUE_NOTE =
+        "\n=== galat_tulis ===\nBagian logcat GAGAL ditulis; berkas ini hanya kepala. Galat: "
 
     // v98 (laporan user: "Mengambil…" tak kunjung selesai): tiap perintah shell ringkasan dibatasi waktu, dan
     // seluruh bagian ringkasan punya anggaran total. Dump mentah TIDAK dibatasi ini & selalu lebih dulu.
@@ -356,7 +366,13 @@ object LogcatSnapshot {
             "am_proc|Start proc|ForegroundService|JobScheduler|SystemJobService|WorkManager"
 
     /** Teks `ringkasan.txt` + angka untuk umpan balik UI. */
-    private class SummaryParts(val text: String, val fstrimLines: Int, val appLines: Int, val exitRecords: Int)
+    private class SummaryParts(
+        val text: String,
+        val fstrimLines: Int,
+        val appLines: Int,
+        val exitRecords: Int,
+        val report: DiagnosisReport
+    )
 
     private class StateCmd(val title: String, val cmd: String, val cap: Int)
 
@@ -409,8 +425,13 @@ object LogcatSnapshot {
                 // Urutan (Batch 1.3.3, SATU berkas): (1) dump -> spool, (2) ringkasan (saringan dump itu), (3) tulis
                 // kepala (meta/ringkasan/jurnal) lalu ekor logcat mentah ke berkas yang sama.
                 dump.collect()
-                val built = buildSummary(app, ready, now, name, dump)
-                val raw = writePackage(app, name, dump, dump.headText(built.text, DiagJournal.read(app), now))
+                // Batch 1.4.7: galat tak terduga di ringkasan TIDAK menggagalkan berkas (dump + jurnal tetap ditulis).
+                val built = runCatching { buildSummary(app, ready, now, name, dump) }.getOrElse {
+                    val why = "${it.javaClass.simpleName}: ${it.message ?: "null"}".take(ERR_MAX_SHELL)
+                    SummaryParts("(ringkasan GAGAL: $why)", 0, 0, 0, DiagnosisReport("", ""))
+                }
+                val head = dump.headText(built.report.text, built.text, DiagJournal.read(app), now)
+                val raw = writePackage(app, name, dump, head)
                 pruneOldLogs(app) // paket tak lewat `CrashLogger.writeToFile`, jadi FIFO 50 dijalankan di sini
                 SnapshotSummary(
                     shizukuReady = ready,
@@ -422,7 +443,10 @@ object LogcatSnapshot {
                     rawLogBytes = raw.log.bytes,
                     rawTruncated = raw.log.truncated,
                     rawError = raw.error,
-                    rawDroppedBytes = raw.log.dropped
+                    rawDroppedBytes = raw.log.dropped,
+                    verdict = built.report.verdict,
+                    diagnosis = built.report.text.take(DIAG_COPY_CAP),
+                    shareUri = raw.uri
                 )
             } finally {
                 dump.release() // berkas sementara spool SELALU dihapus (normal, galat, terpotong)
@@ -453,15 +477,28 @@ object LogcatSnapshot {
         sb.append(dump.describe(name)).append('\n')
 
         sb.append("\n== Status sisi-app (tanpa Shizuku) ==\n")
-        sb.append(capTail(appSideState(app, now), CAP_APP_SIDE)).append('\n')
+        val appSide = appSideState(app, now)
+        sb.append(capTail(appSide, CAP_APP_SIDE)).append('\n')
 
         sb.append("\n== Alasan proses LagFix terakhir mati (ApplicationExitInfo) ==\n")
-        val (exitText, exitCount) = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) exitReasons(app)
-        else "(butuh Android 11+)" to 0
-        sb.append(exitText).append('\n')
+        val exits = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) exitReasons(app)
+        else ExitReport("(butuh Android 11+)", emptyList())
+        sb.append(exits.text).append('\n')
 
         val (fstrimLines, appLines) = if (ready) appendSystemSections(app, sb, dump.filtered) else 0 to 0
-        return SummaryParts(sb.toString(), fstrimLines, appLines, exitCount)
+        val input = DiagnosisInput(
+            nowStamp = stamp(now),
+            device = "${Build.MANUFACTURER} ${Build.MODEL} (SDK ${Build.VERSION.SDK_INT})",
+            shizukuReady = ready,
+            appSide = appSide,
+            exits = exits.entries,
+            dump = dump.facts(),
+            whole = dump.scan,
+            kept = dump.kept,
+            fstrimLines = dump.filtered?.fstrim.orEmpty(),
+            appEvents = dump.filtered?.app.orEmpty()
+        )
+        return SummaryParts(sb.toString(), fstrimLines, appLines, exits.entries.size, DiagnosisRender.build(input))
     }
 
     /** Bagian yg butuh Shizuku READY. Mengembalikan (jumlah baris fstrim, jumlah baris app) utk ringkasan UI. */
@@ -518,7 +555,7 @@ object LogcatSnapshot {
         val where: String,
         val fileBytes: Long,
         val log: CopyResult,
-        val exit: Int?,
+        val uri: String?,
         val error: String?
     )
 
@@ -541,6 +578,10 @@ object LogcatSnapshot {
             private set
         var droppedBytes = 0L // Batch 1.3.1: byte logcat tertua yg dibuang agar berkas muat anggaran
             private set
+        var scan: LogScan? = null // Batch 1.4.7: pindai satu-pass SELURUH dump (jendela, blok FATAL/ANR LagFix)
+            private set
+        var kept: LogScan? = null // Batch 1.4.7: jendela waktu bagian yang BENAR-BENAR masuk berkas
+            private set
 
         /** Ada isi logcat untuk ditulis (Shizuku READY dan minimal 1 byte terbaca). */
         val hasLog: Boolean get() = ready && spool.totalBytes > 0L
@@ -553,7 +594,10 @@ object LogcatSnapshot {
         fun collect() {
             if (!ready) return
             stream(spool)
-            runCatching { spool.copyTo(DiscardStream()) } // galat baca spool muncul lagi (dan dicatat) di [writeLog]
+            val probe = LogEventScanner(null, captureEvents = false) // sekaligus mengukur jendela waktu isi berkas
+            // galat baca spool muncul lagi (dan dicatat) di [writeLog]
+            runCatching { spool.copyTo(probe) }
+            kept = probe.result()
             droppedBytes = spool.droppedBytes
         }
 
@@ -567,6 +611,8 @@ object LogcatSnapshot {
         fun release() = spool.close()
 
         fun copyResult() = CopyResult(logBytes, truncated, filtered, droppedBytes)
+
+        fun facts() = DumpFacts(logBytes, droppedBytes, truncated, shellError)
 
         /** Satu baris untuk bagian ringkasan. */
         fun describe(name: String): String {
@@ -583,8 +629,9 @@ object LogcatSnapshot {
          * Kepala berkas (selalu berakhir newline): `=== meta ===` (hanya bila READY), `=== ringkasan ===`,
          * `=== jurnal_diag ===`. Bagian logcat ([LOG_SECTION] + ekor mentah) ditulis SESUDAHNYA oleh [writePackage].
          */
-        fun headText(summary: String, journal: String, now: Long): String {
-            val text = (if (ready) "=== meta ===\n" + meta(now) + "\n" else "") +
+        fun headText(diagnosis: String, summary: String, journal: String, now: Long): String {
+            val text = (if (diagnosis.isNotEmpty()) diagnosis.trimEnd() + "\n" else "") +
+                (if (ready) "=== meta ===\n" + meta(now) + "\n" else "") +
                 "=== ringkasan ===\n" + summary + "\n=== jurnal_diag ===\n" + journal
             return if (text.endsWith('\n')) text else text + "\n"
         }
@@ -603,8 +650,9 @@ object LogcatSnapshot {
             var proc: Process? = null // v170: SELALU dibereskan di `finally` (normal, terpotong, galat spool)
             var dog: ProcessWatchdog? = null // v189: batas waktu dump
             val lineTee = LogLineTee(spool)
+            val scanner = LogEventScanner(lineTee, captureEvents = true) // Batch 1.4.7: satu pass, byte tak berubah
             // v189: byte logcat yg SUDAH terbaca walau dump galat/dihentikan
-            val counted = CountingStream(lineTee)
+            val counted = CountingStream(scanner)
             try {
                 val p = shizukuProcess(RAW_CMD)
                 proc = p
@@ -630,6 +678,7 @@ object LogcatSnapshot {
             }
             // Saringan HANYA dari dump utuh (tak galat/terpotong/habis waktu); selain itu ringkasan memakai shell.
             filtered = lineTee.takeIf { shellError == null && !truncated && logBytes > 0L }?.result()
+            scan = runCatching { scanner.result() }.getOrNull() // valid utk byte yg terbaca walau dump galat
         }
     }
 
@@ -644,21 +693,22 @@ object LogcatSnapshot {
                 dump.writeLog(out) // ekor mentah, bagian TERAKHIR berkas (idempoten: aman bila fill diulang)
             }
         }
-        RawOutcome(name, written.where, written.fileBytes, dump.copyResult(), dump.exit, dump.shellError)
+        RawOutcome(name, written.where, written.fileBytes, dump.copyResult(), written.uri, dump.shellError)
     } catch (e: Throwable) {
         val err = "${e.javaClass.simpleName}: ${e.message ?: "null"}".take(ERR_MAX_SHELL)
         val partial = CopyResult(dump.logBytes, dump.truncated, null, dump.droppedBytes)
-        RawOutcome(name, NO_FILE, 0L, partial, dump.exit, err)
+        // Batch 1.4.7: diagnosis + ringkasan + jurnal TIDAK ikut hilang hanya karena ekor logcat gagal ditulis.
+        val rescue = runCatching {
+            writeRawText(app, name) { out -> out.write((head + RESCUE_NOTE + err + "\n").toByteArray(Charsets.UTF_8)) }
+        }.getOrNull()
+        if (rescue != null) {
+            RawOutcome(name, rescue.where, rescue.fileBytes, partial, rescue.uri, "$err (berkas hanya kepala)")
+        } else {
+            RawOutcome(name, NO_FILE, 0L, partial, null, err)
+        }
     }
 
-    private class RawWrite(val where: String, val fileBytes: Long)
-
-    /** Penampung buang: hanya untuk mengukur `LogTailSpool.droppedBytes` tanpa menulis ke mana pun. */
-    private class DiscardStream : OutputStream() {
-        override fun write(b: Int) = Unit
-
-        override fun write(b: ByteArray, off: Int, len: Int) = Unit
-    }
+    private class RawWrite(val where: String, val fileBytes: Long, val uri: String?)
 
     private class CountingStream(private val inner: OutputStream) : OutputStream() {
         var count = 0L
@@ -712,7 +762,7 @@ object LogcatSnapshot {
                         val done = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
                         resolver.update(uri, done, null, null)
                     }
-                    return RawWrite("Documents/LagFix/$name", attempt.getOrDefault(0L))
+                    return RawWrite("Documents/LagFix/$name", attempt.getOrDefault(0L), uri.toString())
                 }
                 mediaError = attempt.exceptionOrNull()
                 runCatching { resolver.delete(uri, null, null) } // jangan tinggalkan baris pending 0 byte
@@ -724,7 +774,7 @@ object LogcatSnapshot {
         val file = File(dir, name)
         file.outputStream().buffered().use(fill)
         val note = mediaError?.let { " [MediaStore gagal: ${it.message ?: "null"}]" }.orEmpty()
-        return RawWrite("App files (cadangan): ${file.absolutePath}$note", file.length())
+        return RawWrite("App files (cadangan): ${file.absolutePath}$note", file.length(), null)
     }
 
     /** Proses shell via Shizuku (refleksi, pola sama dgn `FstrimExecutor.sh`) — stdout+stderr digabung. */
@@ -747,12 +797,17 @@ object LogcatSnapshot {
             lines += "$label: " + runCatching { block()?.toString() ?: "null" }
                 .getOrElse { "(gagal: ${it.javaClass.simpleName}: ${it.message ?: "null"})".take(ERR_MAX_ITEM) }
         }
-        item("Toggle layanan persisten (Prefs)") { Prefs(ctx).persistentServiceEnabled }
+        item(AppSideLabels.VERSION) {
+            @Suppress("DEPRECATION") // PackageInfoFlags baru hanya API 33+; minSdk 26 -> overload lama cukup.
+            val info = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
+            "${info.versionName} (${PackageInfoCompat.getLongVersionCode(info)})"
+        }
+        item(AppSideLabels.TOGGLE) { Prefs(ctx).persistentServiceEnabled }
         item("Umur proses app") {
             val ageMs = SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime()
             "${ageMs / MS_PER_SECOND} dtk"
         }
-        item("Notifikasi diizinkan") {
+        item(AppSideLabels.NOTIF_ALLOWED) {
             ctx.getSystemService(NotificationManager::class.java)?.areNotificationsEnabled()
         }
         item("Notifikasi aktif milik app") {
@@ -763,22 +818,22 @@ object LogcatSnapshot {
                     "umur=${(now - it.postTime) / MS_PER_SECOND}dtk"
             }
         }
-        item("Servis PersistentTrimService berjalan") {
+        item(AppSideLabels.SERVICE) {
             val am = ctx.getSystemService(ActivityManager::class.java)
             @Suppress("DEPRECATION") // sejak API 26 hanya mengembalikan servis milik app sendiri — cukup.
             val svc = am?.getRunningServices(MAX_RUNNING_SERVICES).orEmpty()
                 .firstOrNull { it.service.className == PersistentTrimService::class.java.name }
             if (svc == null) "tidak" else "ya (foreground=${svc.foreground})"
         }
-        item("Pengecualian optimasi baterai") {
+        item(AppSideLabels.BATTERY) {
             ctx.getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(ctx.packageName)
         }
         item("Recents (baca balik flag task app)") { recentsReadBack(ctx) } // v134
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            item("Dibatasi di latar belakang (isBackgroundRestricted)") {
+            item(AppSideLabels.RESTRICTED) {
                 ctx.getSystemService(ActivityManager::class.java)?.isBackgroundRestricted
             }
-            item("Standby bucket") {
+            item(AppSideLabels.BUCKET) {
                 val b = ctx.getSystemService(UsageStatsManager::class.java)?.appStandbyBucket
                 if (b == null) "(tidak tersedia)" else "${standbyBucketName(b)} ($b)"
             }
@@ -812,21 +867,22 @@ object LogcatSnapshot {
     // Batas sistem (ActivityManager): galat apa pun dicatat sbg teks, tak membatalkan snapshot (prinsip v86).
     @Suppress("TooGenericExceptionCaught")
     @RequiresApi(Build.VERSION_CODES.R)
-    private fun exitReasons(ctx: Context): Pair<String, Int> {
+    private fun exitReasons(ctx: Context): ExitReport {
         return try {
             val am = ctx.getSystemService(ActivityManager::class.java)
-                ?: return "(ActivityManager tidak tersedia)" to 0
+                ?: return ExitReport("(ActivityManager tidak tersedia)", emptyList())
             val list = am.getHistoricalProcessExitReasons(null, 0, MAX_EXIT_RECORDS)
             if (list.isEmpty()) {
-                "(kosong)" to 0
+                ExitReport("(kosong)", emptyList())
             } else {
-                list.joinToString("\n") { i ->
+                val text = list.joinToString("\n") { i ->
                     "${stamp(i.timestamp)} pid=${i.pid} reason=${exitReasonName(i.reason)}(${i.reason}) " +
                         "status=${i.status} importance=${i.importance} desc=${i.description ?: "-"}"
-                } to list.size
+                }
+                ExitReport(text, list.map { ExitEntry(it.timestamp, exitReasonName(it.reason)) })
             }
         } catch (e: Throwable) {
-            "(gagal: ${e.javaClass.simpleName}: ${e.message ?: "null"})".take(ERR_MAX_SECTION) to 0
+            ExitReport("(gagal: ${e.javaClass.simpleName}: ${e.message ?: "null"})".take(ERR_MAX_SECTION), emptyList())
         }
     }
 }

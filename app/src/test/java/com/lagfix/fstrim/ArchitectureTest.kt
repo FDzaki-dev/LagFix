@@ -19,7 +19,7 @@ private const val MAX_DETAIL_CHARS = 220
 private val NON_COMPOSE_FILES = listOf(
     "AppLinks", "BootReceiver", "BootTrimSetting", "BoundedShell", "CatchJournal", "CrashLogger", "DiagJournal",
     "FstrimExecutor", "KillCatcher", "LagFixApp", "LagFixSlimWidgetProvider", "LagFixTileService",
-    "LagFixWidgetProvider", "LeaveStop", "LogBuffer", "LogTailSpool", "LogcatSnapshot", "OwnLogcat",
+    "LagFixWidgetProvider", "LeaveStop", "LogBuffer", "LogDiagnosis", "LogTailSpool", "LogcatSnapshot", "OwnLogcat",
     "PersistentTrimService", "Prefs", "ProcessCatcher", "RecentsExclusion", "ReleaseRef", "SilentInstallResult",
     "SilentInstaller", "TimeFormat", "TrimWorker", "UpdateChecker", "UpdateHttp", "UpdateWebFallback",
     "VendorSettings",
@@ -29,7 +29,8 @@ private val NON_COMPOSE_FILES = listOf(
 // Servis/widget/tile (PersistentTrimService, LagFixWidgetProvider, ...) SENGAJA tak termasuk: membuka MainActivity.
 private val UI_FREE_CORE_FILES = listOf(
     "AppLinks", "BootTrimSetting", "BoundedShell", "CatchJournal", "CrashLogger", "DiagJournal", "FstrimExecutor",
-    "KillCatcher", "LeaveStop", "LogBuffer", "LogTailSpool", "LogcatSnapshot", "OwnLogcat", "Prefs", "ProcessCatcher",
+    "KillCatcher", "LeaveStop", "LogBuffer", "LogDiagnosis", "LogTailSpool", "LogcatSnapshot", "OwnLogcat", "Prefs",
+    "ProcessCatcher",
     "RecentsExclusion", "ReleaseRef", "SilentInstallResult", "SilentInstaller", "TimeFormat", "TrimWorker",
     "UpdateChecker", "UpdateHttp", "UpdateWebFallback", "VendorSettings",
 )

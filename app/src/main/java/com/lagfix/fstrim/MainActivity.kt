@@ -802,6 +802,7 @@ private fun LogReaderCard(ctx: Context, onFeedback: (String) -> Unit) {
     var loading by remember { mutableStateOf(false) }
     var testing by remember { mutableStateOf(false) }
     var capturing by remember { mutableStateOf(false) } // v84: snapshot logcat
+    var lastPackage by remember { mutableStateOf<SnapshotSummary?>(null) } // Batch 1.4.7: bagikan/salin temuan
     var logs by remember { mutableStateOf<List<CrashLogger.LogFile>>(emptyList()) }
     var showAllLogs by rememberSaveable { mutableStateOf(false) } // v98: daftar diringkas ke PREVIEW_COUNT
     var explainOpen by rememberSaveable { mutableStateOf(false) } // v172: penjelasan tombol terlipat
@@ -876,6 +877,7 @@ private fun LogReaderCard(ctx: Context, onFeedback: (String) -> Unit) {
                             )
                         } else {
                             result.onSuccess {
+                                lastPackage = it
                                 onFeedback(it.feedback())
                                 load()
                             }.onFailure { onFeedback("Snapshot GAGAL: ${it.message ?: "error tidak diketahui"}") }
@@ -887,6 +889,47 @@ private fun LogReaderCard(ctx: Context, onFeedback: (String) -> Unit) {
             contentPadding = FlushPadding,
             shape = FlushShape
         ) { Text(if (capturing) "Mengambil…" else "Ambil paket log lengkap", Modifier.weight(1f)) }
+        // Batch 1.4.7 (perintah user: logcat easy to use & actionable): sesudah paket jadi, temuan otomatis terlihat
+        // langsung di layar dan paket bisa dibagikan/ditempel tanpa membuka file manager.
+        lastPackage?.takeIf { it.rawName != null }?.let { pkg ->
+            if (pkg.verdict.isNotEmpty()) {
+                val bad = pkg.verdict.contains("KRITIS")
+                Text(
+                    pkg.verdict,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (bad) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(LagSpacing.lg)) {
+                pkg.shareUri?.let { uri ->
+                    TextButton(
+                        contentPadding = FlushPadding,
+                        shape = FlushShape,
+                        onClick = {
+                            runCatching {
+                                val send = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_STREAM, Uri.parse(uri))
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                }
+                                val chooser = Intent.createChooser(send, "Kirim paket log")
+                                ctx.startActivity(chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            }.onFailure { onFeedback("Gagal membuka menu bagikan: ${it.message ?: "error"}") }
+                        }
+                    ) { Text("Bagikan paket") }
+                }
+                if (pkg.diagnosis.isNotEmpty()) {
+                    TextButton(
+                        contentPadding = FlushPadding,
+                        shape = FlushShape,
+                        onClick = {
+                            clipboard?.setPrimaryClip(ClipData.newPlainText("LagFix diagnosis", pkg.diagnosis))
+                            onFeedback("Temuan disalin ke clipboard.")
+                        }
+                    ) { Text("Salin temuan") }
+                }
+            }
+        }
         // v172 (laporan user: hierarki membingungkan): dulu 3 paragraf penjelasan menyela deretan tombol
         // (tombol, paragraf, tombol, paragraf). Kini aksi berkumpul di atas, penjelasan terlipat (kalimat tak diubah).
         FoldHeader("Penjelasan tombol", explainOpen) { explainOpen = !explainOpen }
@@ -903,7 +946,8 @@ private fun LogReaderCard(ctx: Context, onFeedback: (String) -> Unit) {
             )
             Text(
                 "Menyimpan SATU berkas teks mentah (tanpa zip) di Documents/LagFix, tidak tampil di daftar ini: " +
-                    "LagFix_paket_….txt. Isinya berurutan: meta dump, ringkasan status sistem — notifikasi, " +
+                    "LagFix_paket_….txt. Isinya berurutan: diagnosis (temuan otomatis + aksi + bukti; BACA DULU), " +
+                    "meta dump, ringkasan status sistem — notifikasi, " +
                     "servis, jadwal, baterai — dan alasan proses mati, jurnal diagnostik (frame metrics, " +
                     "penangkap proses, dll.; jurnal juga bisa dibaca di daftar ini), lalu dump logcat tanpa " +
                     "filter di bagian paling akhir (setelah baris \"=== logcat ===\"; hanya bagian TERBARU yang " +
