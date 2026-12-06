@@ -889,7 +889,7 @@ private fun LogReaderCard(ctx: Context, onFeedback: (String) -> Unit) {
         lastPackage?.takeIf { it.rawName != null }?.let { pkg ->
             // Batch 1.4.10: paket kini bertahan antar sesi, jadi nama berkasnya ditampilkan (tahu mana yg dibagikan).
             Text(
-                "Paket terakhir: ${pkg.rawName}",
+                "Paket terakhir: ${pkg.rawName.orEmpty()}", // orEmpty: detekt NullableToStringCall (run 73)
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

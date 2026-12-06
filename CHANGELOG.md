@@ -1,5 +1,11 @@
 # Changelog
 
+## Batch 1.4.12
+- User menguji 1.4.11 di perangkat (build 194): perbaikan progres/hasil paket dan tombol Bagikan/Salin VERIFIED; log 11:00 menunjukkan pengambilan paket selamat dari buka-ulang app.
+- CI run 73 (1.4.11): 393 tes, ArchUnit, detekt, lint hijau; sisa detektDebug 1 (`NullableToStringCall` `MainActivity.kt:892`) dan SpotBugs 2 (`SnapshotRunner.kt:73`). Perbaikan: `pkg.rawName.orEmpty()`; penanda pengumuman `SnapshotRunner` kini `AtomicLong` (atomik, perilaku sama).
+- Berkas: `MainActivity.kt`, `SnapshotRunner.kt`.
+- Belum dijalankan di CI.
+
 ## Batch 1.4.11
 - Laporan user (rekaman 10:49 + paket 10:47, build 193): toast "Snapshot GAGAL: ... masih berjalan" tiap ketukan, tombol Bagikan/Salin tak muncul, tak ada tanda progres/selesai saat mengumpulkan logcat.
 - Akar: Back di tengah pengambilan menghancurkan Activity; hasil di scope Compose terbuang (berkas tetap ditulis tetapi tombol/`Prefs.lastPackage` tak terisi) dan Activity baru tak tahu pengambilan masih berjalan.

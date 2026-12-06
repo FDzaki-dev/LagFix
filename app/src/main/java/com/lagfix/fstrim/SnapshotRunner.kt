@@ -12,6 +12,7 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicLong
 
 // Batch 1.4.11 (laporan user, rekaman 10:49: layar tak menunjukkan pengambilan paket sedang berjalan, ketukan kedua
 // memunculkan "Snapshot GAGAL: ... masih berjalan", tombol Bagikan/Salin tak pernah muncul). AKAR (log 10:47:59):
@@ -39,7 +40,7 @@ object SnapshotRunner {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val progressFlow = MutableStateFlow<SnapshotProgress?>(null)
     private val outcomeFlow = MutableStateFlow<SnapshotOutcome?>(null)
-    private var announcedAtMs = 0L
+    private val announcedAtMs = AtomicLong(0L) // Atomic (bukan synchronized+var): SpotBugs SSD/ST_WRITE pada `object`
 
     val progress: StateFlow<SnapshotProgress?> = progressFlow.asStateFlow()
     val outcome: StateFlow<SnapshotOutcome?> = outcomeFlow.asStateFlow()
@@ -69,7 +70,6 @@ object SnapshotRunner {
     }
 
     /** true tepat SEKALI per hasil (UI pertama yg melihatnya mengumumkan); cegah pengumuman ulang tiap buka tab. */
-    fun claimAnnouncement(o: SnapshotOutcome): Boolean = synchronized(this) {
-        (o.finishedAtMs > announcedAtMs).also { if (it) announcedAtMs = o.finishedAtMs }
-    }
+    fun claimAnnouncement(o: SnapshotOutcome): Boolean =
+        announcedAtMs.getAndAccumulate(o.finishedAtMs) { a, b -> maxOf(a, b) } < o.finishedAtMs
 }
