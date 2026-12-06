@@ -238,6 +238,12 @@ internal fun copyCapped(input: InputStream, output: OutputStream, maxBytes: Long
     }
 }
 
+// Batch 1.4.11: nama tahap pengambilan paket (ditampilkan UI lewat `SnapshotRunner`).
+internal const val SNAPSHOT_STAGE_START = "0/3 memulai"
+internal const val SNAPSHOT_STAGE_DUMP = "1/3 mengumpulkan logcat (terlama)"
+internal const val SNAPSHOT_STAGE_SUMMARY = "2/3 menyusun ringkasan dan diagnosis"
+internal const val SNAPSHOT_STAGE_WRITE = "3/3 menulis berkas ke Documents/LagFix"
+
 /** Ringkasan hasil [LogcatSnapshot.capture] untuk umpan balik UI. */
 data class SnapshotSummary(
     val shizukuReady: Boolean,
@@ -431,7 +437,7 @@ object LogcatSnapshot {
         )
     )
 
-    fun capture(ctx: Context): Result<SnapshotSummary> = runCatching {
+    fun capture(ctx: Context, onStage: (String) -> Unit = {}): Result<SnapshotSummary> = runCatching {
         // v98: satu snapshot dalam satu waktu; ketukan kedua saat yg pertama berjalan -> galat jelas di UI.
         check(running.compareAndSet(false, true)) { "Snapshot sebelumnya masih berjalan — tunggu sampai selesai." }
         try {
@@ -443,12 +449,15 @@ object LogcatSnapshot {
             try {
                 // Urutan (Batch 1.3.3, SATU berkas): (1) dump -> spool, (2) ringkasan (saringan dump itu), (3) tulis
                 // kepala (meta/ringkasan/jurnal) lalu ekor logcat mentah ke berkas yang sama.
+                onStage(SNAPSHOT_STAGE_DUMP) // Batch 1.4.11: tahap utk UI (SnapshotRunner)
                 dump.collect()
+                onStage(SNAPSHOT_STAGE_SUMMARY)
                 // Batch 1.4.7: galat tak terduga di ringkasan TIDAK menggagalkan berkas (dump + jurnal tetap ditulis).
                 val built = runCatching { buildSummary(app, ready, now, name, dump) }.getOrElse {
                     val why = "${it.javaClass.simpleName}: ${it.message ?: "null"}".take(ERR_MAX_SHELL)
                     SummaryParts("(ringkasan GAGAL: $why)", 0, 0, 0, DiagnosisReport("", ""))
                 }
+                onStage(SNAPSHOT_STAGE_WRITE)
                 val head = dump.headText(built.report.text, built.text, DiagJournal.read(app), now)
                 val raw = writePackage(app, name, dump, head)
                 pruneOldLogs(app) // paket tak lewat `CrashLogger.writeToFile`, jadi FIFO 50 dijalankan di sini

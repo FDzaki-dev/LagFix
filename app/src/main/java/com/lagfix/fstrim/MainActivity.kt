@@ -43,6 +43,7 @@ import androidx.compose.material3.AlertDialog
 import com.lagfix.fstrim.LagButton as Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import com.lagfix.fstrim.LagChip as FilterChip
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -53,6 +54,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -88,10 +90,8 @@ import androidx.core.content.ContextCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.net.toUri
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -275,10 +275,6 @@ private fun HomeScreen(vm: MainViewModel) {
 // diubah: Riwayat tetap maks 30 baris (Prefs) & daftar log tetap maks 50 file FIFO terbaru (CrashLogger.listLogs);
 // yang dibatasi hanya berapa baris yang langsung terlihat, sisanya lewat tombol "Tampilkan semua".
 private const val PREVIEW_COUNT = 5
-
-// v98 (laporan user: label "Mengambil…" tak kunjung selesai): pagar UI. Bila snapshot melewati batas ini, tombol
-// dilepas & user diberi tahu; pekerjaan di latar belakang dibiarkan selesai sendiri (tak bisa dibatalkan paksa).
-private const val SNAPSHOT_UI_TIMEOUT_MS = 240_000L
 
 // v10: tab "Utama" — status Shizuku, aksi jalankan fstrim, Riwayat, Statistik. (Batch 1.3.7: Pembaruan + label
 // versi pindah ke tab Pembaruan.)
@@ -801,7 +797,10 @@ private fun SettingsTab(
 private fun LogReaderCard(ctx: Context, onFeedback: (String) -> Unit) {
     var loading by remember { mutableStateOf(false) }
     var testing by remember { mutableStateOf(false) }
-    var capturing by remember { mutableStateOf(false) } // v84: snapshot logcat
+    // Batch 1.4.11: pengambilan paket berjalan di `SnapshotRunner` (tingkat proses): status & hasilnya selamat dari
+    // Back/penghancuran Activity; UI hanya mengamati (sebelumnya `capturing` lokal + scope Compose = hasil terbuang).
+    val progress by SnapshotRunner.progress.collectAsState()
+    val outcome by SnapshotRunner.outcome.collectAsState()
     // Batch 1.4.7: bagikan/salin temuan. Batch 1.4.10: nilai awal dibaca dari disk (`Prefs.lastPackage`) agar tombol
     // tetap ada sesudah app ditinggalkan (`LeaveGuard` menghapus task) atau Activity dibuat ulang.
     var lastPackage by remember { mutableStateOf<SnapshotSummary?>(Prefs(ctx).lastPackage) }
@@ -855,43 +854,36 @@ private fun LogReaderCard(ctx: Context, onFeedback: (String) -> Unit) {
             ) { Text(if (testing) "Menguji…" else "Tes tulis log") }
         }
         // v84 (perintah user: perluas catch logcat): 1 file ringkasan bukti tanpa adb/PC.
+        // Batch 1.4.11: hasil yg selesai saat layar ditinggalkan diumumkan SEKALI begitu kartu ini tampil lagi.
+        LaunchedEffect(outcome) {
+            val o = outcome
+            if (o != null && SnapshotRunner.claimAnnouncement(o)) {
+                val done = o.summary
+                if (done != null) {
+                    lastPackage = done
+                    onFeedback(done.feedback())
+                    load()
+                } else {
+                    onFeedback("Snapshot GAGAL: ${o.error ?: "error tidak diketahui"}")
+                }
+            }
+        }
         TextButton(
             onClick = {
-                if (!capturing) {
-                    capturing = true
-                    scope.launch {
-                        // v98: pekerjaan berat di IO, tapi UI hanya menunggu sampai SNAPSHOT_UI_TIMEOUT_MS supaya
-                        // label tak bisa macet selamanya (scope = Main, jadi state di bawah aman diubah langsung).
-                        val job = async(Dispatchers.IO) {
-                            LeaveGuard.beginWork() // v140: selama snapshot jalan, leave TIDAK menghapus task
-                            try {
-                                LogcatSnapshot.capture(ctx)
-                            } finally {
-                                LeaveGuard.endWork()
-                            }
-                        }
-                        val result = withTimeoutOrNull(SNAPSHOT_UI_TIMEOUT_MS) { job.await() }
-                        capturing = false
-                        if (result == null) {
-                            onFeedback(
-                                "Snapshot belum selesai setelah ${SNAPSHOT_UI_TIMEOUT_MS / 1000} dtk; masih " +
-                                    "berjalan di latar belakang. Cek Documents/LagFix beberapa saat lagi."
-                            )
-                        } else {
-                            result.onSuccess {
-                                lastPackage = it
-                                Prefs(ctx).lastPackage = it // Batch 1.4.10: bertahan walau task dihapus
-                                onFeedback(it.feedback())
-                                load()
-                            }.onFailure { onFeedback("Snapshot GAGAL: ${it.message ?: "error tidak diketahui"}") }
-                        }
-                    }
+                if (SnapshotRunner.start(ctx)) {
+                    onFeedback("Mengambil paket log, biasanya 1-2 menit. Hasil dan tombolnya muncul di sini.")
+                } else {
+                    onFeedback("Pengambilan paket log masih berjalan; lihat tahapnya di bawah tombol.")
                 }
             },
             modifier = Modifier.fillMaxWidth(),
             contentPadding = FlushPadding,
             shape = FlushShape
-        ) { Text(if (capturing) "Mengambil…" else "Ambil paket log lengkap", Modifier.weight(1f)) }
+        ) { Text(if (progress != null) "Mengambil…" else "Ambil paket log lengkap", Modifier.weight(1f)) }
+        progress?.let { p ->
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            Text(snapshotProgressText(p.stage, p.startedAtMs), style = MaterialTheme.typography.bodySmall)
+        }
         // Batch 1.4.7 (perintah user: logcat easy to use & actionable): sesudah paket jadi, temuan otomatis terlihat
         // langsung di layar dan paket bisa dibagikan/ditempel tanpa membuka file manager.
         lastPackage?.takeIf { it.rawName != null }?.let { pkg ->

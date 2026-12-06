@@ -1,5 +1,12 @@
 # Changelog
 
+## Batch 1.4.11
+- Laporan user (rekaman 10:49 + paket 10:47, build 193): toast "Snapshot GAGAL: ... masih berjalan" tiap ketukan, tombol Bagikan/Salin tak muncul, tak ada tanda progres/selesai saat mengumpulkan logcat.
+- Akar: Back di tengah pengambilan menghancurkan Activity; hasil di scope Compose terbuang (berkas tetap ditulis tetapi tombol/`Prefs.lastPackage` tak terisi) dan Activity baru tak tahu pengambilan masih berjalan.
+- Perbaikan: `SnapshotRunner` (tingkat proses) menjalankan pengambilan, mengisi `Prefs.lastPackage` sendiri, dan mengekspos progres/hasil; UI menampilkan label "Mengambil…", bar progres, tahap 1/3-3/3, jam mulai, perkiraan 1-2 menit; hasil diumumkan sekali (juga bila selesai saat layar ditinggalkan); ketukan saat berjalan kini pesan "masih berjalan", bukan GAGAL.
+- Berkas: `SnapshotRunner.kt` (baru), `LogcatSnapshot.kt`, `MainActivity.kt`, `ArchitectureTest.kt`, `SnapshotRunnerTest.kt` (baru, 3 tes).
+- Belum dijalankan di CI dan belum diuji di perangkat.
+
 ## Batch 1.4.10
 - Laporan user: "Bagikan paket" membuka percakapan baru dan app keluar sehingga tombol "Salin temuan"/"Bagikan paket" hangus (logcat harus dikumpulkan ulang).
 - Akar: `lastPackage` hanya `remember`, dan Bagikan memakai `startActivity` biasa sehingga `LeaveGuard` menghapus task. Perbaikan: hasil paket terakhir disimpan di `Prefs.lastPackage` (bertahan antar sesi/penghapusan task), Bagikan memakai `startExternal`, UI menampilkan "Paket terakhir: <nama berkas>".
