@@ -1,5 +1,11 @@
 # Changelog
 
+## Batch 1.4.16
+- Laporan user: tab Pengaturan 1.4.15 tanpa teks terbungkus/ellipsis; lanjut refactor UI. Akar: teks di luar app (widget, tile, toast, notifikasi) masih menyebut fstrim, "Bersih", "Jalankan", dan "layanan persisten".
+- Perbaikan (hanya `strings.xml`): widget "Rapikan Sekarang"/"Rapikan", status "Rapi ✓" dan "Menunggu Shizuku"; tile "Jaga LagFix"; toast "Penyimpanan berhasil dirapikan" dan "Gagal merapikan penyimpanan: ..."; saluran dan teks notifikasi "Penjaga LagFix" tanpa istilah fstrim. Panjang teks status widget tidak melebihi teks lama.
+- Berkas: `strings.xml`, `StringsResourceTest.kt` (baru, 4 tes: argumen format, apostrof, lebar status/tombol widget).
+- Belum dijalankan di CI dan belum dilihat di perangkat.
+
 ## Batch 1.4.15
 - Permintaan user: lanjut refactor UI (lanjutan 1.4.14: lebih premium dan lebih bisa diterima user awam). Akar: tab Pengaturan masih memakai istilah teknis (fstrim, interval radikal, WorkManager, Doze, layanan latar depan persisten, nama setting sistem dan "1 ms" di kartu boot).
 - Perbaikan (teks saja; callback, Prefs, jadwal, dan alur Shizuku tak berubah): kartu Jadwal ("Seberapa sering", "Mode sangat sering", snackbar "Jadwal diubah: tiap ..."), kartu "Jaga jadwal tetap jalan" (sakelar "Jaga LagFix tetap hidup", status baterai dan peringatan lebih ringkas), kartu "Rapikan saat HP dinyalakan" (nama setting dan nilai mentah dipindah ke lipatan "Detail teknis"; baris status dan tombol berbahasa sehari-hari), dialog Tentang. Helper baru `SettingsCopy.kt`.

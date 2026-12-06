@@ -5,7 +5,7 @@ Utilitas Android non-root untuk memicu dan menjadwalkan `fstrim` (TRIM pada UFS/
 Pengaturan > Tampilan: Glassmorphism (default), Neumorphism, **Desert Titanium** (pelat titanium pasir beraksen es; ornamen statis bukit pasir berpita riak, kontur, skala ukur, dan baut), **Abyssal Teal** (pelat navy-teal beraksen biolumin teal dan coral lembut; ornamen statis berkas cahaya, cincin kaustik, gelembung, dan sonar), **Ember Basalt** (pelat basalt cokelat-arang beraksen bara jingga dan slate-biru; ornamen statis rekahan magma, percikan bara, dan retak yang merambat dari sudut kartu), dan **Midnight Forest** (zamrud + ultramarine; kartu, tombol, chip, dan switch berelief timbul/cekung seperti Neumorphism dengan tinta hijau-hitam; ornamen statis daun pakis, rasi bintang, dan hutan cemara di latar). Pilihan tersimpan di prefs `lagfix_theme`.
 
 ## Widget (Batch 1.0.0)
-Dua widget layar utama: kartu biasa (judul, status 2 baris, tombol) dan **LagFix (fstrim) · Ramping** (satu baris: ikon, status terakhir, tombol "Jalankan"; 1x4 sel). Keduanya memicu jalur yang sama dan disegarkan bersama setelah trim selesai.
+Dua widget layar utama: kartu biasa (judul, status 2 baris, tombol) dan **LagFix (fstrim) · Ramping** (satu baris: ikon, status terakhir, tombol "Rapikan" (sebelum 1.4.16: "Jalankan"); 1x4 sel). Keduanya memicu jalur yang sama dan disegarkan bersama setelah trim selesai.
 
 ## Batas berkas log (Batch 1.0.0)
 Berkas `LagFix_*.txt` (termasuk paket log) dan `LagFix_*.zip` (paket lama <= 1.3.1) di `Documents/LagFix` (serta cadangan di folder files aplikasi) dipangkas FIFO: maksimal 50 berkas terbaru, dihapus sesudah tiap penulisan log. Sebelumnya batas 50 hanya memotong daftar di aplikasi.
