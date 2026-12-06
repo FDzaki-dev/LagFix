@@ -1,5 +1,14 @@
 # Changelog
 
+## Batch 1.4.20
+- Penilaian mandiri rekaman 1.4.19: ditemukan 4 cacat desain, semuanya diperbaiki.
+- Kartu Jadwal: jarak bawah ditambah supaya penggaris ornamen tidak menyentuh baris terakhir.
+- Beranda: tombol utama kini "Rapikan sekarang", satu baris dan rata tengah (dulu membungkus dua baris, rata kiri).
+- Kartu "Rapikan saat HP dinyalakan": kalimat status tidak lagi lebih besar dari penjelasan; tombol tanpa aksi (sudah aktif) disembunyikan.
+- Pil lipat (Statistik dan grafik, Detail teknis, Log diagnostik, dst.): penanda buka/tutup memakai chevron gambar yang sama dengan baris seksi, bukan glif kecil.
+- Berkas: `Design.kt`, `MainActivity.kt`, `HomeHero.kt`, `SettingsCopy.kt`, `SettingsCopyTest.kt`.
+- Belum dijalankan di CI dan belum dilihat di perangkat; sandbox tanpa `kotlinc`.
+
 ## Batch 1.4.19
 - Meneruskan resume point 1.4.18 (kandidat lanjutan dari penilaian rekaman): hanya teks dan format, tanpa perubahan layout/state.
 - Subjudul kartu Jadwal dan Pembaruan diperpendek (<= 30 karakter) supaya tidak menyentuh ornamen kanan-atas.

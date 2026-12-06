@@ -169,14 +169,14 @@ internal fun HeroStatusCard(
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth().alpha(progressAlpha))
                     }
                 }
-                val runLabel = if (running) "Merapikan\u2026" else "Rapikan penyimpanan sekarang"
+                val runLabel = if (running) RUNNING_LABEL else RUN_NOW_LABEL
                 if (ready) {
                     Button(onClick = onRunNow, enabled = !running, modifier = Modifier.fillMaxWidth()) {
-                        Text(runLabel)
+                        Text(runLabel, textAlign = TextAlign.Center)
                     }
                 } else {
                     LagTonalButton(onClick = onRunNow, enabled = false, modifier = Modifier.fillMaxWidth()) {
-                        Text(runLabel)
+                        Text(runLabel, textAlign = TextAlign.Center)
                     }
                 }
                 if (lastRunVerdict != null && lastRunAgo != null) {

@@ -88,6 +88,12 @@ internal const val SCHEDULE_SUBTITLE = "Rapikan penyimpanan otomatis"
 internal const val UPDATE_SUBTITLE = "Versi baru dari GitHub"
 
 /** Baris status baterai (bagian terbuka Jaga jadwal tetap jalan) dan label pil panduan; dijaga <= 26 karakter. */
+/**
+ * Label tombol utama beranda. Batch 1.4.20 (rekaman 1.4.19): "Rapikan penyimpanan sekarang" membungkus 2 baris dan
+ * rata kiri di tombol lebar; kini satu baris (headline di atasnya sudah menyebut penyimpanan) dan rata tengah.
+ */
+internal const val RUN_NOW_LABEL = "Rapikan sekarang"
+internal const val RUNNING_LABEL = "Merapikan\u2026"
 internal const val BATTERY_FREE_LABEL = "Baterai: tidak dibatasi"
 internal const val GUIDE_FOLD_LABEL = "Tips agar tidak dimatikan"
 

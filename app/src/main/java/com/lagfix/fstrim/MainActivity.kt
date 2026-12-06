@@ -44,6 +44,7 @@ import com.lagfix.fstrim.LagButton as Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import com.lagfix.fstrim.LagChip as FilterChip
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -438,7 +439,7 @@ private fun SettingsTab(
 @Composable
 private fun ScheduleCard(ui: UiState, vm: MainViewModel, onFeedback: (String) -> Unit) {
     GlassCard(Modifier.fillMaxWidth(), animateSize = true) {
-        Column(Modifier.padding(LagSpacing.lg), verticalArrangement = Arrangement.spacedBy(LagSpacing.sm)) {
+        Column(Modifier.padding(TextCardPadding), verticalArrangement = Arrangement.spacedBy(LagSpacing.sm)) {
             CardTitle("Jadwal", SCHEDULE_SUBTITLE)
             ToggleRow(
                 "Jadwal otomatis",
@@ -874,16 +875,20 @@ private fun BootTrimBody(ui: UiState, vm: MainViewModel) {
     }
     SectionDivider() // v175: sekat antara penjelasan dan nilai sistem + aksinya
     val reading = bootTrim.reading
-    Text(bootTrimStatusLine(shizukuReady, reading))
+    Text(bootTrimStatusLine(shizukuReady, reading), style = MaterialTheme.typography.bodyMedium)
     bootTrim.note?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
     val alreadyOn = reading == BootTrimReading.Value(BootTrimSetting.EVERY_REBOOT_MS)
     val canChange = shizukuReady && !bootTrim.busy && reading != null
-    Button(
-        onClick = { vm.changeBootTrim(true) },
-        enabled = canChange && !alreadyOn,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Text(bootTrimActionLabel(reading))
+    // Batch 1.4.20 (rekaman 1.4.19): bila sudah 1 ms, tombol "Ganti ke tiap HP dinyalakan" tak punya aksi dan hanya
+    // tampil sebagai tombol mati yang hampir tak terbaca; status di atasnya sudah menjelaskan keadaannya.
+    if (!alreadyOn) {
+        Button(
+            onClick = { vm.changeBootTrim(true) },
+            enabled = canChange,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(bootTrimActionLabel(reading))
+        }
     }
     TextButton(
         onClick = { vm.changeBootTrim(false) },
@@ -1610,7 +1615,9 @@ private fun FoldHeader(label: String, expanded: Boolean, onToggle: () -> Unit) {
         colors = foldBarColors() // v177: pil = latar tombol itu sendiri (satu lapis), bukan background luar
     ) {
         Text(label, Modifier.weight(1f))
-        Text(if (expanded) "▴" else "▾", Modifier.decorative())
+        // Batch 1.4.20 (rekaman 1.4.19): glif ▴/▾ hanya ~6 dp (terbaca seperti titik); pakai chevron gambar yang sama
+        // dgn baris seksi (SectionChevron), warna = isi pil (aksen).
+        SectionChevron(expanded, LocalContentColor.current)
     }
 }
 

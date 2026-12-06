@@ -175,4 +175,20 @@ class SettingsCopyTest {
         assertTrue(KEEP_ALIVE_DESCRIPTION.contains("tak bisa disembunyikan"))
         assertTrue(KEEP_ALIVE_DESCRIPTION.contains("Recents"))
     }
+
+    // Batch 1.4.20 ---------------------------------------------------------------------------------------------
+
+    @Test
+    fun runNowLabel_fitsOneLineInThePrimaryButton() {
+        assertTrue("${RUN_NOW_LABEL.length} karakter", RUN_NOW_LABEL.length <= 20)
+        assertTrue(RUNNING_LABEL.length <= 20)
+        assertTrue(RUN_NOW_LABEL.startsWith("Rapikan"))
+    }
+
+    @Test
+    fun textCardPadding_leavesRoomForTheBaseOrnament() {
+        assertTrue(LagSpacing.xl > LagSpacing.lg)
+        assertEquals(LagSpacing.xl, TextCardPadding.calculateBottomPadding())
+        assertEquals(LagSpacing.lg, TextCardPadding.calculateTopPadding())
+    }
 }

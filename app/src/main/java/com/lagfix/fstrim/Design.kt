@@ -106,7 +106,7 @@ internal object LagSpacing {
     val sm = 8.dp
     val md = 12.dp
     val lg = 16.dp
-    val xl = 24.dp // belum dipakai; disiapkan untuk fase M3+
+    val xl = 24.dp // Batch 1.4.20: dipakai sbg bawah [TextCardPadding]
 }
 
 // Warna status Riwayat/Statistik (dipasang via CompositionLocal). `warning` = status "dilewati"
@@ -639,6 +639,18 @@ private val SECTION_CHEVRON_RISE = 4.dp
 private val SECTION_CHEVRON_STROKE = 2.5.dp
 
 /**
+ * Padding kolom kartu yang BERAKHIR dengan teks biasa (mis. Jadwal: "Mode sangat sering" + keterangan). Batch 1.4.20
+ * (rekaman perangkat 1.4.19): bawah `lg` (16 dp) masih kurang; penggaris ornamen dasar kartu tema Desert (~19 dp dari
+ * tepi bawah) menyentuh baris terakhir "(normalnya minimal 15 menit)". Bawah = `xl` (24 dp).
+ */
+internal val TextCardPadding = PaddingValues(
+    start = LagSpacing.lg,
+    top = LagSpacing.lg,
+    end = LagSpacing.lg,
+    bottom = LagSpacing.xl
+)
+
+/**
  * Padding kolom di dalam kartu yang berisi baris lipat (Riwayat, Pengaturan lain). Batch 1.4.18 (rekaman perangkat
  * 1.4.17): bawah = `lg` seperti kartu lain, bukan `xs`; dengan `xs` penggaris/ornamen dasar kartu tema (Desert dst.)
  * menimpa teks baris terakhir ("30 proses tercatat", "Info & diagnostik").
@@ -703,7 +715,7 @@ internal fun CollapsibleSection(
 // pertama tertutup ornamen kontur kartu, jadi tak terbaca sebagai "bisa diketuk". Tertutup = V, terbuka = ^; warna
 // aksen (sama dgn teks lipatan pil) supaya terbaca sebagai kontrol. Dekoratif: maknanya sudah ada di status baris.
 @Composable
-private fun SectionChevron(expanded: Boolean, color: Color) {
+internal fun SectionChevron(expanded: Boolean, color: Color) {
     // `drawBehind` pada Box, bukan `Canvas(...)`: berkas ini sudah mengimpor `ui.graphics.Canvas` (nama sama).
     Box(
         Modifier
