@@ -185,7 +185,7 @@ private fun HomeScreen(vm: MainViewModel) {
     LaunchedEffect(ui.running) {
         if (wasRunning && !ui.running) {
             snackbarHostState.showFeedback(
-                if (ui.lastOk) "fstrim berhasil dijalankan." else "fstrim gagal dijalankan."
+                if (ui.lastOk) "Penyimpanan berhasil dirapikan." else "Gagal merapikan penyimpanan. Lihat Riwayat."
             )
         }
         wasRunning = ui.running
@@ -270,13 +270,19 @@ private fun HomeScreen(vm: MainViewModel) {
                         // v71 (M4): tick ringan; ikut pengaturan sentuhan sistem
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         vm.runNow()
-                    }) { Text("Jalankan") }
+                    }) { Text("Rapikan") }
                 },
                 dismissButton = {
                     TextButton(onClick = { showRunConfirm = false }) { Text("Batal") }
                 },
-                title = { Text("Jalankan fstrim sekarang?") },
-                text = { Text("Ini akan memicu operasi TRIM penyimpanan (non-root, via Shizuku).") }
+                // Batch 1.4.14: bahasa awam; istilah teknis (fstrim/TRIM) tetap disebut sekali di isi dialog.
+                title = { Text("Rapikan penyimpanan sekarang?") },
+                text = {
+                    Text(
+                        "LagFix menjalankan fstrim (TRIM) pada penyimpanan HP supaya tetap lancar. " +
+                            "Tanpa root, lewat Shizuku."
+                    )
+                }
             )
         }
     }
@@ -304,18 +310,23 @@ private fun MainTab(
     } else {
         "Jadwal otomatis nonaktif · atur di tab Pengaturan"
     }
+    // Batch 1.4.14: hasil terakhir + "N menit lalu" ikut tampil di hero (penentuan dilewati/berhasil/gagal = Riwayat).
+    val hasRun = ui.lastRunMs != 0L
+    val lastSkipped = ui.log.firstOrNull()?.contains("dilewati") == true
     HeroStatusCard(
         state = ui.shizuku,
         running = ui.running,
         scheduleLine = scheduleLine,
         onGrant = onGrant,
         onOpen = { openShizuku(ctx, ui.shizuku) },
-        onRunNow = onRunNow
+        onRunNow = onRunNow,
+        lastRunVerdict = if (hasRun) runVerdict(lastSkipped, ui.lastOk) else null,
+        lastRunAgo = if (hasRun) formatAgo(System.currentTimeMillis(), ui.lastRunMs) else null
     )
 
     GlassCard(Modifier.fillMaxWidth(), animateSize = true) { // v71 (M4): tinggi kartu halus saat isi berubah
         Column(Modifier.padding(LagSpacing.lg), verticalArrangement = Arrangement.spacedBy(LagSpacing.xs)) {
-            CardTitle("Riwayat", "Proses fstrim terbaru, manual maupun otomatis")
+            CardTitle("Riwayat", "Catatan setiap perapian penyimpanan, manual maupun otomatis")
             if (ui.lastRunMs == 0L) {
                 HistoryEmptyState() // v68 (M3): copy lama "Belum pernah dijalankan" + petunjuk aksi
             } else {
@@ -1176,21 +1187,29 @@ private fun LogLine(line: String) {
     }
     // v80 (M6): baris "dilewati" (amber) sebelumnya berlabel FAIL padahal legenda Statistik
     // membedakan Dilewati vs Gagal.
+    // Batch 1.4.14 (UI lebih ramah awam): OK/SKIP/FAIL jadi kata biasa; baris utama = kalimat pendek berwarna status
+    // ("Berhasil · Otomatis · 02/10 07:05 PM"); detail teknis (durasi, exit code, pesan) = baris kedua monospace yang
+    // lebih redup. Isi `rest` TIDAK diubah, hanya dipindah.
     val status = when {
-        parsed.ok -> "OK"
-        parsed.skipped -> "SKIP"
-        else -> "FAIL"
+        parsed.ok -> "Berhasil"
+        parsed.skipped -> "Dilewati"
+        else -> "Gagal"
     }
     // v38: tampilkan pemicu run (Manual/Otomatis) kalau ada; baris lama tanpa token -> tanpa tag.
-    val triggerTag = if (parsed.trigger.isNotEmpty()) " (${parsed.trigger})" else ""
+    val triggerTag = if (parsed.trigger.isNotEmpty()) " \u00B7 ${parsed.trigger}" else ""
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("●", modifier = Modifier.decorative(), color = tint, style = MaterialTheme.typography.bodySmall)
         Column {
             Text(
-                "${parsed.stamp} $status$triggerTag ${parsed.rest}",
+                "$status$triggerTag \u00B7 ${parsed.stamp}",
                 style = MaterialTheme.typography.bodySmall,
-                fontFamily = FontFamily.Monospace,
                 color = tint
+            )
+            Text(
+                parsed.rest,
+                style = MaterialTheme.typography.labelSmall,
+                fontFamily = FontFamily.Monospace,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             // v120 (permintaan user): penanda terlambat (mis. ditunda Doze); amber = warna peringatan Riwayat.
             if (parsed.late > 0L) {

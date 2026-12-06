@@ -1,5 +1,11 @@
 # Changelog
 
+## Batch 1.4.14
+- Permintaan user: refactor UI agar lebih premium dan lebih bisa diterima user awam. Akar: kartu utama dan Riwayat memakai istilah teknis, tanpa urutan persiapan, dan hasil terakhir tersembunyi di bawah.
+- Perbaikan (tampilan saja; callback dan alur Shizuku tak berubah): kartu utama berbahasa sehari-hari (tombol "Rapikan penyimpanan sekarang"), langkah persiapan 1-2-3 selama Shizuku belum siap, baris "Terakhir berhasil · 5 menit lalu", halo tipis di lencana status. Riwayat: kalimat pendek berwarna status + detail teknis di baris kedua. Dialog konfirmasi dan toast hasil ikut diperhalus. Helper baru `formatAgo`.
+- Berkas: `HomeHero.kt`, `MainActivity.kt`, `TimeFormat.kt`, `strings.xml`, `TimeFormatTest.kt` (+2 tes), `HomeHeroTest.kt` (baru, 3 tes).
+- Belum dijalankan di CI dan belum dilihat di perangkat.
+
 ## Batch 1.4.13
 - Permintaan user: pulihkan tab terakhir yang diakses. Akar: `LeaveGuard` menghapus task saat user pergi sehingga state tersimpan pager hilang dan app selalu dibuka di tab Utama.
 - Perbaikan: tab yang sudah diam (`settledPage`) disimpan ke `Prefs.lastTab`; `HomeScreen` membukanya lagi lewat `rememberPagerState(initialPage = restoredTab(...))` (indeks di luar rentang = Utama). State tersimpan (rotasi/proses dimatikan) tetap didahulukan. Catatan layanan persisten di Pengaturan disesuaikan.

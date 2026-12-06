@@ -73,4 +73,23 @@ class TimeFormatTest {
         assertEquals(45L, late(intervalMin = 15L, gapMin = 60L))
         assertEquals(300L, late(intervalMin = 1440L, gapMin = 1740L))
     }
+
+    @Test
+    fun formatAgo_usesEverydayWords_roundedDown() {
+        val now = 10_000_000_000L
+        assertEquals("baru saja", formatAgo(now, now))
+        assertEquals("baru saja", formatAgo(now, now - 59_999L)) // < 1 menit
+        assertEquals("1 menit lalu", formatAgo(now, now - 60_000L))
+        assertEquals("59 menit lalu", formatAgo(now, now - 59L * 60_000L - 59_000L))
+        assertEquals("1 jam lalu", formatAgo(now, now - 60L * 60_000L))
+        assertEquals("23 jam lalu", formatAgo(now, now - 23L * 60L * 60_000L - 59L * 60_000L))
+        assertEquals("1 hari lalu", formatAgo(now, now - 24L * 60L * 60_000L))
+        assertEquals("3 hari lalu", formatAgo(now, now - 3L * 24L * 60L * 60_000L - 5_000L))
+    }
+
+    @Test
+    fun formatAgo_futureTimestamp_isJustNow_neverNegative() {
+        val now = 10_000_000_000L
+        assertEquals("baru saja", formatAgo(now, now + 5 * 60_000L)) // jam disetel mundur
+    }
 }

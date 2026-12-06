@@ -23,6 +23,27 @@ internal fun formatStamp12h(stamp: String): String {
     return "$date ${formatClock12(hour.toInt(), minute.toInt())}"
 }
 
+// Batch 1.4.14 (UI lebih ramah awam): selisih waktu dalam kata sehari-hari utk kartu utama. Murni.
+private const val AGO_MS_PER_MINUTE = 60_000L
+private const val AGO_MINUTES_PER_HOUR = 60L
+private const val AGO_HOURS_PER_DAY = 24L
+
+/**
+ * Selisih [nowMs] - [thenMs] sbg "baru saja" (< 1 menit), "N menit lalu", "N jam lalu", atau "N hari lalu" (dibulatkan
+ * ke bawah). [thenMs] di masa depan (jam disetel mundur) dianggap "baru saja", tak pernah angka negatif.
+ */
+internal fun formatAgo(nowMs: Long, thenMs: Long): String {
+    val minutes = (nowMs - thenMs).coerceAtLeast(0L) / AGO_MS_PER_MINUTE
+    val hours = minutes / AGO_MINUTES_PER_HOUR
+    val days = hours / AGO_HOURS_PER_DAY
+    return when {
+        minutes < 1L -> "baru saja"
+        hours < 1L -> "$minutes menit lalu"
+        days < 1L -> "$hours jam lalu"
+        else -> "$days hari lalu"
+    }
+}
+
 // v120 (permintaan user: penanda terlambat di Riwayat; HP Doze menunda job & run baru tercatat saat layar
 // dinyalakan): murni aritmetika, 0 dependensi Android supaya bisa dites unit.
 private const val LATE_MS_PER_MINUTE = 60_000L
