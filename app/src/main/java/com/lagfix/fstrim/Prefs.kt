@@ -24,6 +24,9 @@ private const val KEY_PKG_URI = "pkgUri"
 private const val KEY_PKG_VERDICT = "pkgVerdict"
 private const val KEY_PKG_DIAGNOSIS = "pkgDiagnosis"
 
+// Batch 1.4.13: kunci tab terakhir yang diakses (lihat `Prefs.lastTab`).
+private const val KEY_LAST_TAB = "lastTab"
+
 // v163: `record()` = baca-ubah-tulis kunci `log`; worker & ViewModel bisa memanggilnya bersamaan (thread IO berbeda)
 // -> satu baris riwayat bisa hilang. Kunci lebar-proses (instance `Prefs` dibuat per pemanggil; prefs-nya tunggal).
 private val recordLock = Any()
@@ -103,6 +106,14 @@ class Prefs(context: Context) {
                 }
             }
         }
+
+    // Batch 1.4.13 (permintaan user: pulihkan tab terakhir yang diakses): indeks halaman pager yang terakhir diam
+    // (0 Utama, 1 Pengaturan, 2 Pembaruan). `rememberPagerState` hanya mengingat halaman selama task hidup, sedangkan
+    // `LeaveGuard` menghapus task saat user pergi -> buka-ulang selalu di tab Utama. Disimpan mentah: pembaca
+    // (`restoredTab`, TabChrome.kt) yang menjepit ke rentang sah, jadi `Prefs` tak perlu tahu jumlah tab.
+    var lastTab: Int
+        get() = sp.getInt(KEY_LAST_TAB, 0)
+        set(v) { sp.edit { putInt(KEY_LAST_TAB, v) } }
 
     val lastRunMs: Long get() = sp.getLong("lastRun", 0L)
     val lastOk: Boolean get() = sp.getBoolean("lastOk", false)

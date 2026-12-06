@@ -21,6 +21,23 @@ class TabChromeTest {
     }
 
     @Test
+    fun restoredTab_keepsValidIndex_andFallsBackToMainOtherwise() {
+        assertEquals(0, restoredTab(0))
+        assertEquals(1, restoredTab(1))
+        assertEquals(TAB_UPDATE, restoredTab(TAB_UPDATE)) // tab terakhir tetap sah
+        assertEquals(0, restoredTab(TAB_COUNT)) // di luar rentang (jumlah tab pernah berubah): tab Utama
+        assertEquals(0, restoredTab(-1)) // data rusak
+        assertEquals(0, restoredTab(Int.MAX_VALUE))
+    }
+
+    @Test
+    fun restoredTab_followsGivenCount() {
+        assertEquals(1, restoredTab(1, count = 2))
+        assertEquals(0, restoredTab(2, count = 2))
+        assertEquals(0, restoredTab(0, count = 0)) // tanpa tab: tetap 0, tak melempar
+    }
+
+    @Test
     fun barHeights_areSlimmerThanPreviousBatch_butKeepTouchTarget() {
         // Bawaan M3 = NavigationBar 80 dp, TopAppBar 64 dp; Batch 1.3.8 = 56 / 48 dp (user 1.3.9: "masih bisa dibikin
         // lebih slim lagi"). Batas bawah menjaga area sentuh item (tinggi bilah) >= 48 dp dan judul tak terpotong.

@@ -149,6 +149,20 @@ class PrefsTest {
     }
 
     @Test
+    fun `lastTab default 0 (tab Utama) sebelum pernah disimpan`() {
+        assertEquals(0, prefs.lastTab)
+    }
+
+    @Test
+    fun `lastTab bertahan di instance Prefs baru (task dihapus lalu app dibuka lagi)`() {
+        prefs.lastTab = 2
+        assertEquals(2, Prefs(ctx).lastTab)
+
+        prefs.lastTab = 1
+        assertEquals(1, Prefs(ctx).lastTab)
+    }
+
+    @Test
     fun `lastPackage kosong sebelum pernah disimpan`() {
         assertNull(prefs.lastPackage)
     }

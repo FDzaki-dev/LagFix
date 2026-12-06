@@ -62,6 +62,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -162,7 +163,17 @@ private fun HomeScreen(vm: MainViewModel) {
     var showAbout by rememberSaveable { mutableStateOf(false) } // v9 (E2)
     // Batch 1.3.9: tab aktif = halaman pager (`pagerState.currentPage`; 0=Utama, 1=Pengaturan, 2=Pembaruan; sebelumnya
     // `selectedTab`). `rememberPagerState` menyimpan halaman saat rotasi/pembuatan ulang proses.
-    val pagerState = rememberPagerState { TAB_COUNT }
+    // Batch 1.4.13 (permintaan user: pulihkan tab terakhir): `LeaveGuard` menghapus task saat user pergi, sehingga
+    // state tersimpan pager ikut hilang dan buka-ulang selalu di tab Utama. Halaman yang sudah DIAM (`settledPage`,
+    // bukan di tengah geseran) ditulis ke `Prefs.lastTab`; dibaca SEKALI saat layar pertama dibuat dan dijepit ke
+    // rentang tab (`restoredTab`). State tersimpan (rotasi/proses dimatikan) tetap menang atas `initialPage`.
+    val prefs = remember { Prefs(ctx) }
+    val pagerState = rememberPagerState(initialPage = remember { restoredTab(prefs.lastTab) }) { TAB_COUNT }
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.settledPage }.collect { page ->
+            if (page != prefs.lastTab) prefs.lastTab = page // tanpa tulis ulang nilai yang sama saat start
+        }
+    }
     var showRunConfirm by rememberSaveable { mutableStateOf(false) } // v11: konfirmasi sebelum jalankan manual
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -675,8 +686,8 @@ private fun SettingsTab(
             if (persistInfoOpen) {
                 Text(
                     "Coba dulu opsi baterai & Autostart di atas sebelum ini. Buka LagFix lewat ikon, widget, atau " +
-                        "tile. Meninggalkan aplikasi juga menutup layarnya (tab dan dialog kembali ke awal saat " +
-                        "dibuka lagi).",
+                        "tile. Meninggalkan aplikasi juga menutup layarnya (dialog kembali ke awal; tab terakhir " +
+                        "dipulihkan saat dibuka lagi).",
                     style = MaterialTheme.typography.bodySmall
                 )
             }

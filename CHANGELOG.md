@@ -1,5 +1,11 @@
 # Changelog
 
+## Batch 1.4.13
+- Permintaan user: pulihkan tab terakhir yang diakses. Akar: `LeaveGuard` menghapus task saat user pergi sehingga state tersimpan pager hilang dan app selalu dibuka di tab Utama.
+- Perbaikan: tab yang sudah diam (`settledPage`) disimpan ke `Prefs.lastTab`; `HomeScreen` membukanya lagi lewat `rememberPagerState(initialPage = restoredTab(...))` (indeks di luar rentang = Utama). State tersimpan (rotasi/proses dimatikan) tetap didahulukan. Catatan layanan persisten di Pengaturan disesuaikan.
+- Berkas: `Prefs.kt`, `TabChrome.kt`, `MainActivity.kt`, `PrefsTest.kt` (+2 tes), `TabChromeTest.kt` (+2 tes).
+- Belum dijalankan di CI dan belum diuji di perangkat.
+
 ## Batch 1.4.12
 - User menguji 1.4.11 di perangkat (build 194): perbaikan progres/hasil paket dan tombol Bagikan/Salin VERIFIED; log 11:00 menunjukkan pengambilan paket selamat dari buka-ulang app.
 - CI run 73 (1.4.11): 393 tes, ArchUnit, detekt, lint hijau; sisa detektDebug 1 (`NullableToStringCall` `MainActivity.kt:892`) dan SpotBugs 2 (`SnapshotRunner.kt:73`). Perbaikan: `pkg.rawName.orEmpty()`; penanda pengumuman `SnapshotRunner` kini `AtomicLong` (atomik, perilaku sama).

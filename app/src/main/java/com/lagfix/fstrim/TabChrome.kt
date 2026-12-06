@@ -72,7 +72,10 @@ import kotlin.math.floor
 // potong itu terlihat sbg garis tajam di udara. Perbaikan: isi memudar ke transparan di dua tepi itu, HANYA selama
 // ada isi tersembunyi di sisi tsb (di puncak gulir tak ada pudar atas; di dasar tak ada pudar bawah).
 
-/** Jumlah tab: 0 = Utama, 1 = Pengaturan, 2 = Pembaruan. Indeks 0 dan 1 TETAP (nilai tersimpan `rememberSaveable`). */
+/**
+ * Jumlah tab: 0 = Utama, 1 = Pengaturan, 2 = Pembaruan. Indeks TETAP: tersimpan sbg halaman pager (`rememberSaveable`)
+ * dan di `Prefs.lastTab` (Batch 1.4.13); mengubah urutan = membuka tab yang salah bagi user lama.
+ */
 internal const val TAB_COUNT = 3
 
 /** Indeks tab Pembaruan. */
@@ -85,6 +88,13 @@ private val TAB_TITLE_LIST = listOf("LagFix (fstrim)", "Pengaturan", "Pembaruan"
 
 /** Judul bilah atas tab [index] (0 Utama, 1 Pengaturan, [TAB_UPDATE] Pembaruan); indeks di luar rentang = galat. */
 internal fun tabTitle(index: Int): String = TAB_TITLE_LIST[index]
+
+/**
+ * Batch 1.4.13: tab yang dipulihkan dari indeks tersimpan [raw] (`Prefs.lastTab`). [raw] di 0 until [count] dipakai
+ * apa adanya; selain itu (data rusak, jumlah tab pernah berubah) = tab Utama (0), supaya pager tak pernah dibuka di
+ * halaman yang tak ada. Murni.
+ */
+internal fun restoredTab(raw: Int, count: Int = TAB_COUNT): Int = if (raw in 0 until count) raw else 0
 
 /** Lebar maksimum pudar tepi gulir. */
 internal val EDGE_FADE = 28.dp
