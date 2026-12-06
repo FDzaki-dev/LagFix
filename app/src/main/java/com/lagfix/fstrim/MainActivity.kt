@@ -339,7 +339,7 @@ private fun HistoryCard(ui: UiState) {
     var statsOpen by rememberSaveable { mutableStateOf(false) }
     val hasStats = remember(ui.log) { parseRunStats(ui.log).isNotEmpty() }
     GlassCard(Modifier.fillMaxWidth(), animateSize = true) { // v71 (M4): tinggi kartu halus saat isi berubah
-        Column(Modifier.padding(horizontal = LagSpacing.lg, vertical = LagSpacing.xs)) {
+        Column(Modifier.padding(FoldCardPadding)) {
             CollapsibleSection(
                 title = "Riwayat",
                 expanded = open,
@@ -614,7 +614,7 @@ private fun MoreSettingsCard(
         guardOn = ui.persistentServiceEnabled
     )
     GlassCard(Modifier.fillMaxWidth(), animateSize = true) {
-        Column(Modifier.padding(horizontal = LagSpacing.lg, vertical = LagSpacing.xs)) {
+        Column(Modifier.padding(FoldCardPadding)) {
             CollapsibleSection(
                 title = "Jaga jadwal tetap jalan",
                 expanded = openSection == SettingsSection.KEEP_ALIVE,

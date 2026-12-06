@@ -1,5 +1,11 @@
 # Changelog
 
+## Batch 1.4.18
+- Penilaian rekaman perangkat (build v1.0.200 = layout 1.4.17): layout kartu berjalan seperti dirancang. Dua cacat terlihat: penanda buka/tutup baris terlalu kecil (tertutup ornamen di baris pertama) dan penggaris ornamen dasar kartu menimpa teks baris terakhir.
+- Perbaikan: `SectionChevron` (chevron digambar, lebih besar, warna aksen) menggantikan glif ▾/▴; `FoldCardPadding` (padding bawah `lg`) untuk kartu Riwayat dan "Pengaturan lain".
+- Berkas: `Design.kt`, `MainActivity.kt`.
+- Belum dijalankan di CI dan belum dilihat di perangkat.
+
 ## Batch 1.4.17
 - Permintaan user: kartu yang bertumpuk dan bergulir ke bawah terlalu ramai dan memusingkan bagi user awam. Akar: tiap tab menumpuk kartu yang semuanya terbuka (Utama 3, Pengaturan 5, Pembaruan 2).
 - Perbaikan: Utama 3 -> 2 kartu (Riwayat = satu baris lipat, Statistik = lipatan di dalamnya); Pengaturan 5 -> 2 kartu (Jadwal + "Pengaturan lain" berisi empat baris lipat, hanya satu terbuka sekaligus, ringkasan satu baris tiap judul, "Atur jarak sendiri" terlipat kecuali jarak kustom/mode sangat sering aktif); Pembaruan 2 -> 1 kartu. Isi, callback, dan Prefs tidak berubah.

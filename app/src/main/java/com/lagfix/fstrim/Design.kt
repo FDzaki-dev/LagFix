@@ -13,12 +13,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -55,6 +57,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
@@ -630,9 +633,25 @@ internal fun ThemePickerContent() {
 // di SATU kartu bersama, dan isinya baru tampil bila diketuk. Beda dari `FoldHeader` (pil) di MainActivity.kt: pil
 // dipakai untuk lipatan DI DALAM isi, baris ini untuk tingkat teratas, jadi pil tak bersarang di pil.
 private val SECTION_ROW_MIN_HEIGHT = 56.dp // >= 48 dp target sentuh; dua baris teks (judul + ringkasan) muat
+private val SECTION_CHEVRON_BOX = 24.dp
+private val SECTION_CHEVRON_HALF_WIDTH = 7.dp
+private val SECTION_CHEVRON_RISE = 4.dp
+private val SECTION_CHEVRON_STROKE = 2.5.dp
 
 /**
- * Satu baris lipat: [title] + [summary] (opsional, SATU baris pendek; [needsAttention] = amber) + glif ▾/▴. Ketuk =
+ * Padding kolom di dalam kartu yang berisi baris lipat (Riwayat, Pengaturan lain). Batch 1.4.18 (rekaman perangkat
+ * 1.4.17): bawah = `lg` seperti kartu lain, bukan `xs`; dengan `xs` penggaris/ornamen dasar kartu tema (Desert dst.)
+ * menimpa teks baris terakhir ("30 proses tercatat", "Info & diagnostik").
+ */
+internal val FoldCardPadding = PaddingValues(
+    start = LagSpacing.lg,
+    top = LagSpacing.xs,
+    end = LagSpacing.lg,
+    bottom = LagSpacing.lg
+)
+
+/**
+ * Satu baris lipat: [title] + [summary] (opsional, SATU baris pendek; [needsAttention] = amber) + chevron. Ketuk =
  * [onToggle]; isi [content] hanya dikomposisi saat [expanded] (state di luar: pemanggil memegangnya, mis. tersimpan
  * lintas rotasi). TalkBack: tombol dgn status "Terbuka"/"Tertutup"; glif dekoratif (maknanya sudah di status).
  * Pasang beberapa baris dalam SATU kolom kartu dgn [SectionDivider] di antaranya.
@@ -668,11 +687,7 @@ internal fun CollapsibleSection(
                     Text(summary, style = MaterialTheme.typography.bodySmall, color = summaryColor)
                 }
             }
-            Text(
-                if (expanded) "▴" else "▾",
-                modifier = Modifier.clearAndSetSemantics { },
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            SectionChevron(expanded, MaterialTheme.colorScheme.primary)
         }
         if (expanded) {
             Column(
@@ -682,4 +697,27 @@ internal fun CollapsibleSection(
             )
         }
     }
+}
+
+// Penanda buka/tutup digambar sendiri, bukan glif ▾/▴: pada rekaman perangkat 1.4.17 glif font hanya ~6 dp dan di baris
+// pertama tertutup ornamen kontur kartu, jadi tak terbaca sebagai "bisa diketuk". Tertutup = V, terbuka = ^; warna
+// aksen (sama dgn teks lipatan pil) supaya terbaca sebagai kontrol. Dekoratif: maknanya sudah ada di status baris.
+@Composable
+private fun SectionChevron(expanded: Boolean, color: Color) {
+    // `drawBehind` pada Box, bukan `Canvas(...)`: berkas ini sudah mengimpor `ui.graphics.Canvas` (nama sama).
+    Box(
+        Modifier
+            .size(SECTION_CHEVRON_BOX)
+            .clearAndSetSemantics { }
+            .drawBehind {
+                val half = SECTION_CHEVRON_HALF_WIDTH.toPx()
+                val rise = if (expanded) -SECTION_CHEVRON_RISE.toPx() else SECTION_CHEVRON_RISE.toPx()
+                val stroke = SECTION_CHEVRON_STROKE.toPx()
+                val cx = size.width / 2f
+                val cy = size.height / 2f
+                val tip = Offset(cx, cy + rise)
+                drawLine(color, Offset(cx - half, cy - rise), tip, strokeWidth = stroke, cap = StrokeCap.Round)
+                drawLine(color, Offset(cx + half, cy - rise), tip, strokeWidth = stroke, cap = StrokeCap.Round)
+            }
+    )
 }
