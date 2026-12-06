@@ -1,10 +1,19 @@
 package com.lagfix.fstrim
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Batch 1.4.15: teks tab Pengaturan yang bergantung pada keadaan (murni, tanpa Android/Compose). */
+// Ringkasan baris lipat tampil SATU baris di bawah judul (kolom kartu ~ 280 dp, bodySmall): batas karakter yang aman
+// supaya tak membungkus/terpotong (permintaan user 1.4.16: "tidak ada teks yang terbungkus/ellipsis").
+private const val SUMMARY_MAX_CHARS = 22
+
+/**
+ * Batch 1.4.15: teks tab Pengaturan yang bergantung pada keadaan (murni, tanpa Android/Compose).
+ * Batch 1.4.17: + keputusan baris lipat (mana yang terbuka) dan ringkasan satu baris tiap baris.
+ */
 class SettingsCopyTest {
     @Test
     fun bootTrimStatusLine_shizukuNotReady_beatsAnyReading() {
@@ -49,5 +58,75 @@ class SettingsCopyTest {
         val normal = intervalMinHint(minInterval = 15L, radical = false)
         assertEquals("Minimal 15 menit (batas sistem Android).", normal)
         assertTrue(!normal.contains("WorkManager")) // istilah teknis tak lagi dibaca user awam
+    }
+
+    @Test
+    fun toggleSection_opensTappedAndClosesTheOthers() {
+        assertEquals(SettingsSection.THEME, toggleSection(null, SettingsSection.THEME))
+        assertNull(toggleSection(SettingsSection.THEME, SettingsSection.THEME)) // ketuk lagi = menutup
+        // hanya satu terbuka: membuka bagian lain menutup yang sebelumnya
+        assertEquals(SettingsSection.INFO, toggleSection(SettingsSection.THEME, SettingsSection.INFO))
+        assertEquals(SettingsSection.KEEP_ALIVE, toggleSection(SettingsSection.BOOT_TRIM, SettingsSection.KEEP_ALIVE))
+    }
+
+    @Test
+    fun keepAliveSummary_surfacesWhatNeedsAttentionFirst() {
+        // dibatasi Android menang atas semuanya
+        val restricted = keepAliveSummary(batteryUnrestricted = true, backgroundRestricted = true, guardOn = true)
+        assertEquals(SectionSummary("Dibatasi Android", needsAttention = true), restricted)
+        // baterai belum diizinkan menang atas penjaga menyala
+        val battery = keepAliveSummary(batteryUnrestricted = false, backgroundRestricted = false, guardOn = true)
+        assertEquals(SectionSummary("Perlu izin baterai", needsAttention = true), battery)
+        // sisanya = kabar baik, tanpa warna peringatan
+        val guard = keepAliveSummary(batteryUnrestricted = true, backgroundRestricted = false, guardOn = true)
+        assertEquals(SectionSummary("Penjaga aktif"), guard)
+        val free = keepAliveSummary(batteryUnrestricted = true, backgroundRestricted = false, guardOn = false)
+        assertEquals(SectionSummary("Baterai sudah bebas"), free)
+        assertFalse(guard.needsAttention || free.needsAttention)
+    }
+
+    @Test
+    fun bootTrimSummary_followsTheSameOrderAsTheStatusLine() {
+        assertEquals("Perlu Shizuku", bootTrimSummary(shizukuReady = false, reading = BootTrimReading.Unset))
+        assertEquals("Membaca…", bootTrimSummary(shizukuReady = true, reading = null))
+        assertEquals("Bawaan Android", bootTrimSummary(true, BootTrimReading.Unset))
+        assertEquals("Aktif", bootTrimSummary(true, BootTrimReading.Value(BootTrimSetting.EVERY_REBOOT_MS)))
+        assertEquals("Nilai lain", bootTrimSummary(true, BootTrimReading.Value(259_200_000L)))
+        assertEquals("Tidak terbaca", bootTrimSummary(true, BootTrimReading.Unreadable("x")))
+    }
+
+    @Test
+    fun historySummary_countsRecordedRuns() {
+        assertEquals("Belum ada", historySummary(0))
+        assertEquals("Belum ada", historySummary(-1)) // jumlah tak masuk akal tak pernah tampil "-1 proses"
+        assertEquals("1 proses tercatat", historySummary(1))
+        assertEquals("30 proses tercatat", historySummary(30)) // batas Riwayat (Prefs)
+    }
+
+    @Test
+    fun showAdvancedSchedule_opensOnlyForCustomIntervalOrRadicalMode() {
+        val presets = listOf(360L, 720L, 1_440L, 4_320L, 10_080L) // 6 jam .. 7 hari, dalam menit
+        assertFalse(showAdvancedSchedule(1_440L, radical = false, presetMinutes = presets))
+        assertTrue(showAdvancedSchedule(45L, radical = false, presetMinutes = presets)) // jarak sendiri terlihat
+        assertTrue(showAdvancedSchedule(1_440L, radical = true, presetMinutes = presets)) // mode sangat sering menyala
+    }
+
+    @Test
+    fun rowSummaries_stayShortSoTheyNeverWrap() {
+        val flags = listOf(true, false)
+        val all = buildList {
+            for (battery in flags) for (restricted in flags) for (guardOn in flags) {
+                add(keepAliveSummary(battery, restricted, guardOn).text)
+            }
+            for (ready in flags) {
+                listOf(
+                    null, BootTrimReading.Unset, BootTrimReading.Value(1L), BootTrimReading.Value(5L),
+                    BootTrimReading.Unreadable("x")
+                ).forEach { add(bootTrimSummary(ready, it)) }
+            }
+            listOf(0, 1, 30).forEach { add(historySummary(it)) }
+            AppTheme.entries.forEach { add(it.label) } // nama tema = ringkasan baris Tampilan
+        }
+        all.forEach { assertTrue("\"$it\" > $SUMMARY_MAX_CHARS karakter", it.length <= SUMMARY_MAX_CHARS) }
     }
 }

@@ -324,57 +324,76 @@ private fun MainTab(
         lastRunAgo = if (hasRun) formatAgo(System.currentTimeMillis(), ui.lastRunMs) else null
     )
 
+    // Batch 1.4.17 (permintaan user: kartu bertumpuk yang bergulir ke bawah terlalu ramai bagi user awam): Riwayat dan
+    // Statistik dulu DUA kartu di bawah kartu utama (daftar 5 baris + grafik langsung tampil, harus digulir). Kini satu
+    // kartu berbaris lipat, tertutup dari awal; hasil terakhir sudah ada di kartu utama. Isinya tak berubah.
+    HistoryCard(ui)
+}
+
+// Batch 1.4.17: kartu Riwayat = SATU baris lipat ("Riwayat · N proses tercatat"). Di dalamnya: hasil terakhir, pemicu,
+// daftar proses (v98: 5 baris + "Tampilkan semua"), dan Statistik (v37: ringkasan + grafik batang durasi dari
+// Riwayat yang sama, 0 data baru) sebagai lipatan kedua yang juga tertutup dari awal.
+@Composable
+private fun HistoryCard(ui: UiState) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    var statsOpen by rememberSaveable { mutableStateOf(false) }
+    val hasStats = remember(ui.log) { parseRunStats(ui.log).isNotEmpty() }
     GlassCard(Modifier.fillMaxWidth(), animateSize = true) { // v71 (M4): tinggi kartu halus saat isi berubah
-        Column(Modifier.padding(LagSpacing.lg), verticalArrangement = Arrangement.spacedBy(LagSpacing.xs)) {
-            CardTitle("Riwayat", "Catatan setiap perapian penyimpanan, manual maupun otomatis")
-            if (ui.lastRunMs == 0L) {
-                HistoryEmptyState() // v68 (M3): copy lama "Belum pernah dijalankan" + petunjuk aksi
-            } else {
-                // v171: hasil terakhir = baris utama berwarna status (dulu sebaris teks polos yang mengulang baris
-                // log pertama di bawahnya). Penentuan dilewati/berhasil/gagal identik versi lama.
-                val skipped = ui.log.firstOrNull()?.contains("dilewati") == true
-                val statusColors = LocalStatusColors.current
-                val verdict = when {
-                    skipped -> "Dilewati (Shizuku belum siap)" to statusColors.warning
-                    ui.lastOk -> "Berhasil" to statusColors.success
-                    else -> "Gagal" to MaterialTheme.colorScheme.error
+        Column(Modifier.padding(horizontal = LagSpacing.lg, vertical = LagSpacing.xs)) {
+            CollapsibleSection(
+                title = "Riwayat",
+                expanded = open,
+                onToggle = { open = !open },
+                summary = historySummary(ui.log.size)
+            ) {
+                if (ui.lastRunMs == 0L) {
+                    HistoryEmptyState() // v68 (M3): copy lama "Belum pernah dijalankan" + petunjuk aksi
+                } else {
+                    // v171: hasil terakhir = baris utama berwarna status (dulu sebaris teks polos yang mengulang baris
+                    // log pertama di bawahnya). Penentuan dilewati/berhasil/gagal identik versi lama.
+                    val skipped = ui.log.firstOrNull()?.contains("dilewati") == true
+                    val statusColors = LocalStatusColors.current
+                    val verdict = when {
+                        skipped -> "Dilewati (Shizuku belum siap)" to statusColors.warning
+                        ui.lastOk -> "Berhasil" to statusColors.success
+                        else -> "Gagal" to MaterialTheme.colorScheme.error
+                    }
+                    Text(
+                        "Terakhir: ${verdict.first}",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = verdict.second
+                    )
+                    Text(formatTime(ui.lastRunMs), style = MaterialTheme.typography.bodySmall)
                 }
-                Text(
-                    "Terakhir: ${verdict.first}",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = verdict.second
-                )
-                Text(formatTime(ui.lastRunMs), style = MaterialTheme.typography.bodySmall)
-            }
-            // v38: pemicu run terakhir (Manual/Otomatis) dari baris log terbaru. Baris lama tanpa
-            // token -> label null -> tidak ditampilkan (bukan menebak).
-            val lastTrigger = ui.log.firstOrNull()?.let { parseLogLine(it)?.trigger }.orEmpty()
-            val lastTriggerLabel = if (ui.lastRunMs != 0L) triggerLabel(lastTrigger) else null
-            if (lastTriggerLabel != null) {
-                Text("Dipicu oleh: $lastTriggerLabel", style = MaterialTheme.typography.bodySmall)
-            }
-            var showAllRuns by rememberSaveable { mutableStateOf(false) } // v98
-            if (ui.log.isNotEmpty()) {
-                Text(
-                    "Proses terbaru", // v171: label daftar, memisahkannya dari baris hasil terakhir di atas
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = LagSpacing.xs)
-                )
-            }
-            (if (showAllRuns) ui.log else ui.log.take(PREVIEW_COUNT)).forEach { LogLine(it) }
-            if (ui.log.size > PREVIEW_COUNT) {
-                TextButton(onClick = { showAllRuns = !showAllRuns }, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (showAllRuns) "Ringkas" else "Tampilkan semua (${ui.log.size})")
+                // v38: pemicu run terakhir (Manual/Otomatis) dari baris log terbaru. Baris lama tanpa
+                // token -> label null -> tidak ditampilkan (bukan menebak).
+                val lastTrigger = ui.log.firstOrNull()?.let { parseLogLine(it)?.trigger }.orEmpty()
+                val lastTriggerLabel = if (ui.lastRunMs != 0L) triggerLabel(lastTrigger) else null
+                if (lastTriggerLabel != null) {
+                    Text("Dipicu oleh: $lastTriggerLabel", style = MaterialTheme.typography.bodySmall)
+                }
+                var showAllRuns by rememberSaveable { mutableStateOf(false) } // v98
+                if (ui.log.isNotEmpty()) {
+                    Text(
+                        "Proses terbaru", // v171: label daftar, memisahkannya dari baris hasil terakhir di atas
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = LagSpacing.xs)
+                    )
+                }
+                (if (showAllRuns) ui.log else ui.log.take(PREVIEW_COUNT)).forEach { LogLine(it) }
+                if (ui.log.size > PREVIEW_COUNT) {
+                    TextButton(onClick = { showAllRuns = !showAllRuns }, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (showAllRuns) "Ringkas" else "Tampilkan semua (${ui.log.size})")
+                    }
+                }
+                if (hasStats) {
+                    FoldHeader("Statistik dan grafik", statsOpen) { statsOpen = !statsOpen }
+                    if (statsOpen) StatsSection(ui.log)
                 }
             }
         }
     }
-
-    // v37 (fitur user-facing baru, permintaan eksplisit user): kartu "Statistik" — ringkasan +
-    // grafik batang durasi dari Riwayat yang sama persis (0 data baru, 0 perubahan Prefs.kt).
-    StatsCard(ui.log)
-    // Batch 1.3.7: kartu Pembaruan + label versi pindah ke tab Pembaruan (`UpdateTab.kt`); tab Utama = operasi saja.
 }
 
 private const val INTERVAL_MIN_PER_DAY = 1440L
@@ -393,10 +412,14 @@ internal fun formatInterval(minutes: Long): String {
     return parts.joinToString(" ").ifEmpty { "0 menit" }
 }
 
-// v10: tab "Pengaturan" — jadwal otomatis + interval (dipindah dari Utama, sama
-// persis logic/callback-nya, cuma beda lokasi tab) + BARU: pemilih tema (Ikuti sistem/Terang/Gelap).
+// v10: tab "Pengaturan" — jadwal otomatis + interval (dipindah dari Utama, sama persis logic/callback-nya, cuma beda
+// lokasi tab) + BARU: pemilih tema (Ikuti sistem/Terang/Gelap).
 // Batch 1.4.15 (lanjutan refactor UI awam): hanya teks (jadwal, penjaga latar belakang, kartu boot, dialog Tentang);
 // callback, kondisi `enabled`, Prefs, dan alur Shizuku TIDAK berubah. Teks berkeadaan = `SettingsCopy.kt`.
+// Batch 1.4.17 (permintaan user: kartu bertumpuk yang bergulir ke bawah terlalu ramai bagi user awam): LIMA kartu jadi
+// DUA. "Jadwal" (inti tab) tetap kartu sendiri; penjaga jadwal, tampilan, boot, dan info jadi baris lipat dalam SATU
+// kartu "Pengaturan lain" (hanya satu terbuka sekaligus, tersimpan lintas rotasi). Isi tiap bagian dipindah apa adanya:
+// callback, kondisi `enabled`, Prefs, dan alur Shizuku TIDAK berubah.
 @Composable
 private fun SettingsTab(
     ui: UiState,
@@ -405,13 +428,16 @@ private fun SettingsTab(
     onFeedback: (String) -> Unit,
     onAboutClick: () -> Unit
 ) {
-    val scope = rememberCoroutineScope()
-    // v79 (M5): bagian yang jarang dipakai dilipat; state tahan rotasi. Default tertutup.
-    var guideOpen by rememberSaveable { mutableStateOf(false) }
-    var logOpen by rememberSaveable { mutableStateOf(false) }
-    var bootInfoOpen by rememberSaveable { mutableStateOf(false) } // v171: catatan "Paksa trim saat reboot"
-    var persistInfoOpen by rememberSaveable { mutableStateOf(false) } // v171: catatan layanan persisten
-    GlassCard(Modifier.fillMaxWidth()) {
+    ScheduleCard(ui = ui, vm = vm, onFeedback = onFeedback)
+    MoreSettingsCard(ui = ui, ctx = ctx, vm = vm, onFeedback = onFeedback, onAboutClick = onAboutClick)
+}
+
+// Kartu Jadwal. Batch 1.4.17: jarak sendiri (kolom menit) + mode sangat sering = lipatan "Atur jarak sendiri"
+// (terbuka dari awal hanya bila jarak aktif bukan pilihan cepat atau mode itu menyala: `showAdvancedSchedule`);
+// baris "Sekarang: ..." selalu tampil supaya jarak aktif terbaca walau lipatan tertutup.
+@Composable
+private fun ScheduleCard(ui: UiState, vm: MainViewModel, onFeedback: (String) -> Unit) {
+    GlassCard(Modifier.fillMaxWidth(), animateSize = true) {
         Column(Modifier.padding(LagSpacing.lg), verticalArrangement = Arrangement.spacedBy(LagSpacing.sm)) {
             CardTitle("Jadwal", "Rapikan penyimpanan otomatis di latar belakang")
             ToggleRow(
@@ -434,6 +460,11 @@ private fun SettingsTab(
             var customText by rememberSaveable {
                 mutableStateOf(
                     if (presets.any { it.first * 60L == ui.intervalMinutes }) "" else ui.intervalMinutes.toString()
+                )
+            }
+            var advancedOpen by rememberSaveable {
+                mutableStateOf(
+                    showAdvancedSchedule(ui.intervalMinutes, ui.radicalInterval, presets.map { it.first * 60L })
                 )
             }
             val customValue = customText.toLongOrNull()
@@ -466,267 +497,101 @@ private fun SettingsTab(
                     repeat(PRESETS_PER_ROW - rowPresets.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(LagSpacing.sm),
-                verticalAlignment = Alignment.Top
-            ) {
-                OutlinedTextField(
-                    value = customText,
-                    onValueChange = { customText = it.filter(Char::isDigit).take(6) },
-                    modifier = Modifier.weight(1f),
-                    // v64: label dipersingkat + 1 baris (sebelumnya membungkus 2 baris & merusak notch outline
-                    // di kolom setengah lebar).
-                    label = { Text("Kustom (menit)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    singleLine = true,
-                    isError = customText.isNotEmpty() && !customValid,
-                    supportingText = {
-                        Text(
-                            if (customText.isNotEmpty() && !customValid) {
-                                intervalMinHint(minInterval, ui.radicalInterval)
-                            } else {
-                                // v176: dulu "Interval aktif: 15 / menit" (kata "menit" yatim di baris kedua)
-                                "Aktif: ${formatInterval(ui.intervalMinutes)}"
-                            }
-                        )
-                    },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { applyCustom() })
-                )
-                Button(
-                    onClick = applyCustom,
-                    enabled = customValid,
-                    modifier = Modifier.padding(top = 8.dp)
-                ) { Text("Terapkan") }
-            }
-            SectionDivider() // v175: sekat antara interval dan mode radikal
-            // v118 (permintaan user): mode interval radikal (< 15 menit), bebas dinyalakan/dimatikan kapan saja
-            // tanpa batasan/konfirmasi. Mati -> interval < 15 menit otomatis dinaikkan ke 15 (lihat setInterval).
-            ToggleRow(
-                // v176: dulu "(< 15 menit)" ikut label -> baris kedua hanya "menit)"; rentang sudah di keterangan
-                "Mode sangat sering",
-                ui.radicalInterval,
-                description = "Izinkan jarak 1-14 menit (normalnya minimal 15 menit)."
-            ) { on ->
-                vm.setInterval(ui.intervalMinutes, on)
-                if (!on && customValue != null && customValue < Scheduler.MIN_INTERVAL_MINUTES) customText = ""
-                onFeedback(if (on) "Mode sangat sering aktif." else "Mode sangat sering nonaktif.")
-            }
-            if (ui.radicalInterval) {
-                // v119 (permintaan user): chip preset cepat 1/5/10 menit, tampil hanya saat mode radikal ON.
-                Row(horizontalArrangement = Arrangement.spacedBy(LagSpacing.sm)) {
-                    listOf(1L, 5L, 10L).forEach { m ->
-                        FilterChip(
-                            selected = ui.intervalMinutes == m,
-                            onClick = {
-                                customText = ""
-                                vm.setInterval(m)
-                                onFeedback("Jadwal diubah: tiap ${formatInterval(m)}.")
-                            },
-                            label = { Text("$m menit") }
-                        )
-                    }
-                }
-                Text(
-                    "Boros baterai. Saat HP diam dan layar mati, Android bisa menunda jadwal, " +
-                        "jadi waktunya tidak selalu tepat.",
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-        }
-    }
-
-    // v49 (milestone "Kartu panduan jadwal", dipilih user; menggantikan paragraf teks "Autostart"
-    // v24 yg dulu di kartu Jadwal — DIPINDAH ke sini & dilengkapi, bukan diduplikasi).
-    // Dasar bukti: logcat v41 (XOS `TranManualCleanMgr` SIGKILL saat swipe-Recents + tolak restart
-    // servis) — cuma poin 1 yg TERBUKTI di HP ini. Poin 2 (Kunci Recents) & 3 (Autostart) = praktik
-    // umum ROM, BELUM diverifikasi di HP ini -> teksnya sengaja berhati-hati, tanpa klaim pasti.
-    // Tombol hanya membuka Info Aplikasi (intent standar Android, 0 tebakan nama activity per ROM
-    // -> tetap patuh alasan v24: tak ada intent Autostart khusus merek).
-    // v27 (fitur opsional, HANYA utk user yg sudah coba opsi baterai/Autostart di atas & masih
-    // bermasalah — konsultasi eksplisit dgn user sebelum dibuat, lihat riwayat v25/v26, dikerjakan v27). 0 logic
-    // fstrim baru — cuma menjaga proses tetap hidup, jadwal periodik tetap lewat WorkManager
-    // (Scheduler.apply(), 0 diubah).
-    GlassCard(Modifier.fillMaxWidth(), animateSize = true) {
-        Column(Modifier.padding(LagSpacing.lg), verticalArrangement = Arrangement.spacedBy(LagSpacing.sm)) {
-            CardTitle("Jaga jadwal tetap jalan", "Cegah HP mematikan LagFix di latar belakang")
-            // v171: status baterai & pembatasan latar belakang DIPINDAH dari kartu Jadwal ke sini (isi & kondisi
-            // identik): semua yang menentukan "apakah jadwal benar-benar jalan" kini satu kartu.
-            // v22 (root cause laporan user: jadwal otomatis tak tercatat di beberapa HP — toggle
-            // sudah ON tapi OS/OEM (mis. XOS/MIUI/ColorOS) diam-diam membunuh job background kalau
-            // app tak dikecualikan dari optimasi baterai). v23 (laporan user: sblmnya tombol cuma
-            // LENYAP diam-diam stlh diizinkan — "tanpa kepastian"): sekarang ada baris konfirmasi
-            // checkmark sbg pengganti, bukan cuma menghilang tanpa jejak.
-            if (ui.batteryUnrestricted) {
+            Text(
+                "Sekarang: tiap ${formatInterval(ui.intervalMinutes)}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            FoldHeader("Atur jarak sendiri", advancedOpen) { advancedOpen = !advancedOpen }
+            if (advancedOpen) {
                 Row(
                     Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(LagSpacing.sm),
+                    verticalAlignment = Alignment.Top
                 ) {
-                    Text("Baterai: LagFix boleh berjalan bebas", Modifier.weight(1f))
-                    Text("✓", Modifier.decorative())
+                    OutlinedTextField(
+                        value = customText,
+                        onValueChange = { customText = it.filter(Char::isDigit).take(6) },
+                        modifier = Modifier.weight(1f),
+                        // v64: label dipersingkat + 1 baris (sebelumnya membungkus 2 baris & merusak notch outline
+                        // di kolom setengah lebar).
+                        label = { Text("Kustom (menit)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        singleLine = true,
+                        isError = customText.isNotEmpty() && !customValid,
+                        supportingText = {
+                            Text(
+                                if (customText.isNotEmpty() && !customValid) {
+                                    intervalMinHint(minInterval, ui.radicalInterval)
+                                } else {
+                                    // v176: dulu "Interval aktif: 15 / menit" (kata "menit" yatim di baris kedua)
+                                    "Aktif: ${formatInterval(ui.intervalMinutes)}"
+                                }
+                            )
+                        },
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Number,
+                            imeAction = ImeAction.Done
+                        ),
+                        keyboardActions = KeyboardActions(onDone = { applyCustom() })
+                    )
+                    Button(
+                        onClick = applyCustom,
+                        enabled = customValid,
+                        modifier = Modifier.padding(top = 8.dp)
+                    ) { Text("Terapkan") }
                 }
-            } else {
-                Text(
-                    "Jadwal bisa meleset karena HP menghemat baterai untuk LagFix.",
-                    style = MaterialTheme.typography.bodySmall
-                )
-                TextButton(
-                    onClick = { runCatching { ctx.startExternal(batteryOptimizationIntent(ctx)) } },
-                    modifier = Modifier.fillMaxWidth(),
-                    contentPadding = FlushPadding,
-                    shape = FlushShape
-                ) {
-                    Text("Izinkan LagFix berjalan bebas", Modifier.weight(1f))
-                    Text("↗", Modifier.decorative())
+                SectionDivider() // v175: sekat antara interval dan mode radikal
+                // v118 (permintaan user): mode interval radikal (< 15 menit), bebas dinyalakan/dimatikan kapan saja
+                // tanpa batasan/konfirmasi. Mati -> interval < 15 menit otomatis dinaikkan ke 15 (lihat setInterval).
+                ToggleRow(
+                    // v176: dulu "(< 15 menit)" ikut label -> baris kedua hanya "menit)"; rentang sudah di keterangan
+                    "Mode sangat sering",
+                    ui.radicalInterval,
+                    description = "Izinkan jarak 1-14 menit (normalnya minimal 15 menit)."
+                ) { on ->
+                    vm.setInterval(ui.intervalMinutes, on)
+                    if (!on && customValue != null && customValue < Scheduler.MIN_INTERVAL_MINUTES) customText = ""
+                    onFeedback(if (on) "Mode sangat sering aktif." else "Mode sangat sering nonaktif.")
                 }
-            }
-            // v111 (kandidat (ii)): baris di atas hanya mengecek optimasi baterai; pembatasan latar belakang
-            // (`isBackgroundRestricted`) dicek & ditampilkan terpisah supaya ✓ di atas tak jadi sinyal aman palsu.
-            if (ui.backgroundRestricted) BackgroundRestrictedNotice(ctx)
-            SectionDivider() // v175: sekat antara status baterai/peringatan dan panduan
-            // v79 (M5): kartu "Agar jadwal tetap jalan" (v49) digabung ke sini sbg panduan yang bisa dilipat.
-            FoldHeader("Tips agar LagFix tidak dimatikan", guideOpen) { guideOpen = !guideOpen }
-            if (guideOpen) {
-                Text(
-                    "Jadwal otomatis jalan di latar belakang, jadi HP tidak boleh mematikan LagFix. " +
-                        "Yang paling berpengaruh:",
-                    style = MaterialTheme.typography.bodySmall
-                )
-                Text(
-                    "• Jangan geser LagFix dari daftar aplikasi terbaru (Recents). Di HP seperti " +
-                        "Infinix/Tecno (XOS), menggesernya langsung mematikan proses LagFix. " +
-                        "Untuk keluar cukup tekan Home.",
-                    style = MaterialTheme.typography.bodySmall
-                )
-                Text(
-                    "• Kunci LagFix di Recents kalau HP punya opsinya (biasanya tahan kartu aplikasi, " +
-                        "lalu pilih Kunci). Ini melindungi dari \"Bersihkan semua\"; menggeser satu " +
-                        "kartu tetap bisa mematikannya di sebagian HP.",
-                    style = MaterialTheme.typography.bodySmall
-                )
-                Text(
-                    "• Izinkan \"Autostart\" / \"Latar belakang\" di App Management atau Phone " +
-                        "Master/Security App bawaan HP. Nama menu beda-beda tiap merek & versi.",
-                    style = MaterialTheme.typography.bodySmall
-                )
-                Text(
-                    "Tidak ada jaminan 100%: sistem HP tetap bisa mematikan aplikasi kapan saja.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                TextButton(
-                    onClick = {
-                        runCatching {
-                            ctx.startExternal(
-                                Intent(
-                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                    Uri.fromParts("package", ctx.packageName, null)
-                                )
+                if (ui.radicalInterval) {
+                    // v119 (permintaan user): chip preset cepat 1/5/10 menit, tampil hanya saat mode radikal ON.
+                    Row(horizontalArrangement = Arrangement.spacedBy(LagSpacing.sm)) {
+                        listOf(1L, 5L, 10L).forEach { m ->
+                            FilterChip(
+                                selected = ui.intervalMinutes == m,
+                                onClick = {
+                                    customText = ""
+                                    vm.setInterval(m)
+                                    onFeedback("Jadwal diubah: tiap ${formatInterval(m)}.")
+                                },
+                                label = { Text("$m menit") }
                             )
                         }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    contentPadding = FlushPadding,
-                    shape = FlushShape
-                ) {
-                    Text("Buka Info Aplikasi LagFix", Modifier.weight(1f))
-                    Text("↗", Modifier.decorative())
-                }
-                // v105 (perintah user, konfigurasi_bypass_restricted_os.md bagian 3): menggantikan aturan
-                // lama v24/v49 "tak ada intent khusus merek" HANYA untuk Xiaomi/Samsung/Huawei (VendorSettings.kt).
-                TextButton(
-                    onClick = { openVendorBatterySettings(ctx) },
-                    modifier = Modifier.fillMaxWidth(),
-                    contentPadding = FlushPadding,
-                    shape = FlushShape
-                ) {
-                    Text("Buka pengaturan Autostart / baterai merek HP", Modifier.weight(1f))
-                    Text("↗", Modifier.decorative())
-                }
-            }
-            SectionDivider() // v175: sekat antara panduan dan sakelar layanan persisten
-            val notifPermissionLauncher = rememberLauncherForActivityResult(
-                ActivityResultContracts.RequestPermission()
-            ) {
-                // v27: granted atau tidak, service tetap dinyalakan — kalau ditolak, cuma
-                // notifikasinya yang tak tampil (kontrak Android), foreground service-nya sendiri
-                // tetap jalan seperti biasa.
-                vm.setPersistentService(true)
-            }
-            ToggleRow(
-                "Jaga LagFix tetap hidup",
-                ui.persistentServiceEnabled,
-                description = "Opsional, untuk HP yang sering mematikan aplikasi di latar belakang. Selama aktif " +
-                    "ada notifikasi tetap yang tak bisa disembunyikan, dan LagFix tidak tampil di daftar " +
-                    "aplikasi terbaru (Recents)."
-            ) { turnOn ->
-                // v34 (investigasi lanjutan) — user sudah toggle ON, tapi 0 entri
-                // diag_persistent_service baru muncul sama sekali di Log Diagnostik — beda dari
-                // sekedar dugaan, ini instrumentasi utk BISECT 2 kemungkinan: handler toggle Compose
-                // ini sendiri yg 0 pernah tereksekusi (masalah UI), ATAU handler jalan normal tapi
-                // `PersistentTrimService.onStartCommand()` yg 0 pernah ke-trigger OS (masalah
-                // service/OS). File `diag_toggle_pressed_*` ini ditulis SEGERA saat toggle ditekan,
-                // 0 tergantung apapun stlh ini — kalau file ini ADA tapi
-                // `diag_persistent_service_*` TETAP 0 ada, itu bukti kuat masalahnya di level
-                // OS/service (`PersistentTrimService` 0 pernah benar2 di-start OS meski
-                // `ContextCompat.startForegroundService()` dipanggil). Kalau file toggle_pressed
-                // ini SENDIRI 0 ada, masalahnya malah di level UI (toggle 0 ke-trigger).
-                scope.launch(Dispatchers.IO) {
-                    CrashLogger.logDiagnostic(
-                        ctx, "toggle_pressed",
-                        "Toggle 'Layanan latar depan persisten' ditekan -> target=$turnOn " +
-                            "(state sebelumnya=${ui.persistentServiceEnabled}, SDK ${Build.VERSION.SDK_INT})"
-                    )
-                }
-                if (turnOn &&
-                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                    ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) !=
-                        PackageManager.PERMISSION_GRANTED
-                ) {
-                    LeaveGuard.markExternal() // v140: dialog izin = Activity lain di depan; jangan hapus task
-                    notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                } else {
-                    vm.setPersistentService(turnOn)
-                }
-                onFeedback(if (turnOn) "Penjaga LagFix diaktifkan." else "Penjaga LagFix dimatikan.")
-            }
-            // v171: keterangan toggle dipecah: inti tampil di bawah label, sisanya terlipat (isi kalimat tak diubah).
-            FoldHeader("Catatan tentang fitur ini", persistInfoOpen) { persistInfoOpen = !persistInfoOpen }
-            if (persistInfoOpen) {
-                Text(
-                    "Nama teknisnya layanan latar depan persisten (nama yang tampil di tile dan notifikasi). " +
-                        "Coba dulu opsi baterai & Autostart di atas sebelum ini. Buka LagFix lewat ikon, " +
-                        "widget, atau " +
-                        "tile. Meninggalkan aplikasi juga menutup layarnya (dialog kembali ke awal; tab terakhir " +
-                        "dipulihkan saat dibuka lagi).",
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-            // v28 (investigasi laporan "toggle aktif, izin POST_NOTIFICATIONS muncul, tapi
-            // notifikasi permanen tak pernah kelihatan"): izin runtime POST_NOTIFICATIONS BEDA dari
-            // toggle "Izinkan notifikasi" di level OS/Setelan HP (mis. XOS/MIUI kadang punya toggle
-            // sendiri per app terpisah dari izin Android) — service TETAP jalan di kedua kasus
-            // (`startForeground()` tidak butuh notifikasi benar2 tampil, cuma butuh izin utk boleh
-            // MENCOBA menampilkan), makanya proses bisa hidup tanpa user pernah lihat notifnya.
-            // `ui` sbg key: re-check tiap `vm.refresh()` (mis. balik dari Setelan HP via onResume).
-            if (ui.persistentServiceEnabled) {
-                val notifEnabled = remember(ui) { NotificationManagerCompat.from(ctx).areNotificationsEnabled() }
-                if (!notifEnabled) {
+                    }
                     Text(
-                        "Notifikasi LagFix dimatikan di Setelan HP, jadi notifikasi tetapnya tidak terlihat. " +
-                            "Fitur ini tetap bekerja; hanya penandanya yang tersembunyi. " +
-                            "Untuk menampilkannya: Setelan > Aplikasi > LagFix > Notifikasi.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
+                        "Boros baterai. Saat HP diam dan layar mati, Android bisa menunda jadwal, " +
+                            "jadi waktunya tidak selalu tepat.",
+                        style = MaterialTheme.typography.bodySmall
                     )
                 }
             }
         }
     }
+}
 
-    ThemePickerCard() // v142: pilih tema (Glass / Neo Burgundy); v171: dipindah dari paling atas
-
+// Kartu "Pengaturan lain" (Batch 1.4.17): empat baris lipat, satu terbuka sekaligus (`SettingsSection` dan
+// `toggleSection` di SettingsCopy.kt). Ringkasan satu baris di tiap judul (mis. "Perlu izin baterai" berwarna amber)
+// membuat hal yang perlu tindakan terlihat tanpa membuka barisnya.
+@Composable
+private fun MoreSettingsCard(
+    ui: UiState,
+    ctx: Context,
+    vm: MainViewModel,
+    onFeedback: (String) -> Unit,
+    onAboutClick: () -> Unit
+) {
+    var openSection by rememberSaveable { mutableStateOf<SettingsSection?>(null) }
+    val onToggle: (SettingsSection) -> Unit = { openSection = toggleSection(openSection, it) }
     // v83 (H2(1), perintah user): atur setting sistem `fstrim_mandatory_interval` lewat Shizuku
     // supaya Android memaksa fstrim saat boot. Nilai sistem DIBACA dulu & ditampilkan (tak menimpa
     // diam-diam), hasil tulis dibuktikan baca-ulang, dan ada Reset (nilai bertahan stlh uninstall).
@@ -734,67 +599,317 @@ private fun SettingsTab(
     val bootTrim = vm.bootTrim
     val shizukuReady = ui.shizuku == ShizukuState.READY
     LaunchedEffect(ui.shizuku) { vm.refreshBootTrim() }
+    // Peluncur izin notifikasi dipasang di sini (selalu dikomposisi), BUKAN di dalam baris lipat yang bisa tertutup.
+    val notifPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) {
+        // v27: granted atau tidak, service tetap dinyalakan — kalau ditolak, cuma
+        // notifikasinya yang tak tampil (kontrak Android), foreground service-nya sendiri
+        // tetap jalan seperti biasa.
+        vm.setPersistentService(true)
+    }
+    val keepAlive = keepAliveSummary(
+        batteryUnrestricted = ui.batteryUnrestricted,
+        backgroundRestricted = ui.backgroundRestricted,
+        guardOn = ui.persistentServiceEnabled
+    )
     GlassCard(Modifier.fillMaxWidth(), animateSize = true) {
-        Column(Modifier.padding(LagSpacing.lg), verticalArrangement = Arrangement.spacedBy(LagSpacing.sm)) {
-            CardTitle("Rapikan saat HP dinyalakan", "Eksperimental · belum teruji di HP ini")
-            Text(
-                "Meminta Android merapikan penyimpanan setiap kali HP dinyalakan, tanpa menunggu Shizuku " +
-                    "aktif. Pengaturan ini tersimpan di sistem dan tetap ada walau LagFix dihapus: tekan " +
-                    "\"Kembalikan ke bawaan Android\" untuk membatalkannya.",
-                style = MaterialTheme.typography.bodySmall
-            )
-            // v171: sisa penjelasan lama terlipat (kalimatnya tak diubah, hanya dipindah dari paragraf tunggal).
-            FoldHeader("Detail teknis", bootInfoOpen) { bootInfoOpen = !bootInfoOpen }
-            if (bootInfoOpen) {
-                Text(
-                    "Teknisnya: setting sistem ${BootTrimSetting.KEY} diatur ke 1 ms (batas \"paksa fstrim\" " +
-                        "bawaan Android). " +
-                        "Cara kerja ini dari laporan pengguna mFSTRIM dan BELUM diverifikasi di HP ini. Shizuku " +
-                        "hanya dibutuhkan saat mengubah. Trim oleh sistem ini TIDAK masuk Riwayat; jejaknya bisa " +
-                        "dicari lewat \"Ambil paket log lengkap\" di Info & diagnostik.",
-                    style = MaterialTheme.typography.bodySmall
+        Column(Modifier.padding(horizontal = LagSpacing.lg, vertical = LagSpacing.xs)) {
+            CollapsibleSection(
+                title = "Jaga jadwal tetap jalan",
+                expanded = openSection == SettingsSection.KEEP_ALIVE,
+                onToggle = { onToggle(SettingsSection.KEEP_ALIVE) },
+                summary = keepAlive.text,
+                needsAttention = keepAlive.needsAttention
+            ) {
+                KeepAliveBody(
+                    ui = ui,
+                    ctx = ctx,
+                    vm = vm,
+                    onFeedback = onFeedback,
+                    onRequestNotificationPermission = {
+                        notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
                 )
             }
-            SectionDivider() // v175: sekat antara penjelasan dan nilai sistem + aksinya
-            val reading = bootTrim.reading
-            Text(bootTrimStatusLine(shizukuReady, reading))
-            bootTrim.note?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-            val alreadyOn = reading == BootTrimReading.Value(BootTrimSetting.EVERY_REBOOT_MS)
-            val canChange = shizukuReady && !bootTrim.busy && reading != null
-            Button(
-                onClick = { vm.changeBootTrim(true) },
-                enabled = canChange && !alreadyOn,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(bootTrimActionLabel(reading))
-            }
-            TextButton(
-                onClick = { vm.changeBootTrim(false) },
-                enabled = canChange && reading != BootTrimReading.Unset,
-                modifier = Modifier.fillMaxWidth()
-            ) { Text("Kembalikan ke bawaan Android") }
+            SectionDivider()
+            CollapsibleSection(
+                title = "Tampilan",
+                expanded = openSection == SettingsSection.THEME,
+                onToggle = { onToggle(SettingsSection.THEME) },
+                summary = LocalAppTheme.current.label
+            ) { ThemePickerContent() } // v142: pilih tema (Glass / Neo Burgundy dst.); v171: dipindah dari paling atas
+            SectionDivider()
+            CollapsibleSection(
+                title = "Rapikan saat HP dinyalakan",
+                expanded = openSection == SettingsSection.BOOT_TRIM,
+                onToggle = { onToggle(SettingsSection.BOOT_TRIM) },
+                summary = bootTrimSummary(shizukuReady, bootTrim.reading)
+            ) { BootTrimBody(ui = ui, vm = vm) }
+            SectionDivider()
+            CollapsibleSection(
+                title = "Info & diagnostik",
+                expanded = openSection == SettingsSection.INFO,
+                onToggle = { onToggle(SettingsSection.INFO) }
+            ) { InfoBody(ctx = ctx, onFeedback = onFeedback, onAboutClick = onAboutClick) }
         }
     }
+}
 
-    // v31 (laporan user: fix v30 blm cukup — folder Download/LagFix/ tetap 0 muncul di file
-    // manager HP ini). Pembaca log LANGSUNG di dalam aplikasi (lepas dari ketergantungan file
-    // manager/OS pihak lain menampilkan folder baru) + tombol salin teks.
-    // v79 (M5): Log Diagnostik (dilipat; daftar log baru dimuat saat dibuka) + Tautan jadi 1 kartu "Info & diagnostik".
-    // v12: tautan dipindah dari tab Utama biar tab Utama cuma isi fitur utama (status/aksi/riwayat/pembaruan).
-    GlassCard(Modifier.fillMaxWidth(), animateSize = true) {
-        Column(Modifier.padding(LagSpacing.lg), verticalArrangement = Arrangement.spacedBy(LagSpacing.xs)) {
-            CardTitle("Info & diagnostik", "Catatan teknis, tautan, dan info aplikasi")
-            SectionDivider() // v175: tiap baris daftar (log, tautan, tentang) dipisah garis
-            FoldHeader("Log diagnostik", logOpen) { logOpen = !logOpen }
-            if (logOpen) LogReaderCard(ctx = ctx, onFeedback = onFeedback)
-            SectionDivider()
-            LinkRow("Lihat kode sumber") { openUrl(ctx, AppLinks.source) }
-            SectionDivider()
-            LinkRow("Laporkan masalah") { openUrl(ctx, AppLinks.newIssue) }
-            SectionDivider()
-            AboutRow("Tentang aplikasi") { onAboutClick() } // v9 (E2): konsolidasi info app
+// v49 (milestone "Kartu panduan jadwal", dipilih user; menggantikan paragraf teks "Autostart"
+// v24 yg dulu di kartu Jadwal — DIPINDAH ke sini & dilengkapi, bukan diduplikasi).
+// Dasar bukti: logcat v41 (XOS `TranManualCleanMgr` SIGKILL saat swipe-Recents + tolak restart
+// servis) — cuma poin 1 yg TERBUKTI di HP ini. Poin 2 (Kunci Recents) & 3 (Autostart) = praktik
+// umum ROM, BELUM diverifikasi di HP ini -> teksnya sengaja berhati-hati, tanpa klaim pasti.
+// Tombol hanya membuka Info Aplikasi (intent standar Android, 0 tebakan nama activity per ROM
+// -> tetap patuh alasan v24: tak ada intent Autostart khusus merek).
+// v27 (fitur opsional, HANYA utk user yg sudah coba opsi baterai/Autostart di atas & masih
+// bermasalah — konsultasi eksplisit dgn user sebelum dibuat, lihat riwayat v25/v26, dikerjakan v27). 0 logic
+// fstrim baru — cuma menjaga proses tetap hidup, jadwal periodik tetap lewat WorkManager
+// (Scheduler.apply(), 0 diubah).
+@Composable
+private fun KeepAliveBody(
+    ui: UiState,
+    ctx: Context,
+    vm: MainViewModel,
+    onFeedback: (String) -> Unit,
+    onRequestNotificationPermission: () -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    // v79 (M5): bagian yang jarang dipakai dilipat; state tahan rotasi. Default tertutup.
+    var guideOpen by rememberSaveable { mutableStateOf(false) }
+    var persistInfoOpen by rememberSaveable { mutableStateOf(false) } // v171: catatan layanan persisten
+    // v171: status baterai & pembatasan latar belakang DIPINDAH dari kartu Jadwal ke sini (isi & kondisi
+    // identik): semua yang menentukan "apakah jadwal benar-benar jalan" kini satu kartu.
+    // v22 (root cause laporan user: jadwal otomatis tak tercatat di beberapa HP — toggle
+    // sudah ON tapi OS/OEM (mis. XOS/MIUI/ColorOS) diam-diam membunuh job background kalau
+    // app tak dikecualikan dari optimasi baterai). v23 (laporan user: sblmnya tombol cuma
+    // LENYAP diam-diam stlh diizinkan — "tanpa kepastian"): sekarang ada baris konfirmasi
+    // checkmark sbg pengganti, bukan cuma menghilang tanpa jejak.
+    if (ui.batteryUnrestricted) {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text("Baterai: LagFix boleh berjalan bebas", Modifier.weight(1f))
+            Text("✓", Modifier.decorative())
+        }
+    } else {
+        Text(
+            "Jadwal bisa meleset karena HP menghemat baterai untuk LagFix.",
+            style = MaterialTheme.typography.bodySmall
+        )
+        TextButton(
+            onClick = { runCatching { ctx.startExternal(batteryOptimizationIntent(ctx)) } },
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = FlushPadding,
+            shape = FlushShape
+        ) {
+            Text("Izinkan LagFix berjalan bebas", Modifier.weight(1f))
+            Text("↗", Modifier.decorative())
         }
     }
+    // v111 (kandidat (ii)): baris di atas hanya mengecek optimasi baterai; pembatasan latar belakang
+    // (`isBackgroundRestricted`) dicek & ditampilkan terpisah supaya ✓ di atas tak jadi sinyal aman palsu.
+    if (ui.backgroundRestricted) BackgroundRestrictedNotice(ctx)
+    SectionDivider() // v175: sekat antara status baterai/peringatan dan panduan
+    // v79 (M5): kartu "Agar jadwal tetap jalan" (v49) digabung ke sini sbg panduan yang bisa dilipat.
+    FoldHeader("Tips agar LagFix tidak dimatikan", guideOpen) { guideOpen = !guideOpen }
+    if (guideOpen) {
+        Text(
+            "Jadwal otomatis jalan di latar belakang, jadi HP tidak boleh mematikan LagFix. " +
+                "Yang paling berpengaruh:",
+            style = MaterialTheme.typography.bodySmall
+        )
+        Text(
+            "• Jangan geser LagFix dari daftar aplikasi terbaru (Recents). Di HP seperti " +
+                "Infinix/Tecno (XOS), menggesernya langsung mematikan proses LagFix. " +
+                "Untuk keluar cukup tekan Home.",
+            style = MaterialTheme.typography.bodySmall
+        )
+        Text(
+            "• Kunci LagFix di Recents kalau HP punya opsinya (biasanya tahan kartu aplikasi, " +
+                "lalu pilih Kunci). Ini melindungi dari \"Bersihkan semua\"; menggeser satu " +
+                "kartu tetap bisa mematikannya di sebagian HP.",
+            style = MaterialTheme.typography.bodySmall
+        )
+        Text(
+            "• Izinkan \"Autostart\" / \"Latar belakang\" di App Management atau Phone " +
+                "Master/Security App bawaan HP. Nama menu beda-beda tiap merek & versi.",
+            style = MaterialTheme.typography.bodySmall
+        )
+        Text(
+            "Tidak ada jaminan 100%: sistem HP tetap bisa mematikan aplikasi kapan saja.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        TextButton(
+            onClick = {
+                runCatching {
+                    ctx.startExternal(
+                        Intent(
+                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.fromParts("package", ctx.packageName, null)
+                        )
+                    )
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = FlushPadding,
+            shape = FlushShape
+        ) {
+            Text("Buka Info Aplikasi LagFix", Modifier.weight(1f))
+            Text("↗", Modifier.decorative())
+        }
+        // v105 (perintah user, konfigurasi_bypass_restricted_os.md bagian 3): menggantikan aturan
+        // lama v24/v49 "tak ada intent khusus merek" HANYA untuk Xiaomi/Samsung/Huawei (VendorSettings.kt).
+        TextButton(
+            onClick = { openVendorBatterySettings(ctx) },
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = FlushPadding,
+            shape = FlushShape
+        ) {
+            Text("Buka pengaturan Autostart / baterai merek HP", Modifier.weight(1f))
+            Text("↗", Modifier.decorative())
+        }
+    }
+    SectionDivider() // v175: sekat antara panduan dan sakelar layanan persisten
+    ToggleRow(
+        "Jaga LagFix tetap hidup",
+        ui.persistentServiceEnabled,
+        description = "Opsional, untuk HP yang sering mematikan aplikasi di latar belakang. Selama aktif " +
+            "ada notifikasi tetap yang tak bisa disembunyikan, dan LagFix tidak tampil di daftar " +
+            "aplikasi terbaru (Recents)."
+    ) { turnOn ->
+        // v34 (investigasi lanjutan) — user sudah toggle ON, tapi 0 entri
+        // diag_persistent_service baru muncul sama sekali di Log Diagnostik — beda dari
+        // sekedar dugaan, ini instrumentasi utk BISECT 2 kemungkinan: handler toggle Compose
+        // ini sendiri yg 0 pernah tereksekusi (masalah UI), ATAU handler jalan normal tapi
+        // `PersistentTrimService.onStartCommand()` yg 0 pernah ke-trigger OS (masalah
+        // service/OS). File `diag_toggle_pressed_*` ini ditulis SEGERA saat toggle ditekan,
+        // 0 tergantung apapun stlh ini — kalau file ini ADA tapi
+        // `diag_persistent_service_*` TETAP 0 ada, itu bukti kuat masalahnya di level
+        // OS/service (`PersistentTrimService` 0 pernah benar2 di-start OS meski
+        // `ContextCompat.startForegroundService()` dipanggil). Kalau file toggle_pressed
+        // ini SENDIRI 0 ada, masalahnya malah di level UI (toggle 0 ke-trigger).
+        scope.launch(Dispatchers.IO) {
+            CrashLogger.logDiagnostic(
+                ctx, "toggle_pressed",
+                "Toggle 'Layanan latar depan persisten' ditekan -> target=$turnOn " +
+                    "(state sebelumnya=${ui.persistentServiceEnabled}, SDK ${Build.VERSION.SDK_INT})"
+            )
+        }
+        if (turnOn &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) !=
+                PackageManager.PERMISSION_GRANTED
+        ) {
+            LeaveGuard.markExternal() // v140: dialog izin = Activity lain di depan; jangan hapus task
+            onRequestNotificationPermission()
+        } else {
+            vm.setPersistentService(turnOn)
+        }
+        onFeedback(if (turnOn) "Penjaga LagFix diaktifkan." else "Penjaga LagFix dimatikan.")
+    }
+    // v171: keterangan toggle dipecah: inti tampil di bawah label, sisanya terlipat (isi kalimat tak diubah).
+    FoldHeader("Catatan tentang fitur ini", persistInfoOpen) { persistInfoOpen = !persistInfoOpen }
+    if (persistInfoOpen) {
+        Text(
+            "Nama teknisnya layanan latar depan persisten (nama yang tampil di tile dan notifikasi). " +
+                "Coba dulu opsi baterai & Autostart di atas sebelum ini. Buka LagFix lewat ikon, " +
+                "widget, atau " +
+                "tile. Meninggalkan aplikasi juga menutup layarnya (dialog kembali ke awal; tab terakhir " +
+                "dipulihkan saat dibuka lagi).",
+            style = MaterialTheme.typography.bodySmall
+        )
+    }
+    // v28 (investigasi laporan "toggle aktif, izin POST_NOTIFICATIONS muncul, tapi
+    // notifikasi permanen tak pernah kelihatan"): izin runtime POST_NOTIFICATIONS BEDA dari
+    // toggle "Izinkan notifikasi" di level OS/Setelan HP (mis. XOS/MIUI kadang punya toggle
+    // sendiri per app terpisah dari izin Android) — service TETAP jalan di kedua kasus
+    // (`startForeground()` tidak butuh notifikasi benar2 tampil, cuma butuh izin utk boleh
+    // MENCOBA menampilkan), makanya proses bisa hidup tanpa user pernah lihat notifnya.
+    // `ui` sbg key: re-check tiap `vm.refresh()` (mis. balik dari Setelan HP via onResume).
+    if (ui.persistentServiceEnabled) {
+        val notifEnabled = remember(ui) { NotificationManagerCompat.from(ctx).areNotificationsEnabled() }
+        if (!notifEnabled) {
+            Text(
+                "Notifikasi LagFix dimatikan di Setelan HP, jadi notifikasi tetapnya tidak terlihat. " +
+                    "Fitur ini tetap bekerja; hanya penandanya yang tersembunyi. " +
+                    "Untuk menampilkannya: Setelan > Aplikasi > LagFix > Notifikasi.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error
+            )
+        }
+    }
+}
+
+// v83 (H2(1)): isi baris boot-trim (dulu kartu sendiri); nilai sistem dibaca dari `vm.bootTrim`.
+@Composable
+private fun BootTrimBody(ui: UiState, vm: MainViewModel) {
+    var bootInfoOpen by rememberSaveable { mutableStateOf(false) } // v171: catatan "Paksa trim saat reboot"
+    val bootTrim = vm.bootTrim
+    val shizukuReady = ui.shizuku == ShizukuState.READY
+    Text(
+        "Eksperimental · belum teruji di HP ini", // dulu subjudul kartu (CardTitle); kini baris pertama isi
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    Text(
+        "Meminta Android merapikan penyimpanan setiap kali HP dinyalakan, tanpa menunggu Shizuku " +
+            "aktif. Pengaturan ini tersimpan di sistem dan tetap ada walau LagFix dihapus: tekan " +
+            "\"Kembalikan ke bawaan Android\" untuk membatalkannya.",
+        style = MaterialTheme.typography.bodySmall
+    )
+    // v171: sisa penjelasan lama terlipat (kalimatnya tak diubah, hanya dipindah dari paragraf tunggal).
+    FoldHeader("Detail teknis", bootInfoOpen) { bootInfoOpen = !bootInfoOpen }
+    if (bootInfoOpen) {
+        Text(
+            "Teknisnya: setting sistem ${BootTrimSetting.KEY} diatur ke 1 ms (batas \"paksa fstrim\" " +
+                "bawaan Android). " +
+                "Cara kerja ini dari laporan pengguna mFSTRIM dan BELUM diverifikasi di HP ini. Shizuku " +
+                "hanya dibutuhkan saat mengubah. Trim oleh sistem ini TIDAK masuk Riwayat; jejaknya bisa " +
+                "dicari lewat \"Ambil paket log lengkap\" di Info & diagnostik.",
+            style = MaterialTheme.typography.bodySmall
+        )
+    }
+    SectionDivider() // v175: sekat antara penjelasan dan nilai sistem + aksinya
+    val reading = bootTrim.reading
+    Text(bootTrimStatusLine(shizukuReady, reading))
+    bootTrim.note?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+    val alreadyOn = reading == BootTrimReading.Value(BootTrimSetting.EVERY_REBOOT_MS)
+    val canChange = shizukuReady && !bootTrim.busy && reading != null
+    Button(
+        onClick = { vm.changeBootTrim(true) },
+        enabled = canChange && !alreadyOn,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text(bootTrimActionLabel(reading))
+    }
+    TextButton(
+        onClick = { vm.changeBootTrim(false) },
+        enabled = canChange && reading != BootTrimReading.Unset,
+        modifier = Modifier.fillMaxWidth()
+    ) { Text("Kembalikan ke bawaan Android") }
+}
+
+// v31 (laporan user: fix v30 blm cukup — folder Download/LagFix/ tetap 0 muncul di file
+// manager HP ini). Pembaca log LANGSUNG di dalam aplikasi (lepas dari ketergantungan file
+// manager/OS pihak lain menampilkan folder baru) + tombol salin teks.
+// v79 (M5): Log Diagnostik (dilipat; daftar log baru dimuat saat dibuka) + Tautan jadi 1 kartu "Info & diagnostik".
+// v12: tautan dipindah dari tab Utama biar tab Utama cuma isi fitur utama (status/aksi/riwayat/pembaruan).
+@Composable
+private fun InfoBody(ctx: Context, onFeedback: (String) -> Unit, onAboutClick: () -> Unit) {
+    var logOpen by rememberSaveable { mutableStateOf(false) }
+    FoldHeader("Log diagnostik", logOpen) { logOpen = !logOpen }
+    if (logOpen) LogReaderCard(ctx = ctx, onFeedback = onFeedback)
+    SectionDivider()
+    LinkRow("Lihat kode sumber") { openUrl(ctx, AppLinks.source) }
+    SectionDivider()
+    LinkRow("Laporkan masalah") { openUrl(ctx, AppLinks.newIssue) }
+    SectionDivider()
+    AboutRow("Tentang aplikasi") { onAboutClick() } // v9 (E2): konsolidasi info app
 }
 
 // v31: pembaca log diagnostik/crash LANGSUNG di dalam aplikasi (CrashLogger.listLogs()) — dibuat
@@ -1240,8 +1355,10 @@ private fun formatDuration(ms: Long): String {
     return "${tenths / DURATION_TENTHS_PER_SECOND},${tenths % DURATION_TENTHS_PER_SECOND} detik"
 }
 
+// Batch 1.4.17: bukan kartu sendiri lagi (dulu `StatsCard`, kartu ketiga di tab Utama); kini isi lipatan "Statistik dan
+// grafik" di dalam kartu Riwayat (`HistoryCard`), jadi memancarkan isinya langsung ke kolom pemanggil. Isi tak berubah.
 @Composable
-private fun StatsCard(log: List<String>) {
+private fun StatsSection(log: List<String>) {
     val stats = remember(log) { parseRunStats(log) }
     if (stats.isEmpty()) return
 
@@ -1258,33 +1375,28 @@ private fun StatsCard(log: List<String>) {
     val manualCount = withTrigger.count { it.trigger == TriggerSource.MANUAL }
     val hasManual = withTrigger.any { it.trigger == TriggerSource.MANUAL }
 
-    GlassCard(Modifier.fillMaxWidth(), animateSize = true) { // v71 (M4): tinggi kartu halus saat isi berubah
-        Column(Modifier.padding(LagSpacing.lg), verticalArrangement = Arrangement.spacedBy(LagSpacing.sm)) {
-            CardTitle("Statistik", "Ringkasan dan grafik dari riwayat proses")
-            // v173: ringkasan hasil = baris utama kartu (titleSmall; dulu bodySmall, sama kecil dgn catatan lain).
-            Text(
-                "Dari ${stats.size} proses terakhir: $okCount berhasil · $skippedCount dilewati · $failCount gagal" +
-                    if (withTrigger.isNotEmpty()) " ($autoCount otomatis · $manualCount manual)" else "",
-                style = MaterialTheme.typography.titleSmall
-            )
-            if (okDurations.isNotEmpty()) {
-                Text(
-                    "Rata-rata ${formatDuration(avgOkMs)} · tercepat ${formatDuration(okDurations.minOrNull() ?: 0L)}" +
-                        " · terlama ${formatDuration(okDurations.maxOrNull() ?: 0L)}",
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-            Text(
-                "Lama tiap proses — makin tinggi batang, makin lama.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            // Kiri = riwayat terlama, kanan = terbaru (alur waktu wajar); ui.log sendiri urutannya
-            // terbaru-dulu (dipakai apa adanya oleh LogLine), jadi dibalik cuma utk grafik.
-            RunHistoryChart(stats.reversed(), avgOkMs)
-            StatsLegend(okCount > 0, skippedCount > 0, failCount > 0, avgOkMs > 0L, hasManual)
-        }
+    // v173: ringkasan hasil = baris utama kartu (titleSmall; dulu bodySmall, sama kecil dgn catatan lain).
+    Text(
+        "Dari ${stats.size} proses terakhir: $okCount berhasil · $skippedCount dilewati · $failCount gagal" +
+            if (withTrigger.isNotEmpty()) " ($autoCount otomatis · $manualCount manual)" else "",
+        style = MaterialTheme.typography.titleSmall
+    )
+    if (okDurations.isNotEmpty()) {
+        Text(
+            "Rata-rata ${formatDuration(avgOkMs)} · tercepat ${formatDuration(okDurations.minOrNull() ?: 0L)}" +
+                " · terlama ${formatDuration(okDurations.maxOrNull() ?: 0L)}",
+            style = MaterialTheme.typography.bodySmall
+        )
     }
+    Text(
+        "Lama tiap proses — makin tinggi batang, makin lama.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    // Kiri = riwayat terlama, kanan = terbaru (alur waktu wajar); ui.log sendiri urutannya
+    // terbaru-dulu (dipakai apa adanya oleh LogLine), jadi dibalik cuma utk grafik.
+    RunHistoryChart(stats.reversed(), avgOkMs)
+    StatsLegend(okCount > 0, skippedCount > 0, failCount > 0, avgOkMs > 0L, hasManual)
 }
 
 @Composable

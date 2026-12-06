@@ -8,13 +8,16 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -41,6 +44,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -57,8 +61,10 @@ import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -71,7 +77,8 @@ import kotlin.math.roundToInt
 // Batch 1.2.0: tema ke-3 "Midnight Forest" ada di ForestTheme.kt.
 // v142: tema ke-2 "Neo Burgundy" (Neumorphism) ada di NeoTheme.kt; berkas ini = pilihan tema (AppTheme, disimpan di
 // prefs SENDIRI `lagfix_theme`, Prefs DO-NOT-TOUCH), pembungkus komponen yg berganti rupa per tema (LagButton dst.),
-// dan kartu Pengaturan > Tampilan. Tema Glass di bawah TIDAK berubah (default, perilaku identik v141).
+// dan isi baris Pengaturan > Tampilan (Batch 1.4.17: dulu kartu sendiri) + baris lipat `CollapsibleSection`. Tema Glass
+// di bawah TIDAK berubah (default, perilaku identik v141).
 //
 // v61: sumber tunggal token UI — DARK ONLY + gaya Glassmorphism & Glow (keputusan user).
 // Visual-only: 0 perubahan state/callback/logic. Mode terang & "ikuti sistem" dihapus dari UI
@@ -592,27 +599,86 @@ internal fun LagSwitch(checked: Boolean, modifier: Modifier = Modifier) {
     }
 }
 
-/** Kartu Pengaturan > Tampilan: pilih tema. Pilihan langsung berlaku & disimpan di prefs `lagfix_theme`. */
+/**
+ * Isi baris Pengaturan > Tampilan: pilih tema. Pilihan langsung berlaku & disimpan di prefs `lagfix_theme`.
+ * Batch 1.4.17: dulu kartu sendiri (`ThemePickerCard`, judul "Tampilan" + 6 chip); kini hanya isi baris lipat di kartu
+ * "Pengaturan lain" (judul = [CollapsibleSection]), jadi memancarkan chip + keterangan langsung ke kolom pemanggil.
+ */
 @Composable
-internal fun ThemePickerCard() {
+internal fun ThemePickerContent() {
     val current = LocalAppTheme.current
     val setTheme = LocalAppThemeSetter.current
-    GlassCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(LagSpacing.lg), verticalArrangement = Arrangement.spacedBy(LagSpacing.sm)) {
-            Text("Tampilan", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-            AppTheme.entries.forEach { option ->
-                LagChip(
-                    selected = option == current,
-                    onClick = { setTheme(option) },
-                    // v174: penanda pilihan = centang di label (dulu hanya warna isian; Pengaturan lain memakai ✓)
-                    label = { Text(if (option == current) "✓ ${option.label}" else option.label) },
-                    modifier = Modifier.fillMaxWidth()
-                )
+    AppTheme.entries.forEach { option ->
+        LagChip(
+            selected = option == current,
+            onClick = { setTheme(option) },
+            // v174: penanda pilihan = centang di label (dulu hanya warna isian; Pengaturan lain memakai ✓)
+            label = { Text(if (option == current) "✓ ${option.label}" else option.label) },
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+    Text(
+        current.caption,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+}
+
+// --- Baris lipat (Batch 1.4.17) --------------------------------------------------------------------
+// Permintaan user: "kartu yang bertumpuk-tumpuk dan bergulir kebawah itu terlalu ramai dan memusingkan" bagi user
+// awam. Bagian yang jarang dipakai tidak lagi kartu sendiri: jadi baris polos (judul + ringkasan satu baris + penanda)
+// di SATU kartu bersama, dan isinya baru tampil bila diketuk. Beda dari `FoldHeader` (pil) di MainActivity.kt: pil
+// dipakai untuk lipatan DI DALAM isi, baris ini untuk tingkat teratas, jadi pil tak bersarang di pil.
+private val SECTION_ROW_MIN_HEIGHT = 56.dp // >= 48 dp target sentuh; dua baris teks (judul + ringkasan) muat
+
+/**
+ * Satu baris lipat: [title] + [summary] (opsional, SATU baris pendek; [needsAttention] = amber) + glif ▾/▴. Ketuk =
+ * [onToggle]; isi [content] hanya dikomposisi saat [expanded] (state di luar: pemanggil memegangnya, mis. tersimpan
+ * lintas rotasi). TalkBack: tombol dgn status "Terbuka"/"Tertutup"; glif dekoratif (maknanya sudah di status).
+ * Pasang beberapa baris dalam SATU kolom kartu dgn [SectionDivider] di antaranya.
+ */
+@Composable
+internal fun CollapsibleSection(
+    title: String,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+    summary: String? = null,
+    needsAttention: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val summaryColor = if (needsAttention) {
+        LocalStatusColors.current.warning
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Column(modifier.fillMaxWidth()) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = SECTION_ROW_MIN_HEIGHT)
+                .semantics { stateDescription = if (expanded) "Terbuka" else "Tertutup" }
+                .clickable(role = Role.Button, onClick = onToggle),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(LagSpacing.md)
+        ) {
+            Column(Modifier.weight(1f).padding(vertical = LagSpacing.sm)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                if (summary != null) {
+                    Text(summary, style = MaterialTheme.typography.bodySmall, color = summaryColor)
+                }
             }
             Text(
-                current.caption,
-                style = MaterialTheme.typography.bodySmall,
+                if (expanded) "▴" else "▾",
+                modifier = Modifier.clearAndSetSemantics { },
                 color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        if (expanded) {
+            Column(
+                Modifier.fillMaxWidth().padding(bottom = LagSpacing.sm),
+                verticalArrangement = Arrangement.spacedBy(LagSpacing.sm),
+                content = content
             )
         }
     }

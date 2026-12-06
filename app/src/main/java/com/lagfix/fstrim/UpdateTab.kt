@@ -30,7 +30,10 @@ import com.lagfix.fstrim.LagTonalButton as FilledTonalButton
 // cek, unduh, pasang, tautan rilis). Berkas UI (terdaftar `UI_FILES`). Logika pembaruan TIDAK berubah: `UpdateCard`
 // dipindah dari MainActivity.kt apa adanya (callback, keadaan, dan teks sama), hanya aksi cek jadi primer di sini.
 
-/** Isi tab Pembaruan: kartu versi terpasang lalu kartu pembaruan. Callback = yang dulu dipakai `MainTab`. */
+/**
+ * Isi tab Pembaruan: SATU kartu (versi terpasang di atas, lalu status + aksi pembaruan). Callback = yang dulu dipakai
+ * `MainTab`. Batch 1.4.17: dulu dua kartu bertumpuk (`InstalledVersionCard` + `UpdateCard`); isi keduanya tak berubah.
+ */
 @Composable
 internal fun UpdateTab(
     ui: UiState,
@@ -41,8 +44,9 @@ internal fun UpdateTab(
     onCheckUpdate: () -> Unit,
     onInstallUpdate: (String) -> Unit
 ) {
-    InstalledVersionCard(ctx.packageName, versionName)
     UpdateCard(
+        packageName = ctx.packageName,
+        versionName = versionName,
         checking = ui.updateChecking,
         result = ui.updateResult,
         downloading = ui.downloading,
@@ -55,27 +59,31 @@ internal fun UpdateTab(
     )
 }
 
-/** Versi terpasang = penanda utama tab (dulu hanya label kecil di dasar tab Utama). */
+/** Versi terpasang = penanda utama tab (dulu hanya label kecil di dasar tab Utama; 1.3.7-1.4.16 kartu sendiri). */
 @Composable
-private fun InstalledVersionCard(packageName: String, versionName: String?) {
-    GlassCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(LagSpacing.lg), verticalArrangement = Arrangement.spacedBy(LagSpacing.xs)) {
-            CardTitle("Versi terpasang", "LagFix (fstrim)")
-            Text(
-                if (versionName.isNullOrBlank()) "Versi tidak diketahui" else "v$versionName",
-                style = MaterialTheme.typography.headlineSmall
-            )
-            Text(
-                packageName,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+private fun InstalledVersion(packageName: String, versionName: String?) {
+    Column(verticalArrangement = Arrangement.spacedBy(LagSpacing.xs)) {
+        Text(
+            "Versi terpasang",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            if (versionName.isNullOrBlank()) "Versi tidak diketahui" else "v$versionName",
+            style = MaterialTheme.typography.headlineSmall
+        )
+        Text(
+            packageName,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
 @Composable
 private fun UpdateCard(
+    packageName: String,
+    versionName: String?,
     checking: Boolean,
     result: UpdateResult?,
     downloading: Boolean,
@@ -91,6 +99,8 @@ private fun UpdateCard(
     GlassCard(Modifier.fillMaxWidth(), animateSize = true) { // v71 (M4): tinggi kartu halus saat isi berubah
         Column(Modifier.padding(LagSpacing.lg), verticalArrangement = Arrangement.spacedBy(LagSpacing.sm)) {
             CardTitle("Pembaruan", "Versi aplikasi dari GitHub Releases")
+            InstalledVersion(packageName, versionName)
+            SectionDivider() // Batch 1.4.17: sekat antara versi terpasang dan status pembaruan (dulu dua kartu)
 
             when (result) {
                 null -> Text(if (checking) "Memeriksa pembaruan…" else "Ketuk untuk memeriksa versi terbaru di GitHub.")

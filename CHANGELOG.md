@@ -1,5 +1,11 @@
 # Changelog
 
+## Batch 1.4.17
+- Permintaan user: kartu yang bertumpuk dan bergulir ke bawah terlalu ramai dan memusingkan bagi user awam. Akar: tiap tab menumpuk kartu yang semuanya terbuka (Utama 3, Pengaturan 5, Pembaruan 2).
+- Perbaikan: Utama 3 -> 2 kartu (Riwayat = satu baris lipat, Statistik = lipatan di dalamnya); Pengaturan 5 -> 2 kartu (Jadwal + "Pengaturan lain" berisi empat baris lipat, hanya satu terbuka sekaligus, ringkasan satu baris tiap judul, "Atur jarak sendiri" terlipat kecuali jarak kustom/mode sangat sering aktif); Pembaruan 2 -> 1 kartu. Isi, callback, dan Prefs tidak berubah.
+- Berkas: `MainActivity.kt`, `Design.kt` (`CollapsibleSection`, `ThemePickerContent`), `UpdateTab.kt`, `SettingsCopy.kt` (logika murni baris lipat), `SettingsCopyTest.kt` (+6 tes).
+- Belum dijalankan di CI dan belum dilihat di perangkat.
+
 ## Batch 1.4.16
 - Laporan user: tab Pengaturan 1.4.15 tanpa teks terbungkus/ellipsis; lanjut refactor UI. Akar: teks di luar app (widget, tile, toast, notifikasi) masih menyebut fstrim, "Bersih", "Jalankan", dan "layanan persisten".
 - Perbaikan (hanya `strings.xml`): widget "Rapikan Sekarang"/"Rapikan", status "Rapi ✓" dan "Menunggu Shizuku"; tile "Jaga LagFix"; toast "Penyimpanan berhasil dirapikan" dan "Gagal merapikan penyimpanan: ..."; saluran dan teks notifikasi "Penjaga LagFix" tanpa istilah fstrim. Panjang teks status widget tidak melebihi teks lama.
