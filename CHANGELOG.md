@@ -1,5 +1,11 @@
 # Changelog
 
+## Batch 1.4.15
+- Permintaan user: lanjut refactor UI (lanjutan 1.4.14: lebih premium dan lebih bisa diterima user awam). Akar: tab Pengaturan masih memakai istilah teknis (fstrim, interval radikal, WorkManager, Doze, layanan latar depan persisten, nama setting sistem dan "1 ms" di kartu boot).
+- Perbaikan (teks saja; callback, Prefs, jadwal, dan alur Shizuku tak berubah): kartu Jadwal ("Seberapa sering", "Mode sangat sering", snackbar "Jadwal diubah: tiap ..."), kartu "Jaga jadwal tetap jalan" (sakelar "Jaga LagFix tetap hidup", status baterai dan peringatan lebih ringkas), kartu "Rapikan saat HP dinyalakan" (nama setting dan nilai mentah dipindah ke lipatan "Detail teknis"; baris status dan tombol berbahasa sehari-hari), dialog Tentang. Helper baru `SettingsCopy.kt`.
+- Berkas: `MainActivity.kt`, `SettingsCopy.kt` (baru), `SettingsCopyTest.kt` (baru, 6 tes), `ArchitectureTest.kt`.
+- Belum dijalankan di CI dan belum dilihat di perangkat.
+
 ## Batch 1.4.14
 - Permintaan user: refactor UI agar lebih premium dan lebih bisa diterima user awam. Akar: kartu utama dan Riwayat memakai istilah teknis, tanpa urutan persiapan, dan hasil terakhir tersembunyi di bawah.
 - Perbaikan (tampilan saja; callback dan alur Shizuku tak berubah): kartu utama berbahasa sehari-hari (tombol "Rapikan penyimpanan sekarang"), langkah persiapan 1-2-3 selama Shizuku belum siap, baris "Terakhir berhasil · 5 menit lalu", halo tipis di lencana status. Riwayat: kalimat pendek berwarna status + detail teknis di baris kedua. Dialog konfirmasi dan toast hasil ikut diperhalus. Helper baru `formatAgo`.

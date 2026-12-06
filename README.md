@@ -11,9 +11,9 @@ Dua widget layar utama: kartu biasa (judul, status 2 baris, tombol) dan **LagFix
 Berkas `LagFix_*.txt` (termasuk paket log) dan `LagFix_*.zip` (paket lama <= 1.3.1) di `Documents/LagFix` (serta cadangan di folder files aplikasi) dipangkas FIFO: maksimal 50 berkas terbaru, dihapus sesudah tiap penulisan log. Sebelumnya batas 50 hanya memotong daftar di aplikasi.
 
 ## Cara kerja
-Menjalankan `sm fstrim` (fallback `sm idle-maint run`) sebagai shell UID lewat **Shizuku**. Penjadwalan: WorkManager (preset 6 jam – 7 hari atau interval kustom isi sendiri mulai 15 menit; toggle opsional "Interval radikal" membuka interval kustom mulai 1 menit lewat rantai WorkManager sekali-jalan, tanpa jaminan waktu tepat saat Doze).
+Menjalankan `sm fstrim` (fallback `sm idle-maint run`) sebagai shell UID lewat **Shizuku**. Penjadwalan: WorkManager (preset 6 jam – 7 hari atau interval kustom isi sendiri mulai 15 menit; toggle opsional "Mode sangat sering" (dulu "Interval radikal") membuka interval kustom mulai 1 menit lewat rantai WorkManager sekali-jalan, tanpa jaminan waktu tepat saat Doze).
 
-## Paksa trim saat reboot (v83)
+## Paksa trim saat reboot (v83; kartu berlabel "Rapikan saat HP dinyalakan" sejak 1.4.15)
 Kartu di tab Pengaturan menulis setting sistem `fstrim_mandatory_interval` = 1 ms lewat Shizuku (`settings put global`), supaya Android sendiri memaksa fstrim saat boot (cara kerja ala mFSTRIM; efeknya belum diverifikasi di perangkat). Nilai dibaca dulu dan dibaca ulang setelah ditulis; tombol Reset menghapus kuncinya (`settings delete global`) karena nilainya bertahan walau app di-uninstall.
 
 ## Paket log lengkap (v84, v86; disatukan Batch 1.3.0; dibatasi ukuran Batch 1.3.1; teks mentah tanpa zip Batch 1.3.2; SATU berkas Batch 1.3.3)

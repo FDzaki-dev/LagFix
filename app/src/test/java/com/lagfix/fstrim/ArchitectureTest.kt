@@ -20,9 +20,9 @@ private val NON_COMPOSE_FILES = listOf(
     "AppLinks", "BootReceiver", "BootTrimSetting", "BoundedShell", "CatchJournal", "CrashLogger", "DiagJournal",
     "FstrimExecutor", "KillCatcher", "LagFixApp", "LagFixSlimWidgetProvider", "LagFixTileService",
     "LagFixWidgetProvider", "LeaveStop", "LogBuffer", "LogDiagnosis", "LogTailSpool", "LogcatSnapshot", "OwnLogcat",
-    "PersistentTrimService", "Prefs", "ProcessCatcher", "RecentsExclusion", "ReleaseRef", "SilentInstallResult",
-    "SilentInstaller", "SnapshotRunner", "TimeFormat", "TrimWorker", "UpdateChecker", "UpdateHttp", "UpdateWebFallback",
-    "VendorSettings",
+    "PersistentTrimService", "Prefs", "ProcessCatcher", "RecentsExclusion", "ReleaseRef", "SettingsCopy",
+    "SilentInstallResult", "SilentInstaller", "SnapshotRunner", "TimeFormat", "TrimWorker", "UpdateChecker",
+    "UpdateHttp", "UpdateWebFallback", "VendorSettings",
 )
 
 // Berkas logika inti: tak memakai simbol apa pun dari berkas UI di bawah (pemeriksaan kode tanpa komentar, v148).
@@ -31,8 +31,8 @@ private val UI_FREE_CORE_FILES = listOf(
     "AppLinks", "BootTrimSetting", "BoundedShell", "CatchJournal", "CrashLogger", "DiagJournal", "FstrimExecutor",
     "KillCatcher", "LeaveStop", "LogBuffer", "LogDiagnosis", "LogTailSpool", "LogcatSnapshot", "OwnLogcat", "Prefs",
     "ProcessCatcher",
-    "RecentsExclusion", "ReleaseRef", "SilentInstallResult", "SilentInstaller", "SnapshotRunner", "TimeFormat",
-    "TrimWorker", "UpdateChecker", "UpdateHttp", "UpdateWebFallback", "VendorSettings",
+    "RecentsExclusion", "ReleaseRef", "SettingsCopy", "SilentInstallResult", "SilentInstaller", "SnapshotRunner",
+    "TimeFormat", "TrimWorker", "UpdateChecker", "UpdateHttp", "UpdateWebFallback", "VendorSettings",
 )
 private val UI_FILES = listOf(
     "MainActivity", "MainViewModel", "Design", "HomeHero", "NeoTheme", "ForestTheme", "DesertTheme", "AbyssTheme",
