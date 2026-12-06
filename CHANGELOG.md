@@ -1,5 +1,13 @@
 # Changelog
 
+## Batch 1.4.19
+- Meneruskan resume point 1.4.18 (kandidat lanjutan dari penilaian rekaman): hanya teks dan format, tanpa perubahan layout/state.
+- Subjudul kartu Jadwal dan Pembaruan diperpendek (<= 30 karakter) supaya tidak menyentuh ornamen kanan-atas.
+- Teks yang membungkus di Pengaturan diringkas: status baterai, pil panduan, dan penjelasan sakelar "Jaga LagFix tetap hidup" (efek samping notifikasi tetap dan tak tampil di Recents tetap disebut).
+- Riwayat: baris teknis "630ms exit=0 PersistableBundle[{}]" menjadi "630 ms"; kode keluar bukan 0 dan pesan galat tetap tampil apa adanya.
+- Berkas: `SettingsCopy.kt`, `MainActivity.kt`, `UpdateTab.kt`, `SettingsCopyTest.kt`.
+- Belum dijalankan di CI dan belum dilihat di perangkat; sandbox tanpa `kotlinc`.
+
 ## Batch 1.4.18
 - Penilaian rekaman perangkat (build v1.0.200 = layout 1.4.17): layout kartu berjalan seperti dirancang. Dua cacat terlihat: penanda buka/tutup baris terlalu kecil (tertutup ornamen di baris pertama) dan penggaris ornamen dasar kartu menimpa teks baris terakhir.
 - Perbaikan: `SectionChevron` (chevron digambar, lebih besar, warna aksen) menggantikan glif ▾/▴; `FoldCardPadding` (padding bawah `lg`) untuk kartu Riwayat dan "Pengaturan lain".

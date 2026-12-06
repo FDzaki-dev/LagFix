@@ -129,4 +129,50 @@ class SettingsCopyTest {
         }
         all.forEach { assertTrue("\"$it\" > $SUMMARY_MAX_CHARS karakter", it.length <= SUMMARY_MAX_CHARS) }
     }
+
+    // Batch 1.4.19 ---------------------------------------------------------------------------------------------
+
+    @Test
+    fun historyDetail_successRowDropsExitZeroAndEmptyBundle() {
+        assertEquals("630 ms", historyDetail("630ms exit=0 PersistableBundle[{}]"))
+        assertEquals("1,2 dtk", historyDetail("1250ms exit=0 PersistableBundle[{}]"))
+        assertEquals("88 ms \u00B7 Trimmed: 3 GiB", historyDetail("88ms exit=0 Trimmed: 3 GiB"))
+    }
+
+    @Test
+    fun historyDetail_keepsFailureCluesVerbatim() {
+        assertEquals("1,2 dtk \u00B7 exit=1 fstrim gagal", historyDetail("1203ms exit=1 fstrim gagal"))
+        assertEquals("5 ms \u00B7 exit=10 x", historyDetail("5ms exit=10 x")) // exit=10 BUKAN exit=0
+        assertEquals("dilewati: Shizuku belum siap", historyDetail("dilewati: Shizuku belum siap"))
+    }
+
+    @Test
+    fun historyDetail_neverReturnsBlankForNonBlankInput() {
+        assertEquals("exit=0", historyDetail("exit=0"))
+        assertEquals("", historyDetail(""))
+        assertTrue(historyDetail("0ms exit=0").isNotBlank())
+    }
+
+    @Test
+    fun cardSubtitles_endBeforeTheCornerOrnament() {
+        for (s in listOf(SCHEDULE_SUBTITLE, UPDATE_SUBTITLE)) {
+            assertTrue("$s (${s.length})", s.length <= CARD_SUBTITLE_MAX_CHARS)
+        }
+    }
+
+    @Test
+    fun shortenedLabels_stayShortButKeepTheirMeaning() {
+        assertTrue(BATTERY_FREE_LABEL.length <= 26)
+        assertTrue(GUIDE_FOLD_LABEL.length <= 26)
+        assertTrue(BATTERY_FREE_LABEL.contains("Baterai"))
+        assertTrue(GUIDE_FOLD_LABEL.startsWith("Tips"))
+    }
+
+    @Test
+    fun keepAliveDescription_isShorterButStillDisclosesBothSideEffects() {
+        assertTrue("${KEEP_ALIVE_DESCRIPTION.length} karakter", KEEP_ALIVE_DESCRIPTION.length <= 140)
+        assertTrue(KEEP_ALIVE_DESCRIPTION.contains("notifikasi tetap"))
+        assertTrue(KEEP_ALIVE_DESCRIPTION.contains("tak bisa disembunyikan"))
+        assertTrue(KEEP_ALIVE_DESCRIPTION.contains("Recents"))
+    }
 }

@@ -77,3 +77,50 @@ internal fun historySummary(count: Int): String = if (count <= 0) "Belum ada" el
  */
 internal fun showAdvancedSchedule(intervalMinutes: Long, radical: Boolean, presetMinutes: List<Long>): Boolean =
     radical || intervalMinutes !in presetMinutes
+
+// Batch 1.4.19 (lanjutan penilaian rekaman 1.4.18, kandidat (d)): teks yang di rekaman membungkus banyak baris,
+// bersinggungan dgn ornamen kanan-atas kartu, atau terlalu teknis bagi user awam. Teks di sini DIPERPENDEK tanpa
+// membuang pengungkapan penting (notifikasi tetap + tak tampil di Recents tetap disebut).
+
+/** Batas karakter subjudul kartu: satu baris dan berakhir sebelum ornamen kanan-atas (~104 dp) pada kartu ~330 dp. */
+internal const val CARD_SUBTITLE_MAX_CHARS = 30
+internal const val SCHEDULE_SUBTITLE = "Rapikan penyimpanan otomatis"
+internal const val UPDATE_SUBTITLE = "Versi baru dari GitHub"
+
+/** Baris status baterai (bagian terbuka Jaga jadwal tetap jalan) dan label pil panduan; dijaga <= 26 karakter. */
+internal const val BATTERY_FREE_LABEL = "Baterai: tidak dibatasi"
+internal const val GUIDE_FOLD_LABEL = "Tips agar tidak dimatikan"
+
+/** Penjelasan sakelar Jaga LagFix tetap hidup (dulu 7 baris di kolom sempit). Wajib menyebut dua efek sampingnya. */
+internal const val KEEP_ALIVE_DESCRIPTION =
+    "Untuk HP yang sering mematikan aplikasi. Saat aktif: notifikasi tetap muncul " +
+        "(tak bisa disembunyikan) dan LagFix tak tampil di Recents."
+
+private val HISTORY_DURATION = Regex("""^(\d+)ms\b""")
+private val HISTORY_EXIT_OK = Regex("""\bexit=0(?!\d)""")
+private val HISTORY_SPACES = Regex("""\s+""")
+private const val HISTORY_EMPTY_BUNDLE = "PersistableBundle[{}]"
+private const val HISTORY_MS_PER_SECOND = 1000L
+private const val HISTORY_MS_PER_TENTH = 100L
+
+/**
+ * Baris detail teknis di Riwayat (`ParsedLog.rest`, mis. "630ms exit=0 PersistableBundle[{}]") dibuat terbaca awam:
+ * durasi jadi "630 ms" / "1,2 dtk"; kode keluar 0 dan bundel kosong dibuang (tak berarti apa-apa bagi user); selain itu
+ * (kode keluar bukan 0, pesan galat, baris "dilewati") dipertahankan apa adanya karena itulah petunjuk kegagalan.
+ * Murni; tak pernah mengembalikan teks kosong untuk masukan tak kosong.
+ */
+internal fun historyDetail(rest: String): String {
+    val dur = HISTORY_DURATION.find(rest)
+    val ms = dur?.groupValues?.get(1)?.toLongOrNull()
+    val tail = (if (dur != null) rest.substring(dur.range.last + 1) else rest)
+        .replace(HISTORY_EXIT_OK, " ")
+        .replace(HISTORY_EMPTY_BUNDLE, " ")
+        .replace(HISTORY_SPACES, " ")
+        .trim()
+    val time = ms?.let {
+        val seconds = it / HISTORY_MS_PER_SECOND
+        val tenths = it % HISTORY_MS_PER_SECOND / HISTORY_MS_PER_TENTH
+        if (it < HISTORY_MS_PER_SECOND) "$it ms" else "$seconds,$tenths dtk"
+    }
+    return listOfNotNull(time, tail.ifEmpty { null }).joinToString(" \u00B7 ").ifEmpty { rest.trim() }
+}

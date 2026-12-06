@@ -98,7 +98,7 @@ private fun UpdateCard(
 
     GlassCard(Modifier.fillMaxWidth(), animateSize = true) { // v71 (M4): tinggi kartu halus saat isi berubah
         Column(Modifier.padding(LagSpacing.lg), verticalArrangement = Arrangement.spacedBy(LagSpacing.sm)) {
-            CardTitle("Pembaruan", "Versi aplikasi dari GitHub Releases")
+            CardTitle("Pembaruan", UPDATE_SUBTITLE)
             InstalledVersion(packageName, versionName)
             SectionDivider() // Batch 1.4.17: sekat antara versi terpasang dan status pembaruan (dulu dua kartu)
 

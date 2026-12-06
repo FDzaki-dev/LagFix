@@ -439,7 +439,7 @@ private fun SettingsTab(
 private fun ScheduleCard(ui: UiState, vm: MainViewModel, onFeedback: (String) -> Unit) {
     GlassCard(Modifier.fillMaxWidth(), animateSize = true) {
         Column(Modifier.padding(LagSpacing.lg), verticalArrangement = Arrangement.spacedBy(LagSpacing.sm)) {
-            CardTitle("Jadwal", "Rapikan penyimpanan otomatis di latar belakang")
+            CardTitle("Jadwal", SCHEDULE_SUBTITLE)
             ToggleRow(
                 "Jadwal otomatis",
                 ui.enabled,
@@ -692,7 +692,7 @@ private fun KeepAliveBody(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text("Baterai: LagFix boleh berjalan bebas", Modifier.weight(1f))
+            Text(BATTERY_FREE_LABEL, Modifier.weight(1f))
             Text("✓", Modifier.decorative())
         }
     } else {
@@ -715,7 +715,7 @@ private fun KeepAliveBody(
     if (ui.backgroundRestricted) BackgroundRestrictedNotice(ctx)
     SectionDivider() // v175: sekat antara status baterai/peringatan dan panduan
     // v79 (M5): kartu "Agar jadwal tetap jalan" (v49) digabung ke sini sbg panduan yang bisa dilipat.
-    FoldHeader("Tips agar LagFix tidak dimatikan", guideOpen) { guideOpen = !guideOpen }
+    FoldHeader(GUIDE_FOLD_LABEL, guideOpen) { guideOpen = !guideOpen }
     if (guideOpen) {
         Text(
             "Jadwal otomatis jalan di latar belakang, jadi HP tidak boleh mematikan LagFix. " +
@@ -778,9 +778,7 @@ private fun KeepAliveBody(
     ToggleRow(
         "Jaga LagFix tetap hidup",
         ui.persistentServiceEnabled,
-        description = "Opsional, untuk HP yang sering mematikan aplikasi di latar belakang. Selama aktif " +
-            "ada notifikasi tetap yang tak bisa disembunyikan, dan LagFix tidak tampil di daftar " +
-            "aplikasi terbaru (Recents)."
+        description = KEEP_ALIVE_DESCRIPTION
     ) { turnOn ->
         // v34 (investigasi lanjutan) — user sudah toggle ON, tapi 0 entri
         // diag_persistent_service baru muncul sama sekali di Log Diagnostik — beda dari
@@ -1310,7 +1308,7 @@ private fun LogLine(line: String) {
                 color = tint
             )
             Text(
-                parsed.rest,
+                historyDetail(parsed.rest), // Batch 1.4.19: durasi terbaca; exit=0 + bundel kosong dibuang (teknis)
                 style = MaterialTheme.typography.labelSmall,
                 fontFamily = FontFamily.Monospace,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
