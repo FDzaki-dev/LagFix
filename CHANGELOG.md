@@ -1,5 +1,13 @@
 # Changelog
 
+## Batch 1.4.10
+- Laporan user: "Bagikan paket" membuka percakapan baru dan app keluar sehingga tombol "Salin temuan"/"Bagikan paket" hangus (logcat harus dikumpulkan ulang).
+- Akar: `lastPackage` hanya `remember`, dan Bagikan memakai `startActivity` biasa sehingga `LeaveGuard` menghapus task. Perbaikan: hasil paket terakhir disimpan di `Prefs.lastPackage` (bertahan antar sesi/penghapusan task), Bagikan memakai `startExternal`, UI menampilkan "Paket terakhir: <nama berkas>".
+- Percakapan baru di app penerima adalah perilaku app itu, tidak bisa diubah dari LagFix; alur percakapan berjalan: Salin temuan lalu tempel, lampirkan berkas lewat "+" di chat.
+- Bukti 1.4.9 di perangkat: `umur=` notifikasi kini sama dengan umur proses (167 dtk).
+- Berkas: `Prefs.kt`, `MainActivity.kt`, `PrefsTest.kt` (+3 tes).
+- Belum dijalankan di CI dan belum diuji di perangkat.
+
 ## Batch 1.4.9
 - Perintah user: "beresin temuan dan lanjutkan resume point!!" atas laporan CI run 70 (Batch 1.4.8) dan paket log perangkat 2026-12-06 05:35 (build 191).
 - CI: sisa 1 temuan detekt (`DestructuringDeclarationWithTooManyEntries`, `LogDiagnosis.kt:107` `stampSeconds`) diperbaiki tanpa destructuring; hasil identik, ditambah tes `stampSeconds_combinesAllFiveFields`. Lain-lain run 70 hijau (386 tes, ArchUnit, SpotBugs, lint 0 error); hint compose-bom 2026.12.00 sengaja tidak diubah.

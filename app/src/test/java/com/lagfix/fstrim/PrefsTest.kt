@@ -3,6 +3,7 @@ package com.lagfix.fstrim
 import android.content.Context
 import android.content.SharedPreferences
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -81,11 +82,12 @@ private class FakeEditor(private val target: FakeSharedPreferences) : SharedPref
 
 class PrefsTest {
     private lateinit var prefs: Prefs
+    private lateinit var ctx: Context
 
     @Before
     fun setup() {
         val fakeSp = FakeSharedPreferences()
-        val ctx = mock(Context::class.java)
+        ctx = mock(Context::class.java)
         `when`(ctx.applicationContext).thenReturn(ctx)
         `when`(ctx.getSharedPreferences("lagfix", Context.MODE_PRIVATE)).thenReturn(fakeSp)
         prefs = Prefs(ctx)
@@ -144,5 +146,33 @@ class PrefsTest {
         // " OK [Manual] 1ms " (17 char; v38: token trigger "[Manual]" ikut di prefix)
         val msgPart = line.substring(28)
         assertEquals(120, msgPart.length)
+    }
+
+    @Test
+    fun `lastPackage kosong sebelum pernah disimpan`() {
+        assertNull(prefs.lastPackage)
+    }
+
+    @Test
+    fun `lastPackage bertahan di instance Prefs baru (task dihapus lalu app dibuka lagi)`() {
+        prefs.lastPackage = SnapshotSummary(
+            shizukuReady = true, fstrimLines = 3, appLines = 4, exitRecords = 5,
+            rawName = "LagFix_paket_x.txt", verdict = "1 CEK", diagnosis = "baris1\nbaris2",
+            shareUri = "content://media/external/file/1"
+        )
+
+        val back = Prefs(ctx).lastPackage
+        assertEquals("LagFix_paket_x.txt", back?.rawName)
+        assertEquals("1 CEK", back?.verdict)
+        assertEquals("baris1\nbaris2", back?.diagnosis)
+        assertEquals("content://media/external/file/1", back?.shareUri)
+    }
+
+    @Test
+    fun `lastPackage dihapus bila paket baru gagal tanpa rawName`() {
+        prefs.lastPackage = SnapshotSummary(true, 0, 0, 0, rawName = "a.txt", shareUri = "content://x")
+        prefs.lastPackage = SnapshotSummary(true, 0, 0, 0, rawError = "gagal")
+
+        assertNull(prefs.lastPackage)
     }
 }

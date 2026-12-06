@@ -18,6 +18,12 @@ private const val LEGACY_HOURS_TO_MINUTES = 60L
 private const val LOG_MESSAGE_MAX_CHARS = 120
 private const val LOG_MAX_LINES = 30
 
+// Batch 1.4.10: kunci hasil paket log terakhir (lihat `Prefs.lastPackage`).
+private const val KEY_PKG_NAME = "pkgName"
+private const val KEY_PKG_URI = "pkgUri"
+private const val KEY_PKG_VERDICT = "pkgVerdict"
+private const val KEY_PKG_DIAGNOSIS = "pkgDiagnosis"
+
 // v163: `record()` = baca-ubah-tulis kunci `log`; worker & ViewModel bisa memanggilnya bersamaan (thread IO berbeda)
 // -> satu baris riwayat bisa hilang. Kunci lebar-proses (instance `Prefs` dibuat per pemanggil; prefs-nya tunggal).
 private val recordLock = Any()
@@ -63,6 +69,40 @@ class Prefs(context: Context) {
     var persistentServiceEnabled: Boolean
         get() = sp.getBoolean("persistentService", false)
         set(v) { sp.edit { putBoolean("persistentService", v) } }
+
+    // Batch 1.4.10 (laporan user: "Bagikan paket" membuat app keluar, "Salin temuan" ikut hangus dan logcat harus
+    // dikumpulkan ulang): hasil paket log terakhir disimpan di disk, karena `remember` biasa ikut hilang saat
+    // `LeaveGuard` menghapus task / Activity dibuat ulang. Hanya bidang yg dipakai tombol (nama, URI, verdict,
+    // diagnosis) yg disimpan; bidang lain netral. Mengisi paket tanpa `rawName` (gagal) = menghapus.
+    var lastPackage: SnapshotSummary?
+        get() = sp.getString(KEY_PKG_NAME, null)?.let { name ->
+            SnapshotSummary(
+                shizukuReady = true,
+                fstrimLines = 0,
+                appLines = 0,
+                exitRecords = 0,
+                rawName = name,
+                verdict = sp.getString(KEY_PKG_VERDICT, "").orEmpty(),
+                diagnosis = sp.getString(KEY_PKG_DIAGNOSIS, "").orEmpty(),
+                shareUri = sp.getString(KEY_PKG_URI, null)
+            )
+        }
+        set(v) {
+            val name = v?.rawName
+            sp.edit {
+                if (v == null || name == null) {
+                    remove(KEY_PKG_NAME)
+                    remove(KEY_PKG_URI)
+                    remove(KEY_PKG_VERDICT)
+                    remove(KEY_PKG_DIAGNOSIS)
+                } else {
+                    putString(KEY_PKG_NAME, name)
+                    putString(KEY_PKG_URI, v.shareUri)
+                    putString(KEY_PKG_VERDICT, v.verdict)
+                    putString(KEY_PKG_DIAGNOSIS, v.diagnosis)
+                }
+            }
+        }
 
     val lastRunMs: Long get() = sp.getLong("lastRun", 0L)
     val lastOk: Boolean get() = sp.getBoolean("lastOk", false)

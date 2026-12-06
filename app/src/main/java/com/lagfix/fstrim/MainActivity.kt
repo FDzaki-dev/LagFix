@@ -802,7 +802,9 @@ private fun LogReaderCard(ctx: Context, onFeedback: (String) -> Unit) {
     var loading by remember { mutableStateOf(false) }
     var testing by remember { mutableStateOf(false) }
     var capturing by remember { mutableStateOf(false) } // v84: snapshot logcat
-    var lastPackage by remember { mutableStateOf<SnapshotSummary?>(null) } // Batch 1.4.7: bagikan/salin temuan
+    // Batch 1.4.7: bagikan/salin temuan. Batch 1.4.10: nilai awal dibaca dari disk (`Prefs.lastPackage`) agar tombol
+    // tetap ada sesudah app ditinggalkan (`LeaveGuard` menghapus task) atau Activity dibuat ulang.
+    var lastPackage by remember { mutableStateOf<SnapshotSummary?>(Prefs(ctx).lastPackage) }
     var logs by remember { mutableStateOf<List<CrashLogger.LogFile>>(emptyList()) }
     var showAllLogs by rememberSaveable { mutableStateOf(false) } // v98: daftar diringkas ke PREVIEW_COUNT
     var explainOpen by rememberSaveable { mutableStateOf(false) } // v172: penjelasan tombol terlipat
@@ -878,6 +880,7 @@ private fun LogReaderCard(ctx: Context, onFeedback: (String) -> Unit) {
                         } else {
                             result.onSuccess {
                                 lastPackage = it
+                                Prefs(ctx).lastPackage = it // Batch 1.4.10: bertahan walau task dihapus
                                 onFeedback(it.feedback())
                                 load()
                             }.onFailure { onFeedback("Snapshot GAGAL: ${it.message ?: "error tidak diketahui"}") }
@@ -892,6 +895,12 @@ private fun LogReaderCard(ctx: Context, onFeedback: (String) -> Unit) {
         // Batch 1.4.7 (perintah user: logcat easy to use & actionable): sesudah paket jadi, temuan otomatis terlihat
         // langsung di layar dan paket bisa dibagikan/ditempel tanpa membuka file manager.
         lastPackage?.takeIf { it.rawName != null }?.let { pkg ->
+            // Batch 1.4.10: paket kini bertahan antar sesi, jadi nama berkasnya ditampilkan (tahu mana yg dibagikan).
+            Text(
+                "Paket terakhir: ${pkg.rawName}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             if (pkg.verdict.isNotEmpty()) {
                 val bad = pkg.verdict.contains("KRITIS")
                 Text(
@@ -913,7 +922,9 @@ private fun LogReaderCard(ctx: Context, onFeedback: (String) -> Unit) {
                                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                 }
                                 val chooser = Intent.createChooser(send, "Kirim paket log")
-                                ctx.startActivity(chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                // Batch 1.4.10: `startExternal` (bukan `startActivity`): app sendiri membuka Activity
+                                // lain, jadi `LeaveGuard` tak menghapus task (1.4.7-1.4.9: dihapus = tombol hilang).
+                                ctx.startExternal(chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                             }.onFailure { onFeedback("Gagal membuka menu bagikan: ${it.message ?: "error"}") }
                         }
                     ) { Text("Bagikan paket") }
