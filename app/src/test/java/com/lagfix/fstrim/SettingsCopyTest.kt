@@ -207,4 +207,31 @@ class SettingsCopyTest {
     fun keepAliveDescription_pointsToTheSeparateRecentsSwitch() {
         assertTrue(KEEP_ALIVE_DESCRIPTION.contains("atur di bawah"))
     }
+
+    // Batch 1.4.22 ---------------------------------------------------------------------------------------------
+
+    @Test
+    fun layCopy_hasNoLeftoverJargon() {
+        val all = listOf(RUN_CONFIRM_BODY, ABOUT_SUMMARY, TRIGGER_MANUAL_LABEL, TRIGGER_AUTO_LABEL, AUTOSTART_ROW_LABEL)
+        for (s in all) {
+            assertTrue("$s", !s.contains("fstrim", ignoreCase = true))
+            assertTrue("$s", !s.contains("interval", ignoreCase = true))
+        }
+    }
+
+    @Test
+    fun runConfirmBody_stillDisclosesRootlessAndShizuku() {
+        assertTrue(RUN_CONFIRM_BODY.contains("Tanpa root"))
+        assertTrue(RUN_CONFIRM_BODY.contains("Shizuku"))
+        assertTrue(RUN_CONFIRM_BODY.contains("TRIM")) // istilah teknis disebut sekali, utk yg mencari
+        assertTrue(ABOUT_SUMMARY.contains("Shizuku"))
+    }
+
+    @Test
+    fun triggerLabels_areDistinctAndFitOneLine() {
+        assertTrue(TRIGGER_MANUAL_LABEL != TRIGGER_AUTO_LABEL)
+        assertTrue(TRIGGER_MANUAL_LABEL.length <= 28)
+        assertTrue(TRIGGER_AUTO_LABEL.length <= 28)
+        assertTrue(AUTOSTART_ROW_LABEL.length <= 36)
+    }
 }

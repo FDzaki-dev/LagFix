@@ -106,6 +106,24 @@ internal const val KEEP_ALIVE_DESCRIPTION =
  * Sakelar \"exclude from recent apps\" khusus user (Batch 1.4.21). Wajib menyebut efek sampingnya: layar ditutup saat
  * ditinggalkan (task dihapus; tab terakhir dipulihkan), bukan sekadar kartu hilang dari Recents.
  */
+// Batch 1.4.22 (lanjutan refactor UI awam, kandidat (d) 1.4.14/1.4.20): sisa istilah teknis di dialog, Tentang,
+// label pemicu Riwayat, dan baris panduan baterai. Tak ada perubahan perilaku; nama aplikasi ("LagFix (fstrim)") tetap.
+
+/** Isi dialog konfirmasi tombol utama: tanpa kata fstrim; tetap menyebut TRIM sekali, "tanpa root" dan Shizuku. */
+internal const val RUN_CONFIRM_BODY =
+    "LagFix merapikan penyimpanan HP (TRIM) supaya tetap lancar. Tanpa root, lewat aplikasi pendamping Shizuku."
+
+/** Kalimat pertama dialog Tentang. */
+internal const val ABOUT_SUMMARY =
+    "Merapikan penyimpanan HP (TRIM) secara manual atau terjadwal, tanpa root, lewat Shizuku."
+
+/** Label pemicu di Riwayat ("Dipicu oleh: ..."): satu baris, tanpa kata interval. */
+internal const val TRIGGER_MANUAL_LABEL = "Manual (dijalankan sendiri)"
+internal const val TRIGGER_AUTO_LABEL = "Otomatis (sesuai jadwal)"
+
+/** Baris tautan ke setelan Autostart/baterai bawaan merek HP (dulu 44 karakter, rawan membungkus). */
+internal const val AUTOSTART_ROW_LABEL = "Buka setelan Autostart & baterai HP"
+
 internal const val RECENTS_TOGGLE_LABEL = "Sembunyikan dari Recents"
 internal const val RECENTS_TOGGLE_DESCRIPTION =
     "Kartu LagFix tak muncul di daftar aplikasi terbaru (Recents). Saat aktif, layar LagFix ditutup " +

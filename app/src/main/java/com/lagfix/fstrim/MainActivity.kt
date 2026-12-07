@@ -276,14 +276,9 @@ private fun HomeScreen(vm: MainViewModel) {
                 dismissButton = {
                     TextButton(onClick = { showRunConfirm = false }) { Text("Batal") }
                 },
-                // Batch 1.4.14: bahasa awam; istilah teknis (fstrim/TRIM) tetap disebut sekali di isi dialog.
+                // Batch 1.4.14: bahasa awam; Batch 1.4.22: kata fstrim hilang dari isi dialog (TRIM disebut sekali).
                 title = { Text("Rapikan penyimpanan sekarang?") },
-                text = {
-                    Text(
-                        "LagFix menjalankan fstrim (TRIM) pada penyimpanan HP supaya tetap lancar. " +
-                            "Tanpa root, lewat Shizuku."
-                    )
-                }
+                text = { Text(RUN_CONFIRM_BODY) }
             )
         }
     }
@@ -771,7 +766,7 @@ private fun KeepAliveBody(
             contentPadding = FlushPadding,
             shape = FlushShape
         ) {
-            Text("Buka pengaturan Autostart / baterai merek HP", Modifier.weight(1f))
+            Text(AUTOSTART_ROW_LABEL, Modifier.weight(1f))
             Text("↗", Modifier.decorative())
         }
     }
@@ -1236,7 +1231,7 @@ private fun AboutDialog(
         title = { Text("Tentang LagFix") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Merapikan penyimpanan HP (TRIM/fstrim) secara manual atau terjadwal, tanpa root, lewat Shizuku.")
+                Text(ABOUT_SUMMARY)
                 Text("Versi: " + (versionName?.takeIf { it.isNotBlank() } ?: "tidak diketahui"))
                 Text("Paket: $packageName")
                 TextButton(onClick = onOpenSource, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
@@ -1284,8 +1279,8 @@ internal fun parseLogLine(line: String): ParsedLog? {
 
 // v38: label ramah utk user awam. Trigger tak dikenal / baris lama tanpa token -> null (tidak ditebak).
 private fun triggerLabel(trigger: String): String? = when (trigger) {
-    TriggerSource.MANUAL -> "Manual (dijalankan sendiri oleh pengguna)"
-    TriggerSource.AUTO -> "Otomatis (jadwal interval)"
+    TriggerSource.MANUAL -> TRIGGER_MANUAL_LABEL
+    TriggerSource.AUTO -> TRIGGER_AUTO_LABEL
     else -> null
 }
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## Batch 1.4.22
+- Lanjutan refactor UI berbahasa awam: sisa istilah teknis dibersihkan, tanpa perubahan perilaku.
+- Dialog "Rapikan penyimpanan sekarang?" tidak lagi memakai kata fstrim (tetap menyebut TRIM, tanpa root, dan Shizuku).
+- Dialog Tentang: kalimat pembuka tanpa "/fstrim".
+- Riwayat: "Dipicu oleh" kini "Manual (dijalankan sendiri)" atau "Otomatis (sesuai jadwal)".
+- Baris panduan "Buka setelan Autostart & baterai HP" dipendekkan supaya tidak membungkus.
+- Berkas: `SettingsCopy.kt`, `MainActivity.kt`, `SettingsCopyTest.kt`.
+- Belum dijalankan di CI dan belum dilihat di perangkat; sandbox tanpa `kotlinc`.
+
 ## Batch 1.4.21
 - Baru: sakelar "Sembunyikan dari Recents" (exclude from recent apps) di Pengaturan, bagian "Jaga jadwal tetap jalan". Dikendalikan user sendiri.
 - Perilaku: bila belum pernah disentuh, tetap mengikuti sakelar "Jaga LagFix tetap hidup" (user lama tak berubah); sesudah diatur, pilihan user menang, jadi bisa aktif tanpa penjaga atau mati walau penjaga aktif.
