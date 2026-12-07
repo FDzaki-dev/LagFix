@@ -234,4 +234,13 @@ class SettingsCopyTest {
         assertTrue(TRIGGER_AUTO_LABEL.length <= 28)
         assertTrue(AUTOSTART_ROW_LABEL.length <= 36)
     }
+
+    // Batch 1.4.23 ---------------------------------------------------------------------------------------------
+
+    @Test
+    fun recentsBreakerNote_explainsWhatStillWorks() {
+        assertTrue("${RECENTS_BREAKER_NOTE.length} karakter", RECENTS_BREAKER_NOTE.length <= 170)
+        assertTrue(RECENTS_BREAKER_NOTE.contains("dimatikan"))
+        assertTrue(RECENTS_BREAKER_NOTE.contains("tetap tersembunyi dari Recents"))
+    }
 }

@@ -124,6 +124,14 @@ internal const val TRIGGER_AUTO_LABEL = "Otomatis (sesuai jadwal)"
 /** Baris tautan ke setelan Autostart/baterai bawaan merek HP (dulu 44 karakter, rawan membungkus). */
 internal const val AUTOSTART_ROW_LABEL = "Buka setelan Autostart & baterai HP"
 
+/**
+ * Catatan di bawah sakelar Recents bila pemutus sudah terbuka (Batch 1.4.23): user perlu tahu bahwa HP ini mematikan
+ * LagFix tak lama sesudah layarnya ditutup, sehingga penutupan otomatis dimatikan pengaman; kartu tetap tersembunyi.
+ */
+internal const val RECENTS_BREAKER_NOTE =
+    "HP ini sempat mematikan LagFix sesudah layarnya ditutup, jadi penutupan layar otomatis dimatikan. " +
+        "Kartu tetap tersembunyi dari Recents."
+
 internal const val RECENTS_TOGGLE_LABEL = "Sembunyikan dari Recents"
 internal const val RECENTS_TOGGLE_DESCRIPTION =
     "Kartu LagFix tak muncul di daftar aplikasi terbaru (Recents). Saat aktif, layar LagFix ditutup " +

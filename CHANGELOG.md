@@ -1,5 +1,11 @@
 # Changelog
 
+## Batch 1.4.23
+- Sakelar "Sembunyikan dari Recents": bila pengaman hapus-task sudah terbuka (HP sempat mematikan LagFix sesudah layarnya ditutup), muncul catatan yang menjelaskan bahwa penutupan layar otomatis dimatikan dan kartu tetap tersembunyi.
+- Dicek tanpa perubahan: daftar berkas jurnal diagnostik memang tombol yang bisa diketuk (warna biru sudah benar).
+- Berkas: `RecentsExclusion.kt`, `MainActivity.kt`, `SettingsCopy.kt`, `SettingsCopyTest.kt`.
+- Belum dijalankan di CI dan belum dilihat di perangkat; sandbox tanpa `kotlinc`.
+
 ## Batch 1.4.22
 - Lanjutan refactor UI berbahasa awam: sisa istilah teknis dibersihkan, tanpa perubahan perilaku.
 - Dialog "Rapikan penyimpanan sekarang?" tidak lagi memakai kata fstrim (tetap menyebut TRIM, tanpa root, dan Shizuku).

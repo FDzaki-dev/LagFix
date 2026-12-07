@@ -847,6 +847,17 @@ private fun KeepAliveBody(
         vm.setExcludeFromRecents(turnOn)
         onFeedback(if (turnOn) "LagFix disembunyikan dari Recents." else "LagFix tampil lagi di Recents.")
     }
+    // Batch 1.4.23: bila pemutus hapus-task sudah terbuka, sakelar ON tinggal menyembunyikan kartu; beri tahu user.
+    if (ui.excludeFromRecents) {
+        val tripped = remember(ui) { LeaveGuard.breakerTripped(ctx) }
+        if (tripped) {
+            Text(
+                RECENTS_BREAKER_NOTE,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
 }
 
 // v83 (H2(1)): isi baris boot-trim (dulu kartu sendiri); nilai sistem dibaca dari `vm.bootTrim`.

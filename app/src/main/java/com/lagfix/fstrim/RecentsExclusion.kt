@@ -193,6 +193,13 @@ internal object LeaveGuard {
         }
     }
 
+    /**
+     * Batch 1.4.23: true bila pemutus sudah terbuka (proses mati <= 10 dtk sesudah hapus-task) = penutupan layar
+     * otomatis dimatikan permanen; sakelar Recents tinggal menyembunyikan kartu. Dipakai catatan di Pengaturan.
+     */
+    fun breakerTripped(ctx: Context): Boolean =
+        ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getLong(KEY_TRIPPED_AT_MS, 0L) > 0L
+
     /** Dipanggil dari [syncExcludeFromRecents]: putuskan fitur bila hapus-task diikuti kematian proses. */
     fun checkBreaker(ctx: Context) {
         runCatching {
