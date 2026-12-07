@@ -73,6 +73,17 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("persistentService", false)
         set(v) { sp.edit { putBoolean("persistentService", v) } }
 
+    // Batch 1.4.21 (perintah user: sakelar on-off "exclude from recent apps" khusus user): pilihan eksplisit user atas
+    // penyembunyian dari Recents. Belum pernah diatur = ikut sakelar layanan persisten (perilaku sejak v133, user lama
+    // tak berubah); sesudah diatur = nilai pilihan user, terpisah dari sakelar persisten. Keputusan: lihat
+    // effectiveExcludeFromRecents.
+    var excludeFromRecents: Boolean
+        get() = effectiveExcludeFromRecents(
+            if (sp.contains("excludeFromRecents")) sp.getBoolean("excludeFromRecents", false) else null,
+            persistentServiceEnabled
+        )
+        set(v) { sp.edit { putBoolean("excludeFromRecents", v) } }
+
     // Batch 1.4.10 (laporan user: "Bagikan paket" membuat app keluar, "Salin temuan" ikut hangus dan logcat harus
     // dikumpulkan ulang): hasil paket log terakhir disimpan di disk, karena `remember` biasa ikut hilang saat
     // `LeaveGuard` menghapus task / Activity dibuat ulang. Hanya bidang yg dipakai tombol (nama, URI, verdict,

@@ -170,7 +170,7 @@ class SettingsCopyTest {
 
     @Test
     fun keepAliveDescription_isShorterButStillDisclosesBothSideEffects() {
-        assertTrue("${KEEP_ALIVE_DESCRIPTION.length} karakter", KEEP_ALIVE_DESCRIPTION.length <= 140)
+        assertTrue("${KEEP_ALIVE_DESCRIPTION.length} karakter", KEEP_ALIVE_DESCRIPTION.length <= 160)
         assertTrue(KEEP_ALIVE_DESCRIPTION.contains("notifikasi tetap"))
         assertTrue(KEEP_ALIVE_DESCRIPTION.contains("tak bisa disembunyikan"))
         assertTrue(KEEP_ALIVE_DESCRIPTION.contains("Recents"))
@@ -190,5 +190,21 @@ class SettingsCopyTest {
         assertTrue(LagSpacing.xl > LagSpacing.lg)
         assertEquals(LagSpacing.xl, TextCardPadding.calculateBottomPadding())
         assertEquals(LagSpacing.lg, TextCardPadding.calculateTopPadding())
+    }
+
+    // Batch 1.4.21 ---------------------------------------------------------------------------------------------
+
+    @Test
+    fun recentsToggle_labelIsShortAndDescriptionDisclosesTheSideEffect() {
+        assertTrue(RECENTS_TOGGLE_LABEL.length <= 26)
+        assertTrue("${RECENTS_TOGGLE_DESCRIPTION.length} karakter", RECENTS_TOGGLE_DESCRIPTION.length <= 160)
+        assertTrue(RECENTS_TOGGLE_DESCRIPTION.contains("Recents"))
+        assertTrue(RECENTS_TOGGLE_DESCRIPTION.contains("ditutup")) // efek samping: layar ditutup saat ditinggalkan
+        assertTrue(RECENTS_TOGGLE_DESCRIPTION.contains("dipulihkan"))
+    }
+
+    @Test
+    fun keepAliveDescription_pointsToTheSeparateRecentsSwitch() {
+        assertTrue(KEEP_ALIVE_DESCRIPTION.contains("atur di bawah"))
     }
 }

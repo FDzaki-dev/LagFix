@@ -26,13 +26,20 @@ private const val RECENTS_TAG = "RecentsExclusion"
  */
 internal fun syncExcludeFromRecents(ctx: Context) {
     runCatching {
-        val exclude = Prefs(ctx).persistentServiceEnabled
+        val exclude = Prefs(ctx).excludeFromRecents // Batch 1.4.21: sakelar user (default: ikut layanan persisten)
         val tasks = ctx.getSystemService(ActivityManager::class.java)?.appTasks.orEmpty()
         tasks.forEach { it.setExcludeFromRecents(exclude) }
         Log.i(RECENTS_TAG, recentsExclusionLine(exclude, tasks.size))
         LeaveGuard.checkBreaker(ctx) // v140: evaluasi pemutus hapus-task (murah: 1 baca prefs bila tak ada yg menunggu)
     }.onFailure { Log.w(RECENTS_TAG, "Sinkron excludeFromRecents gagal", it) }
 }
+
+/**
+ * Batch 1.4.21 (perintah user: sakelar on-off "exclude from recent apps" khusus user): keputusan tunggal apakah LagFix
+ * disembunyikan dari Recents. [stored] = pilihan eksplisit user (null = belum pernah mengatur) dipakai apa adanya; null
+ * -> ikut sakelar layanan persisten [persistent] (perilaku sejak v133, jadi user lama tak berubah). Murni.
+ */
+internal fun effectiveExcludeFromRecents(stored: Boolean?, persistent: Boolean): Boolean = stored ?: persistent
 
 /** v133: angka mentah apa adanya (status target + jumlah task app yg diubah), tanpa kalimat tafsiran. */
 internal fun recentsExclusionLine(exclude: Boolean, appTasks: Int): String =
@@ -167,7 +174,7 @@ internal object LeaveGuard {
         }
         runCatching {
             val state = LeaveState(
-                toggleOn = Prefs(app).persistentServiceEnabled,
+                toggleOn = Prefs(app).excludeFromRecents, // Batch 1.4.21: sakelar user (dulu: layanan persisten)
                 // API < 30 tak bisa membaca ApplicationExitInfo -> pemutus mustahil dievaluasi -> fitur tak jalan.
                 breakerOpen = sp.getLong(KEY_TRIPPED_AT_MS, 0L) > 0L || Build.VERSION.SDK_INT < Build.VERSION_CODES.R,
                 finishing = activity.isFinishing,

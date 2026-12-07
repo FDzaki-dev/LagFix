@@ -167,4 +167,20 @@ class RecentsExclusionTest {
             formatLeaveCalls(0, 3, "stop", 1791453464000L, "none")
         )
     }
+
+    // Batch 1.4.21 (sakelar user "Sembunyikan dari Recents") --------------------------------------------------
+
+    @Test
+    fun effective_neverSetByUser_followsPersistentService() {
+        assertTrue(effectiveExcludeFromRecents(null, true)) // user lama: perilaku v133 tak berubah
+        assertFalse(effectiveExcludeFromRecents(null, false))
+    }
+
+    @Test
+    fun effective_userChoiceWinsOverPersistentService() {
+        assertTrue(effectiveExcludeFromRecents(true, false)) // tanpa penjaga pun bisa disembunyikan
+        assertFalse(effectiveExcludeFromRecents(false, true)) // penjaga ON tapi user ingin tampil di Recents
+        assertTrue(effectiveExcludeFromRecents(true, true))
+        assertFalse(effectiveExcludeFromRecents(false, false))
+    }
 }

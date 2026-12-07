@@ -100,7 +100,16 @@ internal const val GUIDE_FOLD_LABEL = "Tips agar tidak dimatikan"
 /** Penjelasan sakelar Jaga LagFix tetap hidup (dulu 7 baris di kolom sempit). Wajib menyebut dua efek sampingnya. */
 internal const val KEEP_ALIVE_DESCRIPTION =
     "Untuk HP yang sering mematikan aplikasi. Saat aktif: notifikasi tetap muncul " +
-        "(tak bisa disembunyikan) dan LagFix tak tampil di Recents."
+        "(tak bisa disembunyikan) dan LagFix ikut tersembunyi dari Recents (atur di bawah)."
+
+/**
+ * Sakelar \"exclude from recent apps\" khusus user (Batch 1.4.21). Wajib menyebut efek sampingnya: layar ditutup saat
+ * ditinggalkan (task dihapus; tab terakhir dipulihkan), bukan sekadar kartu hilang dari Recents.
+ */
+internal const val RECENTS_TOGGLE_LABEL = "Sembunyikan dari Recents"
+internal const val RECENTS_TOGGLE_DESCRIPTION =
+    "Kartu LagFix tak muncul di daftar aplikasi terbaru (Recents). Saat aktif, layar LagFix ditutup " +
+        "begitu kamu meninggalkannya; tab terakhir dipulihkan."
 
 private val HISTORY_DURATION = Regex("""^(\d+)ms\b""")
 private val HISTORY_EXIT_OK = Regex("""\bexit=0(?!\d)""")

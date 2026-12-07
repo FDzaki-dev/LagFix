@@ -1,5 +1,13 @@
 # Changelog
 
+## Batch 1.4.21
+- Baru: sakelar "Sembunyikan dari Recents" (exclude from recent apps) di Pengaturan, bagian "Jaga jadwal tetap jalan". Dikendalikan user sendiri.
+- Perilaku: bila belum pernah disentuh, tetap mengikuti sakelar "Jaga LagFix tetap hidup" (user lama tak berubah); sesudah diatur, pilihan user menang, jadi bisa aktif tanpa penjaga atau mati walau penjaga aktif.
+- Efek samping disebut di deskripsi: layar ditutup saat ditinggalkan, tab terakhir dipulihkan.
+- Pengaman hapus-task (pemutus, tidak saat external/sibuk/multi-window) tidak diubah.
+- Berkas: `Prefs.kt`, `RecentsExclusion.kt`, `MainViewModel.kt`, `MainActivity.kt`, `SettingsCopy.kt`, `RecentsExclusionTest.kt`, `SettingsCopyTest.kt`.
+- Belum dijalankan di CI dan belum dicoba di perangkat; sandbox tanpa `kotlinc`.
+
 ## Batch 1.4.20
 - Penilaian mandiri rekaman 1.4.19: ditemukan 4 cacat desain, semuanya diperbaiki.
 - Kartu Jadwal: jarak bawah ditambah supaya penggaris ornamen tidak menyentuh baris terakhir.

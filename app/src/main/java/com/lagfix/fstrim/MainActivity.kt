@@ -818,8 +818,8 @@ private fun KeepAliveBody(
             "Nama teknisnya layanan latar depan persisten (nama yang tampil di tile dan notifikasi). " +
                 "Coba dulu opsi baterai & Autostart di atas sebelum ini. Buka LagFix lewat ikon, " +
                 "widget, atau " +
-                "tile. Meninggalkan aplikasi juga menutup layarnya (dialog kembali ke awal; tab terakhir " +
-                "dipulihkan saat dibuka lagi).",
+                "tile. Bila sakelar Sembunyikan dari Recents aktif, meninggalkan aplikasi juga menutup layarnya " +
+                "(dialog kembali ke awal; tab terakhir dipulihkan saat dibuka lagi).",
             style = MaterialTheme.typography.bodySmall
         )
     }
@@ -841,6 +841,16 @@ private fun KeepAliveBody(
                 color = MaterialTheme.colorScheme.error
             )
         }
+    }
+    // Batch 1.4.21 (perintah user): sakelar on-off "exclude from recent apps", dikendalikan user sendiri.
+    SectionDivider()
+    ToggleRow(
+        RECENTS_TOGGLE_LABEL,
+        ui.excludeFromRecents,
+        description = RECENTS_TOGGLE_DESCRIPTION
+    ) { turnOn ->
+        vm.setExcludeFromRecents(turnOn)
+        onFeedback(if (turnOn) "LagFix disembunyikan dari Recents." else "LagFix tampil lagi di Recents.")
     }
 }
 

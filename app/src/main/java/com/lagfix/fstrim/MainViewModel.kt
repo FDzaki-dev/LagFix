@@ -42,7 +42,8 @@ data class UiState(
     val updateResult: UpdateResult? = null,
     val downloading: Boolean = false,
     val downloadError: String? = null,
-    val persistentServiceEnabled: Boolean = false
+    val persistentServiceEnabled: Boolean = false,
+    val excludeFromRecents: Boolean = false // Batch 1.4.21: sakelar user "Sembunyikan dari Recents"
 )
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
@@ -95,7 +96,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val app = getApplication<Application>()
         if (v) PersistentTrimService.start(app) else PersistentTrimService.stop(app)
         syncExcludeFromRecents(app) // v133: Recents disembunyikan hanya saat toggle ON
-        ui = ui.copy(persistentServiceEnabled = v)
+        // Batch 1.4.21: sakelar Recents yg belum pernah diatur user ikut penjaga -> baca ulang nilai efektifnya.
+        ui = ui.copy(persistentServiceEnabled = v, excludeFromRecents = prefs.excludeFromRecents)
+    }
+
+    // Batch 1.4.21 (perintah user): sakelar "Sembunyikan dari Recents" khusus user; sesudah diatur, lepas dari penjaga.
+    fun setExcludeFromRecents(v: Boolean) {
+        prefs.excludeFromRecents = v
+        syncExcludeFromRecents(getApplication<Application>())
+        ui = ui.copy(excludeFromRecents = v)
     }
 
     // v83 (H2(1), perintah user): kartu "Paksa trim saat reboot". State TERPISAH dari UiState krn
@@ -244,7 +253,8 @@ private fun readUiState(app: Application, prefs: Prefs, running: Boolean = false
     log = prefs.log,
     batteryUnrestricted = isBatteryUnrestricted(app),
     backgroundRestricted = isBackgroundRestricted(app),
-    persistentServiceEnabled = prefs.persistentServiceEnabled
+    persistentServiceEnabled = prefs.persistentServiceEnabled,
+    excludeFromRecents = prefs.excludeFromRecents
 )
 
 /**
