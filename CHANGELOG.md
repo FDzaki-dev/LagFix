@@ -1,5 +1,10 @@
 # Changelog
 
+## Batch 1.4.31
+- Changelog rilis di tab Pembaruan kini sheet berhalaman (geser isi, handle, atau ketuk titik), bukan dialog yang bergulir panjang. Jumlah baris per halaman menyesuaikan tinggi layar dan ukuran font.
+- Berkas: `UpdateTab.kt`.
+- Membawa Batch 1.4.30 yang belum dilaporkan CI. Belum dijalankan di CI dan belum dilihat di perangkat; sandbox tanpa `kotlinc`.
+
 ## Batch 1.4.30
 - Laporan CI run 91 (Batch 1.4.29): build, 450 tes, ArchUnit, detekt, detekt typed LULUS; lint tanpa error (dua hint versi library, sengaja tak disentuh).
 - Label bilah navigasi kini mengecil sendiri sampai muat lebar item (dulu terpotong di layar sempit atau font besar).

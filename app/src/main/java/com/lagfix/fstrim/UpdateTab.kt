@@ -4,11 +4,7 @@ import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -16,9 +12,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.lagfix.fstrim.LagButton as Button // pembungkus tema (Glass = Material3 identik), sama dgn MainActivity
@@ -190,20 +188,29 @@ private fun UpdateCard(
     }
 
     if (showChangelog && result is UpdateResult.Available) {
-        AlertDialog(
-            onDismissRequest = { showChangelog = false },
-            confirmButton = { TextButton(onClick = { showChangelog = false }) { Text("Tutup") } },
-            title = { Text("Changelog — ${result.info.latestName}") },
-            text = {
-                Text(
-                    result.info.changelog,
-                    modifier = Modifier
-                        .heightIn(max = 400.dp)
-                        .verticalScroll(rememberScrollState()),
-                    fontFamily = FontFamily.Monospace,
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-        )
+        ChangelogSheet(result.info.latestName, result.info.changelog) { showChangelog = false }
     }
+}
+
+// Batch 1.4.31 (perintah user: isi sheet yang penuh dibagi per halaman, bukan menjalar/bergulir panjang): changelog
+// rilis dulu = AlertDialog dgn `verticalScroll` (maks 400 dp). Kini `MenuSheet` berhalaman: baris changelog dipecah
+// per halaman (`pageSlices`); satu baris changelog (monospace `bodySmall`) ~ separuh tinggi baris daftar, jadi
+// kapasitas halaman = 2 x `rowsPerPage` (dinamis thd tinggi jendela & skala font). Baris panjang yg membungkus
+// membuat halaman lebih tinggi dari perkiraan: pengaman guliran di dalam halaman (MenuSheet) menangkapnya.
+private const val CHANGELOG_LINES_PER_ROW = 2
+
+@Composable
+private fun ChangelogSheet(releaseName: String, changelog: String, onDismiss: () -> Unit) {
+    val rows = rowsPerPage(windowHeightDp(), LocalDensity.current.fontScale) * CHANGELOG_LINES_PER_ROW
+    val lines = remember(changelog) { changelog.trimEnd().lines() }
+    val pages = remember(lines, rows) {
+        pageSlices(lines.size, rows, rows).map { slice ->
+            val text = lines.slice(slice).joinToString("\n")
+            val page: MenuPage = {
+                Text(text, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+            }
+            page
+        }
+    }
+    MenuSheet("Changelog \u2014 $releaseName", onDismiss, pages)
 }
