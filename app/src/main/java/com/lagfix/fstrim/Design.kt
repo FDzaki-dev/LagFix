@@ -450,7 +450,14 @@ internal fun fitFontScale(widthDp: Int, systemFontScale: Float): Float {
 /** Indikasi sentuh kosong: tanpa ripple/riak di komponen mana pun yang memakai `LocalIndication`. */
 internal object NoIndication : IndicationNodeFactory {
     override fun create(interactionSource: InteractionSource): DelegatableNode = object : Modifier.Node() {}
+
+    // CI run 210: `IndicationNodeFactory` mewajibkan `equals`/`hashCode` (abstrak). Objek tunggal = sama dengan dirinya.
+    override fun hashCode(): Int = NO_INDICATION_HASH
+
+    override fun equals(other: Any?): Boolean = other === this
 }
+
+private const val NO_INDICATION_HASH = 0x4E4F
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

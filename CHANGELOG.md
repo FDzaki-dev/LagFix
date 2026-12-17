@@ -1,5 +1,10 @@
 # Changelog
 
+## Batch 1.4.28
+- Perbaikan CI run 210: build gagal kompilasi karena indikasi "tanpa riak" (`NoIndication`) belum mengimplementasikan `equals`/`hashCode` yang diwajibkan Compose. Ditambahkan; perilaku Batch 1.4.27 tak berubah.
+- Berkas: `Design.kt`.
+- Belum dijalankan di CI ulang dan belum dilihat di perangkat; sandbox tanpa `kotlinc`.
+
 ## Batch 1.4.27
 - Tanpa riak: efek ripple dimatikan di seluruh app (chip, tombol, baris, sakelar).
 - Teks tanpa elipsis/klip/terbungkus yang dinamis: ukuran font mengikuti lebar layar (dpi tinggi atau tampilan besar = font mengecil secukupnya), dan teks satu baris (chip jadwal, nama berkas log, judul menu) mengecil sendiri sampai muat.
