@@ -1,15 +1,10 @@
 # Changelog
 
-## Batch 1.4.32
-- Pengambil paket log kini langsung tampil sebagai kartu "Paket log" di tab Pengaturan, tidak lagi terkubur di dalam menu Info & diagnostik. Urutannya: tombol Ambil, tahap proses, paket terakhir dan temuannya, lalu tombol Bagikan paket dan Salin temuan tepat di bawahnya.
-- Menu Info & diagnostik tinggal daftar log, Muat ulang, dan Tes tulis log.
-- Berkas: `MainActivity.kt`.
-- Membawa Batch 1.4.30 dan 1.4.31 yang belum dilaporkan CI. Belum dijalankan di CI dan belum dilihat di perangkat; sandbox tanpa `kotlinc`.
-
-## Batch 1.4.31
-- Changelog rilis di tab Pembaruan kini sheet berhalaman (geser isi, handle, atau ketuk titik), bukan dialog yang bergulir panjang. Jumlah baris per halaman menyesuaikan tinggi layar dan ukuran font.
-- Berkas: `UpdateTab.kt`.
-- Membawa Batch 1.4.30 yang belum dilaporkan CI. Belum dijalankan di CI dan belum dilihat di perangkat; sandbox tanpa `kotlinc`.
+## Batch 1.4.33
+- Tab Pembaruan kini langsung menampilkan hanya catatan update terkini ("Yang baru"), dengan tombol Update sekarang tepat di bawahnya. Tombol Lihat changelog dan tampilan seluruh changelog dihapus.
+- Membatalkan Batch 1.4.31 (changelog berhalaman) dan 1.4.32 (kartu Paket log di Pengaturan): keduanya salah tafsir perintah.
+- Berkas: `UpdateTab.kt`, `LatestChangelogTest.kt`.
+- Membawa Batch 1.4.30. Belum dijalankan di CI dan belum dilihat di perangkat; sandbox tanpa `kotlinc`.
 
 ## Batch 1.4.30
 - Laporan CI run 91 (Batch 1.4.29): build, 450 tes, ArchUnit, detekt, detekt typed LULUS; lint tanpa error (dua hint versi library, sengaja tak disentuh).

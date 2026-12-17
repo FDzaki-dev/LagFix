@@ -10,17 +10,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.lagfix.fstrim.LagButton as Button // pembungkus tema (Glass = Material3 identik), sama dgn MainActivity
-import com.lagfix.fstrim.LagTonalButton as FilledTonalButton
 
 // Batch 1.3.7: tab ke-3 "Pembaruan" (permintaan user: "tambahkan tab ke-3 khusus update biar hierarchy app jelas dan
 // profesional"). Hierarki 3 tab: Utama = operasi (status Shizuku, jalankan fstrim, Riwayat, Statistik); Pengaturan =
@@ -92,8 +84,6 @@ private fun UpdateCard(
     onInstall: (String) -> Unit,
     onOpenReleases: () -> Unit
 ) {
-    var showChangelog by rememberSaveable { mutableStateOf(false) }
-
     GlassCard(Modifier.fillMaxWidth(), animateSize = true) { // v71 (M4): tinggi kartu halus saat isi berubah
         Column(Modifier.padding(LagSpacing.lg), verticalArrangement = Arrangement.spacedBy(LagSpacing.sm)) {
             CardTitle("Pembaruan", UPDATE_SUBTITLE)
@@ -148,21 +138,25 @@ private fun UpdateCard(
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
+                    // Batch 1.4.33: yang baru (HANYA entri terbaru) tampil langsung, aksi tepat di bawahnya.
+                    val latest = latestChangelogEntry(result.info.changelog)
+                    SectionDivider()
+                    Text(
+                        latest.title?.let { "Yang baru \u2014 $it" } ?: "Yang baru",
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    if (latest.body.isNotEmpty()) Text(latest.body, style = MaterialTheme.typography.bodySmall)
                     SectionDivider() // v175: sekat antara status versi dan bagian unduhan/aksi
                     // v171 (laporan user: unduhan tak punya bilah progres): bilah + persen + "x MB dari y MB".
                     if (downloading) DownloadProgressBar(downloadProgress, installing = installing)
                     // v65: aksi disusun simetris — semua tombol selebar kartu & setinggi sama (sebelumnya
                     // TextButton + Button berdampingan: teks Update membungkus 2 baris, tinggi tak sama,
-                    // TextButton menjorok ke dalam). Hierarki: Update = primer (filled), changelog = tonal.
+                    // TextButton menjorok ke dalam). Hierarki: Update = primer (filled).
                     Button(
                         onClick = { onInstall(result.info.downloadUrl) },
                         enabled = !downloading,
                         modifier = Modifier.fillMaxWidth()
                     ) { Text(if (downloading) "Mengunduh…" else "Update sekarang") }
-                    FilledTonalButton(
-                        onClick = { showChangelog = true },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("Lihat changelog") }
                 }
             }
 
@@ -186,31 +180,23 @@ private fun UpdateCard(
             LinkRow("Unduh rilis terbaru", onOpenReleases)
         }
     }
-
-    if (showChangelog && result is UpdateResult.Available) {
-        ChangelogSheet(result.info.latestName, result.info.changelog) { showChangelog = false }
-    }
 }
 
-// Batch 1.4.31 (perintah user: isi sheet yang penuh dibagi per halaman, bukan menjalar/bergulir panjang): changelog
-// rilis dulu = AlertDialog dgn `verticalScroll` (maks 400 dp). Kini `MenuSheet` berhalaman: baris changelog dipecah
-// per halaman (`pageSlices`); satu baris changelog (monospace `bodySmall`) ~ separuh tinggi baris daftar, jadi
-// kapasitas halaman = 2 x `rowsPerPage` (dinamis thd tinggi jendela & skala font). Baris panjang yg membungkus
-// membuat halaman lebih tinggi dari perkiraan: pengaman guliran di dalam halaman (MenuSheet) menangkapnya.
-private const val CHANGELOG_LINES_PER_ROW = 2
+/** Satu entri changelog: [title] = judul seksi (tanpa `## `; null bila teks bukan changelog), [body] = isinya. */
+internal data class ChangelogEntry(val title: String?, val body: String)
 
-@Composable
-private fun ChangelogSheet(releaseName: String, changelog: String, onDismiss: () -> Unit) {
-    val rows = rowsPerPage(windowHeightDp(), LocalDensity.current.fontScale) * CHANGELOG_LINES_PER_ROW
-    val lines = remember(changelog) { changelog.trimEnd().lines() }
-    val pages = remember(lines, rows) {
-        pageSlices(lines.size, rows, rows).map { slice ->
-            val text = lines.slice(slice).joinToString("\n")
-            val page: MenuPage = {
-                Text(text, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
-            }
-            page
-        }
-    }
-    MenuSheet("Changelog \u2014 $releaseName", onDismiss, pages)
+/**
+ * Batch 1.4.33 (perintah user: changelog tak usah ditampilkan semua, hanya update terkini): ambil seksi `## ` PERTAMA
+ * (terbaru; `CHANGELOG.md` menaruh entri terbaru di atas) sampai seksi `## ` berikutnya. Teks tanpa seksi `## `
+ * (mis. `CHANGELOG_LOADING`/`CHANGELOG_UNAVAILABLE`) dikembalikan apa adanya sebagai [ChangelogEntry.body]. Murni.
+ */
+internal fun latestChangelogEntry(changelog: String): ChangelogEntry {
+    val lines = changelog.trim().lines()
+    val start = lines.indexOfFirst { it.startsWith("## ") }
+    if (start < 0) return ChangelogEntry(null, changelog.trim())
+    val next = (start + 1 until lines.size).firstOrNull { lines[it].startsWith("## ") } ?: lines.size
+    return ChangelogEntry(
+        title = lines[start].removePrefix("## ").trim(),
+        body = lines.subList(start + 1, next).joinToString("\n").trim()
+    )
 }

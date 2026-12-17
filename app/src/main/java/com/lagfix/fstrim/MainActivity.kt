@@ -43,7 +43,6 @@ import androidx.compose.material3.AlertDialog
 import com.lagfix.fstrim.LagButton as Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import com.lagfix.fstrim.LagChip as FilterChip
-import com.lagfix.fstrim.LagTonalButton as FilledTonalButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -425,7 +424,6 @@ private fun SettingsTab(
     onAboutClick: () -> Unit
 ) {
     ScheduleCard(ui = ui, vm = vm, onFeedback = onFeedback)
-    SnapshotCard(ctx = ctx, onFeedback = onFeedback) // Batch 1.4.32: langsung tampil, bukan di dalam sheet
     MoreSettingsCard(ui = ui, ctx = ctx, vm = vm, onFeedback = onFeedback, onAboutClick = onAboutClick)
 }
 
@@ -899,7 +897,7 @@ private fun BootTrimBody(ui: UiState, vm: MainViewModel) {
                 "bawaan Android). " +
                 "Cara kerja ini dari laporan pengguna mFSTRIM dan BELUM diverifikasi di HP ini. Shizuku " +
                 "hanya dibutuhkan saat mengubah. Trim oleh sistem ini TIDAK masuk Riwayat; jejaknya bisa " +
-                "dicari lewat \"Ambil paket log lengkap\" di kartu Paket log (tab Pengaturan).",
+                "dicari lewat \"Ambil paket log lengkap\" di Info & diagnostik.",
             style = MaterialTheme.typography.bodySmall
         )
     }
@@ -927,126 +925,12 @@ private fun BootTrimBody(ui: UiState, vm: MainViewModel) {
     ) { Text("Kembalikan ke bawaan Android") }
 }
 
-// Batch 1.4.32 (perintah user: "penggalang snapshot langsung ditampilkan beserta action download di bawahnya, bukan
-// menu dipisah"): pengambil paket log dulu terkubur di Pengaturan > Info & diagnostik > halaman 2 (antara daftar
-// log).
-// Kini kartu sendiri di tab Pengaturan: tombol Ambil -> tahap -> paket terakhir + temuan -> aksi Bagikan/Salin tepat di
-// bawahnya. Logika (`SnapshotRunner`, `Prefs.lastPackage`, bagikan, salin) dipindah apa adanya dari `LogReaderCard`.
-// Batch 1.4.11: pengambilan berjalan di `SnapshotRunner` (tingkat proses), UI hanya mengamati.
-// Batch 1.4.10: nilai awal `lastPackage` dibaca dari disk agar tombol tetap ada sesudah Activity dibuat ulang.
-@Composable
-private fun SnapshotCard(ctx: Context, onFeedback: (String) -> Unit) {
-    val progress by SnapshotRunner.progress.collectAsState()
-    val outcome by SnapshotRunner.outcome.collectAsState()
-    var lastPackage by remember { mutableStateOf<SnapshotSummary?>(Prefs(ctx).lastPackage) }
-    var explainOpen by rememberSaveable { mutableStateOf(false) }
-    val clipboard = remember { ctx.getSystemService(ClipboardManager::class.java) }
-    GlassCard(Modifier.fillMaxWidth(), animateSize = true) {
-        Column(Modifier.padding(LagSpacing.lg), verticalArrangement = Arrangement.spacedBy(LagSpacing.sm)) {
-            CardTitle("Paket log", "Kumpulkan diagnosis dan log HP ini jadi satu berkas.")
-            // v84 (perintah user: perluas catch logcat): 1 file ringkasan bukti tanpa adb/PC.
-            // Batch 1.4.11: hasil yg selesai saat layar ditinggalkan diumumkan SEKALI begitu kartu ini tampil lagi.
-            LaunchedEffect(outcome) {
-                val o = outcome
-                if (o != null && SnapshotRunner.claimAnnouncement(o)) {
-                    val done = o.summary
-                    if (done != null) {
-                        lastPackage = done
-                        onFeedback(done.feedback())
-                    } else {
-                        onFeedback("Snapshot GAGAL: ${o.error ?: "error tidak diketahui"}")
-                    }
-                }
-            }
-            Button(
-                onClick = {
-                    if (SnapshotRunner.start(ctx)) {
-                        onFeedback("Mengambil paket log, biasanya 1-2 menit. Hasil dan tombolnya muncul di sini.")
-                    } else {
-                        onFeedback("Pengambilan paket log masih berjalan; lihat tahapnya di bawah tombol.")
-                    }
-                },
-                modifier = Modifier.fillMaxWidth()
-            ) { Text(if (progress != null) "Mengambil…" else "Ambil paket log lengkap") }
-            progress?.let { p ->
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                Text(snapshotProgressText(p.stage, p.startedAtMs), style = MaterialTheme.typography.bodySmall)
-            }
-            // Batch 1.4.7 (perintah user: logcat easy to use & actionable): sesudah paket jadi, temuan otomatis
-            // terlihat langsung di layar dan paket bisa dibagikan/ditempel tanpa membuka file manager.
-            lastPackage?.takeIf { it.rawName != null }?.let { pkg ->
-                // Batch 1.4.10: paket bertahan antar sesi, jadi nama berkasnya ditampilkan (tahu mana yg dibagikan).
-                Text(
-                    "Paket terakhir: ${pkg.rawName.orEmpty()}", // orEmpty: detekt NullableToStringCall (run 73)
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (pkg.verdict.isNotEmpty()) {
-                    val bad = pkg.verdict.contains("KRITIS")
-                    Text(
-                        pkg.verdict,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (bad) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(LagSpacing.xs)) {
-                    pkg.shareUri?.let { uri ->
-                        FilledTonalButton(
-                            modifier = Modifier.fillMaxWidth(),
-                            onClick = {
-                                runCatching {
-                                    val send = Intent(Intent.ACTION_SEND).apply {
-                                        type = "text/plain"
-                                        putExtra(Intent.EXTRA_STREAM, uri.toUri())
-                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                    }
-                                    val chooser = Intent.createChooser(send, "Kirim paket log")
-                                    // Batch 1.4.10: `startExternal` (bukan `startActivity`): app membuka Activity lain
-                                    // sendiri, jadi `LeaveGuard` tak menghapus task (1.4.7-1.4.9: tombol hilang).
-                                    ctx.startExternal(chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                                }.onFailure { onFeedback("Gagal membuka menu bagikan: ${it.message ?: "error"}") }
-                            }
-                        ) { Text("Bagikan paket") }
-                    }
-                    if (pkg.diagnosis.isNotEmpty()) {
-                        TextButton(
-                            modifier = Modifier.fillMaxWidth(),
-                            onClick = {
-                                clipboard?.setPrimaryClip(ClipData.newPlainText("LagFix diagnosis", pkg.diagnosis))
-                                onFeedback("Temuan disalin ke clipboard.")
-                            }
-                        ) { Text("Salin temuan") }
-                    }
-                }
-            }
-            FoldHeader("Penjelasan tombol", explainOpen) { explainOpen = !explainOpen }
-            if (explainOpen) {
-                Text(
-                    "Menyimpan SATU berkas teks mentah (tanpa zip) di Documents/LagFix, tidak tampil di daftar ini: " +
-                        "LagFix_paket_….txt. Isinya berurutan: diagnosis (temuan otomatis + aksi + bukti; " +
-                        "BACA DULU), " +
-                        "meta dump, ringkasan status sistem — notifikasi, " +
-                        "servis, jadwal, baterai — dan alasan proses mati, jurnal diagnostik (frame metrics, " +
-                        "penangkap proses, dll.; jurnal juga bisa dibaca di daftar ini), lalu dump logcat tanpa " +
-                        "filter di bagian paling akhir (setelah baris \"=== logcat ===\"; hanya bagian TERBARU yang " +
-                        "muat ~24 MB). Kirim berkas itu. Setelah dump, buffer logcat diperbesar sementara (kembali " +
-                        "normal saat reboot) agar pengambilan berikutnya mencakup lebih lama — jadi tekan sekali " +
-                        "SEBELUM menguji, lalu sekali lagi sesudahnya. Bagian logcat butuh Shizuku siap.",
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-        }
-    }
-}
-
 // v31 (laporan user: fix v30 blm cukup — folder Download/LagFix/ tetap 0 muncul di file
 // manager HP ini). Pembaca log LANGSUNG di dalam aplikasi (lepas dari ketergantungan file
 // manager/OS pihak lain menampilkan folder baru) + tombol salin teks.
 // v79 (M5): Log Diagnostik (dilipat; daftar log baru dimuat saat dibuka) + Tautan jadi 1 kartu "Info & diagnostik".
 // v12: tautan dipindah dari tab Utama biar tab Utama cuma isi fitur utama (status/aksi/riwayat/pembaruan).
 // Batch 1.4.29: Info & diagnostik = DUA halaman sheet: (1) tautan + Tentang, (2) pembaca Log diagnostik langsung.
-// Batch 1.4.32: pengambil paket log (Ambil/Bagikan/Salin temuan) keluar dari halaman 2 jadi `SnapshotCard`
-// di tab Pengaturan.
 @Composable
 private fun InfoLinksPage(ctx: Context, onAboutClick: () -> Unit) {
     LinkRow("Lihat kode sumber") { openUrl(ctx, AppLinks.source) }
@@ -1067,6 +951,13 @@ private fun InfoLinksPage(ctx: Context, onAboutClick: () -> Unit) {
 private fun LogReaderCard(ctx: Context, onFeedback: (String) -> Unit) {
     var loading by remember { mutableStateOf(false) }
     var testing by remember { mutableStateOf(false) }
+    // Batch 1.4.11: pengambilan paket berjalan di `SnapshotRunner` (tingkat proses): status & hasilnya selamat dari
+    // Back/penghancuran Activity; UI hanya mengamati (sebelumnya `capturing` lokal + scope Compose = hasil terbuang).
+    val progress by SnapshotRunner.progress.collectAsState()
+    val outcome by SnapshotRunner.outcome.collectAsState()
+    // Batch 1.4.7: bagikan/salin temuan. Batch 1.4.10: nilai awal dibaca dari disk (`Prefs.lastPackage`) agar tombol
+    // tetap ada sesudah app ditinggalkan (`LeaveGuard` menghapus task) atau Activity dibuat ulang.
+    var lastPackage by remember { mutableStateOf<SnapshotSummary?>(Prefs(ctx).lastPackage) }
     var logs by remember { mutableStateOf<List<CrashLogger.LogFile>>(emptyList()) }
     var showAllLogs by rememberSaveable { mutableStateOf(false) } // v98: daftar diringkas ke PREVIEW_COUNT
     var explainOpen by rememberSaveable { mutableStateOf(false) } // v172: penjelasan tombol terlipat
@@ -1116,6 +1007,86 @@ private fun LogReaderCard(ctx: Context, onFeedback: (String) -> Unit) {
                 }
             ) { Text(if (testing) "Menguji…" else "Tes tulis log") }
         }
+        // v84 (perintah user: perluas catch logcat): 1 file ringkasan bukti tanpa adb/PC.
+        // Batch 1.4.11: hasil yg selesai saat layar ditinggalkan diumumkan SEKALI begitu kartu ini tampil lagi.
+        LaunchedEffect(outcome) {
+            val o = outcome
+            if (o != null && SnapshotRunner.claimAnnouncement(o)) {
+                val done = o.summary
+                if (done != null) {
+                    lastPackage = done
+                    onFeedback(done.feedback())
+                    load()
+                } else {
+                    onFeedback("Snapshot GAGAL: ${o.error ?: "error tidak diketahui"}")
+                }
+            }
+        }
+        TextButton(
+            onClick = {
+                if (SnapshotRunner.start(ctx)) {
+                    onFeedback("Mengambil paket log, biasanya 1-2 menit. Hasil dan tombolnya muncul di sini.")
+                } else {
+                    onFeedback("Pengambilan paket log masih berjalan; lihat tahapnya di bawah tombol.")
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = FlushPadding,
+            shape = FlushShape
+        ) { Text(if (progress != null) "Mengambil…" else "Ambil paket log lengkap", Modifier.weight(1f)) }
+        progress?.let { p ->
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            Text(snapshotProgressText(p.stage, p.startedAtMs), style = MaterialTheme.typography.bodySmall)
+        }
+        // Batch 1.4.7 (perintah user: logcat easy to use & actionable): sesudah paket jadi, temuan otomatis terlihat
+        // langsung di layar dan paket bisa dibagikan/ditempel tanpa membuka file manager.
+        lastPackage?.takeIf { it.rawName != null }?.let { pkg ->
+            // Batch 1.4.10: paket kini bertahan antar sesi, jadi nama berkasnya ditampilkan (tahu mana yg dibagikan).
+            Text(
+                "Paket terakhir: ${pkg.rawName.orEmpty()}", // orEmpty: detekt NullableToStringCall (run 73)
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (pkg.verdict.isNotEmpty()) {
+                val bad = pkg.verdict.contains("KRITIS")
+                Text(
+                    pkg.verdict,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (bad) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(LagSpacing.lg)) {
+                pkg.shareUri?.let { uri ->
+                    TextButton(
+                        contentPadding = FlushPadding,
+                        shape = FlushShape,
+                        onClick = {
+                            runCatching {
+                                val send = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_STREAM, uri.toUri())
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                }
+                                val chooser = Intent.createChooser(send, "Kirim paket log")
+                                // Batch 1.4.10: `startExternal` (bukan `startActivity`): app sendiri membuka Activity
+                                // lain, jadi `LeaveGuard` tak menghapus task (1.4.7-1.4.9: dihapus = tombol hilang).
+                                ctx.startExternal(chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            }.onFailure { onFeedback("Gagal membuka menu bagikan: ${it.message ?: "error"}") }
+                        }
+                    ) { Text("Bagikan paket") }
+                }
+                if (pkg.diagnosis.isNotEmpty()) {
+                    TextButton(
+                        contentPadding = FlushPadding,
+                        shape = FlushShape,
+                        onClick = {
+                            clipboard?.setPrimaryClip(ClipData.newPlainText("LagFix diagnosis", pkg.diagnosis))
+                            onFeedback("Temuan disalin ke clipboard.")
+                        }
+                    ) { Text("Salin temuan") }
+                }
+            }
+        }
         // v172 (laporan user: hierarki membingungkan): dulu 3 paragraf penjelasan menyela deretan tombol
         // (tombol, paragraf, tombol, paragraf). Kini aksi berkumpul di atas, penjelasan terlipat (kalimat tak diubah).
         FoldHeader("Penjelasan tombol", explainOpen) { explainOpen = !explainOpen }
@@ -1128,6 +1099,18 @@ private fun LogReaderCard(ctx: Context, onFeedback: (String) -> Unit) {
             Text(
                 "\"Tes tulis log\" langsung menulis 1 file percobaan — tanpa perlu toggle apa pun — " +
                     "untuk memastikan penulisan file bisa berhasil di HP ini.",
+                style = MaterialTheme.typography.bodySmall
+            )
+            Text(
+                "Menyimpan SATU berkas teks mentah (tanpa zip) di Documents/LagFix, tidak tampil di daftar ini: " +
+                    "LagFix_paket_….txt. Isinya berurutan: diagnosis (temuan otomatis + aksi + bukti; BACA DULU), " +
+                    "meta dump, ringkasan status sistem — notifikasi, " +
+                    "servis, jadwal, baterai — dan alasan proses mati, jurnal diagnostik (frame metrics, " +
+                    "penangkap proses, dll.; jurnal juga bisa dibaca di daftar ini), lalu dump logcat tanpa " +
+                    "filter di bagian paling akhir (setelah baris \"=== logcat ===\"; hanya bagian TERBARU yang " +
+                    "muat ~24 MB). Kirim berkas itu. Setelah dump, buffer logcat diperbesar sementara (kembali " +
+                    "normal saat reboot) agar pengambilan berikutnya mencakup lebih lama — jadi tekan sekali " +
+                    "SEBELUM menguji, lalu sekali lagi sesudahnya. Bagian logcat butuh Shizuku siap.",
                 style = MaterialTheme.typography.bodySmall
             )
         }
