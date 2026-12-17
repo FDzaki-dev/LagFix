@@ -237,14 +237,14 @@ private fun PageColumn(content: MenuPage) {
 }
 
 /**
- * Batch 1.4.34 (perintah user: bebas dari scrolling): isi satu halaman SELALU muat tinggi halaman tanpa
- * `verticalScroll`.
+ * Batch 1.4.34 (perintah user: bebas dari scrolling; 1.4.35: juga halaman tab, `LagTabPager`): isi satu halaman
+ * SELALU muat tinggi halaman tanpa `verticalScroll`.
  * Isi diukur dulu (slot `Probe`, tinggi bebas); bila lebih tinggi dari ruang yang ada, isi digambar lagi pada lebar
  * `lebar / skala` lalu diperkecil seragam ([fitScale]) sehingga memenuhi lebar dan muat tinggi. Isi yang pas tak
  * diubah (skala 1). Teks, sakelar, dan area sentuh ikut mengecil bersama; sentuhan tetap tepat (graphicsLayer).
  */
 @Composable
-private fun FitPage(modifier: Modifier = Modifier, content: MenuPage) {
+internal fun FitPage(modifier: Modifier = Modifier, content: MenuPage) {
     SubcomposeLayout(modifier.clipToBounds()) { constraints ->
         val maxW = constraints.maxWidth
         val maxH = constraints.maxHeight

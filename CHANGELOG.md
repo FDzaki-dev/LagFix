@@ -1,5 +1,10 @@
 # Changelog
 
+## Batch 1.4.35
+- Tab Pengaturan, Utama, dan Pembaruan tidak lagi menggulir: isi selalu muat satu layar, dan bila terlalu tinggi (layar pendek atau font besar) otomatis mengecil rata.
+- Berkas: `TabChrome.kt`, `MenuSheet.kt`.
+- Membawa Batch 1.4.30, 1.4.33, dan 1.4.34 yang belum dilaporkan CI. Belum dijalankan di CI dan belum dilihat di perangkat; sandbox tanpa `kotlinc`.
+
 ## Batch 1.4.34
 - Sheet menu bebas dari guliran vertikal: isi tiap halaman selalu muat, dan bila terlalu tinggi (font besar) otomatis mengecil rata, tidak lagi bergulir.
 - Tata letak sheet dirapikan: handle, judul dengan penanda halaman berbentuk pil, garis tipis, isi dengan jarak lebih lega, dan titik halaman di kaki sheet (titik aktif memanjang).

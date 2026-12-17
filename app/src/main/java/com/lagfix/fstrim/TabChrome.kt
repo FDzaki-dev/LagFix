@@ -18,17 +18,14 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
@@ -200,8 +197,11 @@ internal fun Modifier.lagEdgeFade(scroll: ScrollState, fade: Dp = EDGE_FADE): Mo
  * ke isi halaman dan gulir horizontal anak (mis. kolom teks) didahulukan lewat nested scroll bawaan.
  * [beyondViewportPageCount] 1 = halaman tetangga sudah dikomposisi sebelum jari menyentuh (komposisi berat tak jatuh
  * di tengah geseran; v76: layar kosong 83-200 ms); biayanya tetangga ikut hidup (maks 3 tab, belum diukur di
- * perangkat). Tiap halaman = kolom gulir sendiri (`rememberScrollState` per halaman; posisi gulir ikut tersimpan
- * saat halaman dibuang) dgn pudar tepi [lagEdgeFade]; urutan modifier SAMA dgn v77. Tab aktif = `state.currentPage`.
+ * perangkat). Batch 1.4.35 (perintah user: tab Pengaturan menggulir "kocak", app bebas guliran): tiap halaman =
+ * [FitPage] (MenuSheet.kt) TANPA `verticalScroll`: isi selalu muat tinggi halaman, bila lebih tinggi diperkecil
+ * rata. `imePadding` dan pudar tepi [lagEdgeFade] tak dipakai lagi (tak ada kolom teks di tab; kolom "Atur jarak
+ * sendiri" ada di sheet).
+ * Tab aktif = `state.currentPage`.
  */
 @Composable
 internal fun LagTabPager(
@@ -210,18 +210,7 @@ internal fun LagTabPager(
     content: @Composable (tab: Int) -> Unit
 ) {
     HorizontalPager(state = state, modifier = modifier, beyondViewportPageCount = 1) { tab ->
-        val scroll = rememberScrollState()
-        Column(
-            Modifier
-                .fillMaxSize()
-                .imePadding()
-                .lagEdgeFade(scroll)
-                .verticalScroll(scroll)
-                .padding(LagSpacing.lg),
-            verticalArrangement = Arrangement.spacedBy(LagSpacing.md)
-        ) {
-            content(tab)
-        }
+        FitPage(Modifier.fillMaxSize().padding(LagSpacing.lg)) { content(tab) }
     }
 }
 
