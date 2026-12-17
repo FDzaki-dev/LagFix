@@ -4,7 +4,6 @@ import androidx.compose.ui.graphics.Color
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.math.hypot
 import kotlin.math.pow
 
 class NeoThemeTest {
@@ -59,27 +58,40 @@ class NeoThemeTest {
         assertTrue(contrast(NeoPalette.KnobOffBottom, NeoPalette.WellBottom) >= 3.0)
     }
 
+    private val engineFills = listOf(
+        NeoFill(NeoPalette.PlateTop, NeoPalette.PlateBottom, WineInk),
+        NeoFill(NeoPalette.ControlTop, NeoPalette.ControlBottom, WineInk),
+        NeoFill(EmberPalette.PlateTop, EmberPalette.PlateBottom, EmberInk),
+        NeoFill(AbyssPalette.PlateTop, AbyssPalette.PlateBottom, AbyssInk),
+        NeoFill(ForestPalette.PlateTop, ForestPalette.PlateBottom, ForestInk),
+        NeoFill(DesertPalette.PlateTop, DesertPalette.PlateBottom, DesertInk)
+    )
+
     @Test
-    fun shadowBandAlphas_decreaseOutward_andStayWithinPeak() {
-        val steps = 10
-        val peak = 0.5f
-        val alphas = shadowBandAlphas(steps, peak)
-        assertEquals(steps, alphas.size)
-        assertTrue(alphas.all { it in 0f..peak })
-        assertTrue(alphas.zipWithNext().all { (inner, outer) -> inner > outer })
-        assertEquals(peak * (1.0 - 0.5 / steps).pow(2), alphas.first().toDouble(), 1e-6)
+    fun reliefTokens_stepLuminance_cavityBelowPlateBelowBevel() {
+        engineFills.forEach { fill ->
+            val t = reliefTokens(fill)
+            assertTrue("rongga harus lebih gelap dari pelat", luminance(t.cavity) < luminance(fill.bottom))
+            assertTrue("dinding harus lebih gelap dari pelat", luminance(t.wall) < luminance(fill.bottom))
+            assertTrue("bevel harus lebih terang dari pelat", luminance(t.bevel) > luminance(fill.top))
+            assertTrue("rim harus lebih terang dari dinding", luminance(t.rim) > luminance(t.wall))
+        }
     }
 
     @Test
-    fun shadowCoreRing_reachesRegionAlwaysCoveredByPlate() {
-        NeoLevel.entries.forEach { level ->
-            listOf(level.ambient, level.contact).forEach { spec ->
-                val step = spec.blur.value / spec.steps
-                val innerExpansion = step + spec.spread.value - spec.coreWidth.value
-                val translation = hypot(spec.dx.value, spec.dy.value)
-                assertTrue("cincin inti $level tak cukup tebal", -innerExpansion >= translation)
-            }
+    fun reliefTokens_rimAndBevelAreVisibleAgainstDarkNeighbours() {
+        engineFills.forEach { fill ->
+            val t = reliefTokens(fill)
+            assertTrue("rim vs dinding < 1,3", contrast(t.rim, t.wall) >= 1.3)
+            assertTrue("bevel vs pelat < 1,1", contrast(t.bevel, fill.top) >= 1.1)
         }
+    }
+
+    @Test
+    fun fadeBy_scalesAlphaOnly() {
+        val c = Color(0xFF102030).fadeBy(0.25f)
+        assertEquals(0.25f, c.alpha, 1e-4f)
+        assertEquals(Color(0xFF102030).red, c.red, 1e-4f)
     }
 
     @Test

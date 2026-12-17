@@ -39,18 +39,13 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.Role
@@ -63,7 +58,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 // v142: tema ke-2 "Neo Burgundy" (Neumorphism, DARK ONLY). Dipilih user di Pengaturan > Tampilan; Glass tetap default.
@@ -73,11 +67,11 @@ import kotlin.math.roundToInt
 //    "nyaru" walau bayangan gelap tak terlihat di AMOLED.
 // 2. Satu sumber cahaya (kiri-atas) konsisten: bayangan jatuh ke kanan-bawah, tepi pelat memantulkan cahaya di
 //    kiri-atas dan gelap di kanan-bawah (bevel 1,2dp), permukaan sedikit cembung (gradien diagonal halus).
-// 3. Bayangan = DUA lapis fisik (ambient lebar-lembut + kontak sempit-tegas), keduanya hitam-anggur. TANPA bayangan
-//    putih/terang tandingan (itulah trik murahan yg membuat pelat menyatu dgn latar).
-// 4. Cekung (sumur) = gradien lebih gelap + bayangan dalam berjenjang dari tepi kiri-atas + bibir terang tipis di
-//    kanan-bawah. Dipakai utk lencana, trek switch, chip terpilih, dan tombol saat ditekan.
-// Semua digambar statis dgn jenjang bentuk (drawRoundRect), tanpa BlurMaskFilter/dependency/animasi abadi.
+// 3. (Batch 1.4.24) Kedalaman = ekstrusi padat berlapis ke kanan-bawah (dinding gelap + garis kunci rim terang di
+//    ujung), TANPA blur dan TANPA bayangan putih tandingan (trik murahan yg membuat pelat menyatu dgn latar).
+// 4. Cekung (sumur) = gradien lebih gelap + bayangan dalam padat dari tepi kiri-atas + rongga gelap kiri-atas + bibir
+//    terang kanan-bawah. Dipakai utk lencana, trek switch, chip terpilih, dan tombol saat ditekan.
+// Semua digambar statis (drawRoundRect/drawPath; mesin di ReliefOrnament.kt), tanpa BlurMaskFilter/dependency/animasi.
 //
 // Palet: burgundy (primer) + sage (sekunder, tenang & senada) + champagne (aksen tersier, tipis). Teks gading hangat.
 // Kontras (WCAG 2.x, dihitung skrip; dijaga NeoThemeTest): onSurface 11.1, onSurfaceVariant 7.1, primary 5.7,
@@ -238,145 +232,29 @@ internal fun Modifier.neoBackdrop(): Modifier = this.drawWithCache {
     onDrawBehind { drawImage(bitmap, dstSize = target) }
 }
 
-// --- Relief: bayangan, pelat, bevel, sumur ---------------------------------------------------------
+// --- Relief: mesin pahat 3D modular (Batch 1.4.24; spesifikasi Modular 3D Relief Engine, anti-kamuflase dark mode) ---
+// Pengganti mesin lama (bayangan blur berjenjang). Tanpa blur sama sekali: cahaya tunggal 45 derajat dari kiri-atas,
+// ekstrusi padat berlapis (dinding gelap + garis kunci terang di ujung), bevel keras, dan sumur dengan bayangan dalam
+// padat. Token (dinding, rongga, bevel, rim) diturunkan dari `NeoFill` + `NeoInk` tiap tema oleh `reliefTokens`
+// (ReliefOrnament.kt), jadi semua tema berbagi satu mesin tanpa menyalin kode gambar.
+
 /**
- * Satu lapis bayangan. `alphas` dihitung SEKALI (bukan per gambar). `coreWidth` = lebar cincin inti (dp): cukup
- * menjangkau dari tepi luar inti sampai wilayah yg PASTI tertutup pelat (translasi hypot(dx, dy) + 1 langkah margin),
- * jadi bagian inti di bawah pelat tak digambar (dulu persegi penuh = overdraw sia-sia).
+ * Tingkat ketinggian pelat: kartu (tinggi), kontrol (tombol/chip), knob (kecil). `layers` = tebal ekstrusi (dp; lapis
+ * 1..layers-1 = dinding, lapis terakhir = garis kunci rim); `wellDp` = tebal bayangan dalam sumur (dp, tanpa blur).
  */
-internal class ShadowSpec(val dx: Dp, val dy: Dp, val blur: Dp, val spread: Dp, val peak: Float, val steps: Int) {
-    val alphas: List<Float> = shadowBandAlphas(steps, peak)
-    val coreWidth: Dp = (hypot(dx.value, dy.value) + 2f * blur.value / steps + spread.value).dp
+internal enum class NeoLevel(val layers: Int, val wellDp: Float) {
+    CARD(5, 5f),
+    CONTROL(3, 3f),
+    KNOB(2, 2f)
 }
 
-/** Tingkat ketinggian pelat: kartu (tinggi), kontrol (tombol/chip), knob (kecil). `relief` = skala kedalaman sumur. */
-internal enum class NeoLevel(val ambient: ShadowSpec, val contact: ShadowSpec, val relief: Float) {
-    CARD(
-        ShadowSpec(8.dp, 10.dp, 16.dp, (-5).dp, 0.50f, 8),
-        ShadowSpec(2.5.dp, 3.5.dp, 5.dp, (-1).dp, 0.55f, 5),
-        1f
-    ),
-    CONTROL(
-        ShadowSpec(4.dp, 5.dp, 9.dp, (-3).dp, 0.45f, 6),
-        ShadowSpec(1.5.dp, 2.dp, 3.dp, (-0.5).dp, 0.50f, 4),
-        0.8f
-    ),
-    KNOB(
-        ShadowSpec(2.dp, 3.dp, 5.dp, (-1.5).dp, 0.45f, 5),
-        ShadowSpec(1.dp, 1.5.dp, 2.dp, 0.dp, 0.50f, 3),
-        0.8f
-    )
-}
-
-/** Warna relief satu tema: bayangan jatuh, bayangan dalam sumur, dan pantulan cahaya tepi (Batch 1.3.0). */
+/** Warna relief satu tema: dinding ekstrusi/bayangan jatuh, bayangan dalam sumur, dan cahaya tepi (Batch 1.3.0). */
 internal class NeoInk(val shadow: Color, val inset: Color, val light: Color)
 
 internal val WineInk = NeoInk(NeoPalette.Shadow, NeoPalette.InsetShadow, NeoPalette.Highlight)
 
 /** Pasangan warna gradien pelat (kiri-atas -> kanan-bawah) + tinta relief ([ink]; bawaan = anggur Neo). */
 internal class NeoFill(val top: Color, val bottom: Color, val ink: NeoInk = WineInk)
-
-private val BevelWidth = 1.2.dp
-private val InsetReach = 7.dp
-private val InsetShiftX = 2.5.dp
-private val InsetShiftY = 3.dp
-private val LipWidth = 1.2.dp
-private val NavShadowReach = 14.dp
-// Batch 1.1.0: nilai asli (10 goresan, 0,075) dipulihkan; sejak bake (NeoBake.kt) goresan = ongkos CPU sekali.
-private const val INSET_STEPS = 10
-private const val INSET_STEP_ALPHA = 0.075f
-
-/**
- * Alpha tiap PITA bayangan, dari pita TERDALAM (indeks 0) ke terluar. Pita i (1 = terdalam) membentang sampai jarak
- * blur*i/steps dari tepi dgn alpha peak*(1-t)^2 (t = (i-0.5)/steps): kepekatan turun halus (mendekati Gaussian)
- * tanpa BlurMaskFilter. Pita tak saling menumpuk -> tiap piksel digambar ~1x (bukan N lapis). Murni (diuji unit).
- */
-internal fun shadowBandAlphas(steps: Int, peak: Float): List<Float> = List(steps) { k ->
-    val t = (k + 0.5f) / steps
-    peak * (1f - t) * (1f - t)
-}
-
-// Inti = cincin tebal (bukan persegi penuh) + (N-1) cincin tipis non-tumpang-tindih. `strength` 0..1 meredam alpha
-// (dipakai saat pelat menekan ke bawah). Alpha efektif per wilayah = pita bertingkat, sama dgn tumpukan lapis lama.
-private fun DrawScope.drawShadowBands(spec: ShadowSpec, radius: Float, strength: Float, ink: NeoInk) {
-    val dx = spec.dx.toPx()
-    val dy = spec.dy.toPx()
-    val step = spec.blur.toPx() / spec.steps
-    val spread = spec.spread.toPx()
-    val coreWidth = spec.coreWidth.toPx()
-    val coreCenter = step + spread - coreWidth / 2f
-    drawRoundRect(
-        color = ink.shadow.copy(alpha = spec.alphas[0] * strength),
-        topLeft = Offset(dx - coreCenter, dy - coreCenter),
-        size = Size(size.width + 2f * coreCenter, size.height + 2f * coreCenter),
-        cornerRadius = CornerRadius((radius + coreCenter).coerceAtLeast(0f)),
-        style = Stroke(width = coreWidth)
-    )
-    for (i in 1 until spec.steps) {
-        val center = step * (i + 0.5f) + spread
-        drawRoundRect(
-            color = ink.shadow.copy(alpha = spec.alphas[i] * strength),
-            topLeft = Offset(dx - center, dy - center),
-            size = Size(size.width + 2f * center, size.height + 2f * center),
-            cornerRadius = CornerRadius((radius + center).coerceAtLeast(0f)),
-            style = Stroke(width = step)
-        )
-    }
-}
-
-// Tepi pelat: pantulan cahaya hangat di kiri-atas, gelap di kanan-bawah. Antar-warna memakai RGB yg sama dgn alpha 0
-// (bukan Transparent hitam) supaya tak ada pinggiran abu-abu.
-private fun DrawScope.drawBevel(radius: Float, strength: Float, ink: NeoInk) {
-    val width = BevelWidth.toPx()
-    val half = width / 2f
-    val hi = ink.light.copy(alpha = 0.22f * strength)
-    val lo = Color.Black.copy(alpha = 0.38f * strength)
-    drawRoundRect(
-        brush = Brush.linearGradient(
-            0f to hi,
-            0.45f to hi.copy(alpha = 0f),
-            0.55f to lo.copy(alpha = 0f),
-            1f to lo,
-            start = Offset.Zero,
-            end = Offset(size.width, size.height)
-        ),
-        topLeft = Offset(half, half),
-        size = Size(size.width - width, size.height - width),
-        cornerRadius = CornerRadius((radius - half).coerceAtLeast(0f)),
-        style = Stroke(width = width)
-    )
-}
-
-// Relief cekung di DALAM bentuk (dipanggil di dalam clipPath): bayangan dalam berjenjang yg digeser ke kanan-bawah
-// (jadi menebal di tepi kiri-atas) + bibir terang tipis di tepi kanan-bawah. `depth` 0..1 menskalakan semuanya.
-private fun DrawScope.drawInsetRelief(radius: Float, depth: Float, ink: NeoInk) {
-    val reach = InsetReach.toPx() * depth
-    val shade = ink.inset.copy(alpha = INSET_STEP_ALPHA * depth)
-    translate(InsetShiftX.toPx() * depth, InsetShiftY.toPx() * depth) {
-        for (i in INSET_STEPS downTo 1) {
-            drawRoundRect(
-                color = shade,
-                cornerRadius = CornerRadius(radius),
-                style = Stroke(width = reach * i / INSET_STEPS)
-            )
-        }
-    }
-    val lip = LipWidth.toPx()
-    val lipHi = ink.light.copy(alpha = 0.16f * depth)
-    drawRoundRect(
-        brush = Brush.linearGradient(
-            0f to lipHi.copy(alpha = 0f),
-            0.45f to lipHi.copy(alpha = 0f),
-            1f to lipHi,
-            start = Offset.Zero,
-            end = Offset(size.width, size.height)
-        ),
-        topLeft = Offset(lip / 2f, lip / 2f),
-        size = Size(size.width - lip, size.height - lip),
-        cornerRadius = CornerRadius((radius - lip / 2f).coerceAtLeast(0f)),
-        style = Stroke(width = lip)
-    )
-}
 
 /**
  * Permukaan neumorphic satu-pintu. `depth()` = fraksi tenggelam 0 (timbul) .. 1 (cekung), DIBACA DI FASE GAMBAR
@@ -395,13 +273,14 @@ internal fun Modifier.neoSurface(
     onDrawBehind { baker.draw(this, depth()) }
 }
 
-/** Gambar langsung satu pelat NEO pada kedalaman [d] (0 timbul .. 1 cekung); dipakai juga untuk membake bitmap. */
+/**
+ * Gambar langsung satu pelat NEO pada kedalaman [d] (0 timbul .. 1 cekung); dipakai juga untuk membake bitmap.
+ * Urutan: ekstrusi padat (hanya saat timbul) -> isi gradien -> pita tepi (bevel kiri-atas + rongga kanan-bawah saat
+ * timbul; rongga kiri-atas + rim kanan-bawah saat cekung) -> bayangan dalam padat sumur. Semua tepi tajam (0 blur).
+ */
 internal fun DrawScope.drawNeoSurface(r: Float, level: NeoLevel, raised: NeoFill, sunk: NeoFill, d: Float) {
-    val ink = raised.ink
-    if (d < 1f) {
-        drawShadowBands(level.ambient, r, 1f - d, ink)
-        drawShadowBands(level.contact, r, 1f - d, ink)
-    }
+    val tokens = reliefTokens(raised)
+    if (d < 1f) drawExtrusion(r, level, tokens, 1f - d)
     drawRoundRect(
         brush = Brush.linearGradient(
             listOf(lerp(raised.top, sunk.top, d), lerp(raised.bottom, sunk.bottom, d)),
@@ -410,10 +289,12 @@ internal fun DrawScope.drawNeoSurface(r: Float, level: NeoLevel, raised: NeoFill
         ),
         cornerRadius = CornerRadius(r)
     )
-    if (d < 1f) drawBevel(r, 1f - d, ink)
+    if (d < 1f) {
+        drawEdgeBands(r, tokens.bevel.fadeBy(1f - d), ReliefBevelWidth, tokens.cavity.fadeBy(1f - d), ReliefCavityWidth)
+    }
     if (d > 0f) {
-        val bounds = RoundRect(0f, 0f, size.width, size.height, CornerRadius(r))
-        clipPath(Path().apply { addRoundRect(bounds) }) { drawInsetRelief(r, d * level.relief, ink) }
+        drawWellInset(r, level.wellDp * d, tokens.cavity.fadeBy(d))
+        drawEdgeBands(r, tokens.cavity.fadeBy(d), ReliefCavityWidth, tokens.rim.fadeBy(d), ReliefBevelWidth)
     }
 }
 
@@ -435,24 +316,20 @@ internal fun Modifier.neoInset(
     ink: NeoInk = WineInk
 ): Modifier = this.neoSurface(radius, level, NeoFill(top, bottom, ink), NeoFill(top, bottom, ink)) { 1f }
 
-// Bilah navigasi: bayangan naik ke atas (bar terangkat dari latar) + garis cahaya di tepi atas.
+// Bilah navigasi (Batch 1.4.24): parit pahat di tepi atas, bukan bayangan lembut: alur gelap padat 2 dp tepat di
+// atas bar (rongga) + garis bevel terang 1,5 dp di tepi atas bar. Tanpa gradien/blur.
 internal fun Modifier.neoTopEdge(): Modifier = this.drawWithContent {
     drawContent()
-    val reach = NavShadowReach.toPx()
+    val groove = ReliefCavityWidth.toPx()
     drawRect(
-        brush = Brush.verticalGradient(
-            colors = listOf(NeoPalette.Shadow.copy(alpha = 0f), NeoPalette.Shadow.copy(alpha = 0.34f)),
-            startY = -reach,
-            endY = 0f
-        ),
-        topLeft = Offset(0f, -reach),
-        size = Size(size.width, reach)
+        color = NeoPalette.InsetShadow,
+        topLeft = Offset(0f, -groove),
+        size = Size(size.width, groove)
     )
-    drawLine(
-        color = NeoPalette.Highlight.copy(alpha = 0.18f),
-        start = Offset.Zero,
-        end = Offset(size.width, 0f),
-        strokeWidth = 2f
+    drawRect(
+        color = lerp(NeoPalette.NavBar, NeoPalette.Highlight, RELIEF_BEVEL_MIX),
+        topLeft = Offset.Zero,
+        size = Size(size.width, ReliefBevelWidth.toPx())
     )
 }
 

@@ -8,12 +8,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -206,4 +216,103 @@ internal fun Modifier.reliefOrnament(sprites: ReliefSprites?): Modifier = this.d
     onDrawBehind {
         sprites?.let { drawImage(it.image, Offset(w - it.image.width, 0f)) }
     }
+}
+
+// --- Mesin relief pahat 3D modular (Batch 1.4.24; menggantikan mesin bayangan-blur lama di NeoTheme.kt) -------------
+// Tiga pilar anti-kamuflase di latar gelap: (1) tangga luminansi: cekung < kanvas < timbul (dijaga isi pelat/sumur tiap
+// tema + tes), (2) cahaya pahat tunggal 45 derajat dari kiri-atas, 0 blur (dinding padat + bevel keras), (3) garis
+// kunci rim 1-1,5 dp di ujung ekstrusi dan di bibir kanan-bawah sumur supaya siluet tak melebur ke latar.
+
+/** Campuran menuju cahaya tinta untuk bibir bevel (terhadap `top` pelat) dan garis rim (terhadap `bottom` pelat). */
+internal const val RELIEF_BEVEL_MIX = 0.30f
+private const val RELIEF_RIM_MIX = 0.16f
+
+/** Tebal pita tepi (dp): bevel terang / rim = 1,5; rongga gelap = 2. */
+internal val ReliefBevelWidth = 1.5.dp
+internal val ReliefCavityWidth = 2.dp
+
+/**
+ * Token relief satu tema (nama mengikuti spesifikasi): [wall] = dinding ekstrusi, [cavity] = rongga terdalam (bayangan
+ * dalam sumur + sisi gelap bevel), [bevel] = bibir cahaya kiri-atas, [rim] = garis kunci ujung ekstrusi/bibir sumur.
+ */
+internal class ReliefTokens(val wall: Color, val cavity: Color, val bevel: Color, val rim: Color)
+
+/** Menurunkan token dari isi pelat + tinta tema, jadi satu mesin melayani semua tema. Murni (diuji unit). */
+internal fun reliefTokens(fill: NeoFill): ReliefTokens = ReliefTokens(
+    wall = fill.ink.shadow,
+    cavity = fill.ink.inset,
+    bevel = lerp(fill.top, fill.ink.light, RELIEF_BEVEL_MIX),
+    rim = lerp(fill.bottom, fill.ink.light, RELIEF_RIM_MIX)
+)
+
+/** Warna yang sama dengan alpha dikali [factor] (0..1); dipakai peralihan timbul <-> cekung. */
+internal fun Color.fadeBy(factor: Float): Color = copy(alpha = alpha * factor)
+
+/**
+ * Ekstrusi padat ke kanan-bawah: lapis 1..layers-1 = dinding, lapis terakhir = rim; tiap lapis = bentuk penuh digeser
+ * k dp (x [strength], 1 = timbul penuh). Digambar dari lapis terluar ke terdalam; isi pelat menutupi sisanya.
+ */
+internal fun DrawScope.drawExtrusion(r: Float, level: NeoLevel, tokens: ReliefTokens, strength: Float) {
+    val unit = 1.dp.toPx() * strength
+    for (k in level.layers downTo 1) {
+        val shift = unit * k
+        drawRoundRect(
+            color = if (k == level.layers) tokens.rim else tokens.wall,
+            topLeft = Offset(shift, shift),
+            size = size,
+            cornerRadius = CornerRadius(r)
+        )
+    }
+}
+
+// Wilayah tepi cahaya (atas + kiri) atau tepi gelap (kanan + bawah): bentuk dibelah dua diagonal dari sudut ke pusat.
+private fun DrawScope.edgeRegion(light: Boolean): Path = Path().apply {
+    val w = size.width
+    val h = size.height
+    if (light) {
+        moveTo(0f, 0f)
+        lineTo(w, 0f)
+        lineTo(w / 2f, h / 2f)
+        lineTo(0f, h)
+    } else {
+        moveTo(w, 0f)
+        lineTo(w, h)
+        lineTo(0f, h)
+        lineTo(w / 2f, h / 2f)
+    }
+    close()
+}
+
+/** Pita tepi keras: [tl] selebar [tlWidth] di atas+kiri, [br] selebar [brWidth] di bawah+kanan (tanpa blur). */
+internal fun DrawScope.drawEdgeBands(
+    r: Float,
+    tl: Color,
+    tlWidth: Dp,
+    br: Color,
+    brWidth: Dp
+) {
+    listOf(Triple(true, tl, tlWidth), Triple(false, br, brWidth)).forEach { (light, color, width) ->
+        val line = width.toPx()
+        clipPath(edgeRegion(light)) {
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(line / 2f, line / 2f),
+                size = Size(size.width - line, size.height - line),
+                cornerRadius = CornerRadius((r - line / 2f).coerceAtLeast(0f)),
+                style = Stroke(width = line)
+            )
+        }
+    }
+}
+
+/** Bayangan dalam sumur padat: bentuk dikurangi bentuk yang sama digeser ([depth], [depth]) px = pita kiri+atas. */
+internal fun DrawScope.drawWellInset(r: Float, depth: Float, color: Color) {
+    val shift = depth.dp.toPx()
+    if (shift <= 0f) return
+    val corner = CornerRadius(r)
+    val bounds = Path().apply { addRoundRect(RoundRect(0f, 0f, size.width, size.height, corner)) }
+    val moved = Path().apply {
+        addRoundRect(RoundRect(shift, shift, size.width + shift, size.height + shift, corner))
+    }
+    drawPath(Path.combine(PathOperation.Difference, bounds, moved), color)
 }

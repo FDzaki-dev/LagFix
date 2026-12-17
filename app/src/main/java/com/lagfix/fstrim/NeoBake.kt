@@ -25,7 +25,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.launch
 import java.util.concurrent.Executors
-import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
@@ -50,20 +49,16 @@ private const val NEO_BAKE_THREADS = 2
 private const val NEO_REST_EDGE = 0.01f
 private const val NEO_WELL_EDGE = 0.99f
 
-/** Ruang tambahan (px) di tepi bitmap agar anti-alias pita terluar tak terpotong. */
+/** Ruang tambahan (px) di tepi bitmap agar anti-alias lapis ekstrusi terluar tak terpotong. */
 private const val NEO_BAKE_PAD_PX = 2
 
 private const val BYTES_PER_PIXEL = 4L
 private const val SLOT_CAPACITY = 64
 private const val SLOT_LOAD_FACTOR = 0.75f
 
-/** Jangkauan bayangan satu lapis (dp) ke LUAR tepi elemen: pita terluar (blur + spread) + geseran terjauh (dx/dy). */
-internal fun neoShadowReachDp(spec: ShadowSpec): Float =
-    maxOf(0f, spec.blur.value + spec.spread.value) + maxOf(abs(spec.dx.value), abs(spec.dy.value))
-
-/** Margin bitmap bake (px) untuk satu tingkat: jangkauan terluas ambient/kontak pada kepadatan layar [density]. */
+/** Margin bitmap bake (px) satu tingkat: ekstrusi terjauh (`layers` dp ke kanan-bawah) pada kepadatan [density]. */
 internal fun neoBakeMarginPx(level: NeoLevel, density: Float): Int =
-    ceil(maxOf(neoShadowReachDp(level.ambient), neoShadowReachDp(level.contact)) * density).toInt() + NEO_BAKE_PAD_PX
+    ceil(level.layers * density).toInt() + NEO_BAKE_PAD_PX
 
 /*
  * Batch 1.4.6 (laporan user setelah 1.4.5: \"not enough\"): punggungan ornamen kartu dibuat benar-benar TIMBUL, bukan

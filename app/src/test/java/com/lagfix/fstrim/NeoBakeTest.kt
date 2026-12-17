@@ -9,20 +9,21 @@ import kotlin.math.ceil
 class NeoBakeTest {
 
     @Test
-    fun shadowReach_cardAmbientAndContact() {
-        assertEquals(21f, neoShadowReachDp(NeoLevel.CARD.ambient), 0.001f) // (16 - 5) + max(8, 10)
-        assertEquals(7.5f, neoShadowReachDp(NeoLevel.CARD.contact), 0.001f) // (5 - 1) + max(2.5, 3.5)
+    fun extrusionLayers_cardTallerThanControlTallerThanKnob() {
+        assertEquals(5, NeoLevel.CARD.layers)
+        assertEquals(3, NeoLevel.CONTROL.layers)
+        assertEquals(2, NeoLevel.KNOB.layers)
     }
 
     @Test
-    fun bakeMargin_coversWidestLayerOfEveryLevel() {
-        listOf(1f, 2.6f, 3f).forEach { density ->
+    fun bakeMargin_coversExtrusionOfEveryLevel() {
+        listOf(1f, 2.75f, 3f).forEach { density ->
             NeoLevel.entries.forEach { level ->
-                val widest = maxOf(neoShadowReachDp(level.ambient), neoShadowReachDp(level.contact))
-                assertTrue("$level @$density", neoBakeMarginPx(level, density) >= ceil(widest * density).toInt() + 2)
+                val reach = ceil(level.layers * density).toInt()
+                assertTrue("$level @$density", neoBakeMarginPx(level, density) >= reach + 2)
             }
         }
-        assertEquals(57, neoBakeMarginPx(NeoLevel.CARD, 2.6f)) // ceil(21 * 2.6 = 54,6) + 2
+        assertEquals(16, neoBakeMarginPx(NeoLevel.CARD, 2.75f)) // ceil(5 * 2.75 = 13,75) + 2
     }
 
     @Test

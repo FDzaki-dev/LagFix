@@ -1,5 +1,13 @@
 # Changelog
 
+## Batch 1.4.24
+- Mesin relief 3D bersama diganti penuh dengan "Modular 3D Relief Engine" (anti-kamuflase dark mode): bayangan lembut berjenjang dihapus, diganti pahatan padat tanpa blur untuk semua tema relief (Neo, Ember, Abyss, Forest, Desert).
+- Timbul: ekstrusi berlapis ke kanan-bawah (kartu 5 dp, tombol/chip 3 dp, knob 2 dp) dengan garis kunci terang di ujung, bevel terang kiri-atas, tepi gelap kanan-bawah.
+- Cekung: bayangan dalam padat dari kiri-atas, rongga gelap kiri-atas, bibir terang kanan-bawah. Bilah navigasi: parit pahat di tepi atas.
+- Warna relief diturunkan otomatis dari palet tiap tema, jadi palet dan tata letak tidak berubah.
+- Berkas: `NeoTheme.kt`, `ReliefOrnament.kt`, `NeoBake.kt`, `NeoThemeTest.kt`, `NeoBakeTest.kt`.
+- Belum dijalankan di CI dan belum dilihat di perangkat; sandbox tanpa `kotlinc`.
+
 ## Batch 1.4.23
 - Sakelar "Sembunyikan dari Recents": bila pengaman hapus-task sudah terbuka (HP sempat mematikan LagFix sesudah layarnya ditutup), muncul catatan yang menjelaskan bahwa penutupan layar otomatis dimatikan dan kartu tetap tersembunyi.
 - Dicek tanpa perubahan: daftar berkas jurnal diagnostik memang tombol yang bisa diketuk (warna biru sudah benar).
