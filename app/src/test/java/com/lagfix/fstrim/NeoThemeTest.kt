@@ -90,7 +90,8 @@ class NeoThemeTest {
     @Test
     fun fadeBy_scalesAlphaOnly() {
         val c = Color(0xFF102030).fadeBy(0.25f)
-        assertEquals(0.25f, c.alpha, 1e-4f)
+        // Color sRGB menyimpan alpha 8-bit (0,25 -> 64/255 = 0,2510): toleransi harus selebar 1 langkah (1/255).
+        assertEquals(0.25f, c.alpha, 1f / 255f)
         assertEquals(Color(0xFF102030).red, c.red, 1e-4f)
     }
 

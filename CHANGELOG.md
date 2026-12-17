@@ -1,5 +1,10 @@
 # Changelog
 
+## Batch 1.4.25
+- Perbaikan CI run 207: tes `NeoThemeTest.fadeBy_scalesAlphaOnly` gagal karena toleransi alpha terlalu sempit (1e-4) untuk warna sRGB beralpha 8-bit (0,25 tersimpan 0,2510). Toleransi dilebarkan ke 1/255; kode aplikasi tidak berubah.
+- Berkas: `NeoThemeTest.kt`.
+- Belum dijalankan di CI ulang dan belum dilihat di perangkat; sandbox tanpa `kotlinc`.
+
 ## Batch 1.4.24
 - Mesin relief 3D bersama diganti penuh dengan "Modular 3D Relief Engine" (anti-kamuflase dark mode): bayangan lembut berjenjang dihapus, diganti pahatan padat tanpa blur untuk semua tema relief (Neo, Ember, Abyss, Forest, Desert).
 - Timbul: ekstrusi berlapis ke kanan-bawah (kartu 5 dp, tombol/chip 3 dp, knob 2 dp) dengan garis kunci terang di ujung, bevel terang kiri-atas, tepi gelap kanan-bawah.
