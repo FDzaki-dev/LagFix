@@ -72,6 +72,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -326,65 +327,67 @@ private fun MainTab(
     HistoryCard(ui)
 }
 
-// Batch 1.4.17: kartu Riwayat = SATU baris lipat ("Riwayat · N proses tercatat"). Di dalamnya: hasil terakhir, pemicu,
-// daftar proses (v98: 5 baris + "Tampilkan semua"), dan Statistik (v37: ringkasan + grafik batang durasi dari
-// Riwayat yang sama, 0 data baru) sebagai lipatan kedua yang juga tertutup dari awal.
+// Batch 1.4.17: kartu Riwayat = SATU baris. Batch 1.4.29 (video user: isi menjalar ke bawah & sheet melompat): sheet
+// berhalaman. Halaman 1 = hasil terakhir + pemicu + baris pertama; berikutnya daftar proses dipecah per `rowsPerPage`
+// (dinamis menurut tinggi jendela/skala font); halaman terakhir = Statistik (v37: ringkasan + grafik batang durasi).
+private const val HISTORY_HEAD_ROWS = 4 // tinggi kepala halaman 1 (hasil, waktu, pemicu, label) dalam satuan baris
+private const val HISTORY_FIRST_MIN_ROWS = 2
+
 @Composable
 private fun HistoryCard(ui: UiState) {
     var open by rememberSaveable { mutableStateOf(false) }
-    var statsOpen by rememberSaveable { mutableStateOf(false) }
     val hasStats = remember(ui.log) { parseRunStats(ui.log).isNotEmpty() }
     GlassCard(Modifier.fillMaxWidth(), animateSize = true) { // v71 (M4): tinggi kartu halus saat isi berubah
         Column(Modifier.padding(FoldCardPadding)) {
             SheetMenuRow(title = "Riwayat", onClick = { open = true }, summary = historySummary(ui.log.size))
-            if (open) MenuSheet(title = "Riwayat", onDismiss = { open = false }) {
-                if (ui.lastRunMs == 0L) {
-                    HistoryEmptyState() // v68 (M3): copy lama "Belum pernah dijalankan" + petunjuk aksi
-                } else {
-                    // v171: hasil terakhir = baris utama berwarna status (dulu sebaris teks polos yang mengulang baris
-                    // log pertama di bawahnya). Penentuan dilewati/berhasil/gagal identik versi lama.
-                    val skipped = ui.log.firstOrNull()?.contains("dilewati") == true
-                    val statusColors = LocalStatusColors.current
-                    val verdict = when {
-                        skipped -> "Dilewati (Shizuku belum siap)" to statusColors.warning
-                        ui.lastOk -> "Berhasil" to statusColors.success
-                        else -> "Gagal" to MaterialTheme.colorScheme.error
-                    }
-                    Text(
-                        "Terakhir: ${verdict.first}",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = verdict.second
-                    )
-                    Text(formatTime(ui.lastRunMs), style = MaterialTheme.typography.bodySmall)
-                }
-                // v38: pemicu run terakhir (Manual/Otomatis) dari baris log terbaru. Baris lama tanpa
-                // token -> label null -> tidak ditampilkan (bukan menebak).
-                val lastTrigger = ui.log.firstOrNull()?.let { parseLogLine(it)?.trigger }.orEmpty()
-                val lastTriggerLabel = if (ui.lastRunMs != 0L) triggerLabel(lastTrigger) else null
-                if (lastTriggerLabel != null) {
-                    Text("Dipicu oleh: $lastTriggerLabel", style = MaterialTheme.typography.bodySmall)
-                }
-                var showAllRuns by rememberSaveable { mutableStateOf(false) } // v98
-                if (ui.log.isNotEmpty()) {
-                    Text(
-                        "Proses terbaru", // v171: label daftar, memisahkannya dari baris hasil terakhir di atas
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = LagSpacing.xs)
-                    )
-                }
-                (if (showAllRuns) ui.log else ui.log.take(PREVIEW_COUNT)).forEach { LogLine(it) }
-                if (ui.log.size > PREVIEW_COUNT) {
-                    TextButton(onClick = { showAllRuns = !showAllRuns }, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (showAllRuns) "Ringkas" else "Tampilkan semua (${ui.log.size})")
-                    }
-                }
-                if (hasStats) {
-                    FoldHeader("Statistik dan grafik", statsOpen) { statsOpen = !statsOpen }
-                    if (statsOpen) StatsSection(ui.log)
+        }
+    }
+    if (open) {
+        val rows = rowsPerPage(windowHeightDp(), LocalDensity.current.fontScale)
+        val slices = pageSlices(ui.log.size, (rows - HISTORY_HEAD_ROWS).coerceAtLeast(HISTORY_FIRST_MIN_ROWS), rows)
+        val pages = buildList<MenuPage> {
+            slices.forEachIndexed { index, range ->
+                add {
+                    if (index == 0) HistoryHead(ui)
+                    ui.log.slice(range).forEach { LogLine(it) }
                 }
             }
+            if (hasStats) add { StatsSection(ui.log) }
         }
+        MenuSheet(title = "Riwayat", onDismiss = { open = false }, pages = pages)
+    }
+}
+
+// Kepala halaman Riwayat: hasil terakhir, waktu, pemicu, label daftar (isi & kondisi identik versi lipat lama).
+@Composable
+private fun HistoryHead(ui: UiState) {
+    if (ui.lastRunMs == 0L) {
+        HistoryEmptyState() // v68 (M3): copy lama "Belum pernah dijalankan" + petunjuk aksi
+    } else {
+        // v171: hasil terakhir = baris utama berwarna status. Penentuan dilewati/berhasil/gagal identik versi lama.
+        val skipped = ui.log.firstOrNull()?.contains("dilewati") == true
+        val statusColors = LocalStatusColors.current
+        val verdict = when {
+            skipped -> "Dilewati (Shizuku belum siap)" to statusColors.warning
+            ui.lastOk -> "Berhasil" to statusColors.success
+            else -> "Gagal" to MaterialTheme.colorScheme.error
+        }
+        Text("Terakhir: ${verdict.first}", style = MaterialTheme.typography.titleSmall, color = verdict.second)
+        Text(formatTime(ui.lastRunMs), style = MaterialTheme.typography.bodySmall)
+    }
+    // v38: pemicu run terakhir (Manual/Otomatis) dari baris log terbaru; baris lama tanpa token = tak ditampilkan.
+    val lastTrigger = ui.log.firstOrNull()?.let { parseLogLine(it)?.trigger }.orEmpty()
+    val lastTriggerLabel = if (ui.lastRunMs != 0L) triggerLabel(lastTrigger) else null
+    if (lastTriggerLabel != null) {
+        Text("Dipicu oleh: $lastTriggerLabel", style = MaterialTheme.typography.bodySmall)
+    }
+    if (ui.log.isNotEmpty()) {
+        Text(
+            "Proses terbaru", // v171: label daftar, memisahkannya dari baris hasil terakhir di atas
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = LagSpacing.xs)
+        )
     }
 }
 
@@ -606,8 +609,8 @@ private fun MoreSettingsCard(
         guardOn = ui.persistentServiceEnabled
     )
     // Batch 1.4.27 (perintah user: menu dikelompokkan per sheet, bukan menjalar ke bawah): tiap baris membuka
-    // SATU sheet berisi kelompoknya; isi (`KeepAliveBody`, `ThemePickerContent`, `BootTrimBody`, `InfoBody`)
-    // tak berubah.
+    // SATU sheet berisi kelompoknya; isi (halaman `KeepAlive*`, `ThemePickerContent`, `BootTrimBody`,
+    // `Info*`) tak berubah.
     GlassCard(Modifier.fillMaxWidth(), animateSize = true) {
         Column(Modifier.padding(FoldCardPadding)) {
             SheetMenuRow(
@@ -634,24 +637,36 @@ private fun MoreSettingsCard(
     }
     val closeSheet = { openSection = null }
     when (openSection) {
-        SettingsSection.KEEP_ALIVE -> MenuSheet("Jaga jadwal tetap jalan", closeSheet) {
-            KeepAliveBody(
-                ui = ui,
-                ctx = ctx,
-                vm = vm,
-                onFeedback = onFeedback,
-                onRequestNotificationPermission = {
-                    notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        SettingsSection.KEEP_ALIVE -> MenuSheet(
+            "Jaga jadwal tetap jalan",
+            closeSheet,
+            listOf<MenuPage>(
+                { KeepAliveGuidePage(ctx = ctx) },
+                {
+                    KeepAliveSwitchPage(
+                        ui = ui,
+                        ctx = ctx,
+                        vm = vm,
+                        onFeedback = onFeedback,
+                        onRequestNotificationPermission = {
+                            notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                    )
                 }
             )
-        }
+        )
         SettingsSection.THEME -> MenuSheet("Tampilan", closeSheet) { ThemePickerContent() }
         SettingsSection.BOOT_TRIM -> MenuSheet("Rapikan saat HP dinyalakan", closeSheet) {
             BootTrimBody(ui = ui, vm = vm)
         }
-        SettingsSection.INFO -> MenuSheet("Info & diagnostik", closeSheet) {
-            InfoBody(ctx = ctx, onFeedback = onFeedback, onAboutClick = onAboutClick)
-        }
+        SettingsSection.INFO -> MenuSheet(
+            "Info & diagnostik",
+            closeSheet,
+            listOf<MenuPage>(
+                { InfoLinksPage(ctx = ctx, onAboutClick = onAboutClick) },
+                { LogReaderCard(ctx = ctx, onFeedback = onFeedback) }
+            )
+        )
         null -> Unit
     }
 }
@@ -667,8 +682,71 @@ private fun MoreSettingsCard(
 // bermasalah — konsultasi eksplisit dgn user sebelum dibuat, lihat riwayat v25/v26, dikerjakan v27). 0 logic
 // fstrim baru — cuma menjaga proses tetap hidup, jadwal periodik tetap lewat WorkManager
 // (Scheduler.apply(), 0 diubah).
+// Batch 1.4.29: KeepAliveBody dipecah jadi DUA halaman sheet (isi & kondisi identik): (1) panduan + tombol Info
+// Aplikasi/Autostart, (2) status baterai + sakelar penjaga + sakelar Recents. Dulu satu kolom dengan lipatan inline.
 @Composable
-private fun KeepAliveBody(
+private fun KeepAliveGuidePage(ctx: Context) {
+    Text(GUIDE_FOLD_LABEL, style = MaterialTheme.typography.titleSmall)
+    Text(
+        "Jadwal otomatis jalan di latar belakang, jadi HP tidak boleh mematikan LagFix. " +
+            "Yang paling berpengaruh:",
+        style = MaterialTheme.typography.bodySmall
+    )
+    Text(
+        "• Jangan geser LagFix dari daftar aplikasi terbaru (Recents). Di HP seperti " +
+            "Infinix/Tecno (XOS), menggesernya langsung mematikan proses LagFix. " +
+            "Untuk keluar cukup tekan Home.",
+        style = MaterialTheme.typography.bodySmall
+    )
+    Text(
+        "• Kunci LagFix di Recents kalau HP punya opsinya (biasanya tahan kartu aplikasi, " +
+            "lalu pilih Kunci). Ini melindungi dari \"Bersihkan semua\"; menggeser satu " +
+            "kartu tetap bisa mematikannya di sebagian HP.",
+        style = MaterialTheme.typography.bodySmall
+    )
+    Text(
+        "• Izinkan \"Autostart\" / \"Latar belakang\" di App Management atau Phone " +
+            "Master/Security App bawaan HP. Nama menu beda-beda tiap merek & versi.",
+        style = MaterialTheme.typography.bodySmall
+    )
+    Text(
+        "Tidak ada jaminan 100%: sistem HP tetap bisa mematikan aplikasi kapan saja.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    TextButton(
+        onClick = {
+            runCatching {
+                ctx.startExternal(
+                    Intent(
+                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.fromParts("package", ctx.packageName, null)
+                    )
+                )
+            }
+        },
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = FlushPadding,
+        shape = FlushShape
+    ) {
+        Text("Buka Info Aplikasi LagFix", Modifier.weight(1f))
+        Text("↗", Modifier.decorative())
+    }
+    // v105 (perintah user, konfigurasi_bypass_restricted_os.md bagian 3): menggantikan aturan
+    // lama v24/v49 "tak ada intent khusus merek" HANYA untuk Xiaomi/Samsung/Huawei (VendorSettings.kt).
+    TextButton(
+        onClick = { openVendorBatterySettings(ctx) },
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = FlushPadding,
+        shape = FlushShape
+    ) {
+        Text(AUTOSTART_ROW_LABEL, Modifier.weight(1f))
+        Text("↗", Modifier.decorative())
+    }
+}
+
+@Composable
+private fun KeepAliveSwitchPage(
     ui: UiState,
     ctx: Context,
     vm: MainViewModel,
@@ -676,16 +754,7 @@ private fun KeepAliveBody(
     onRequestNotificationPermission: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
-    // v79 (M5): bagian yang jarang dipakai dilipat; state tahan rotasi. Default tertutup.
-    var guideOpen by rememberSaveable { mutableStateOf(false) }
     var persistInfoOpen by rememberSaveable { mutableStateOf(false) } // v171: catatan layanan persisten
-    // v171: status baterai & pembatasan latar belakang DIPINDAH dari kartu Jadwal ke sini (isi & kondisi
-    // identik): semua yang menentukan "apakah jadwal benar-benar jalan" kini satu kartu.
-    // v22 (root cause laporan user: jadwal otomatis tak tercatat di beberapa HP — toggle
-    // sudah ON tapi OS/OEM (mis. XOS/MIUI/ColorOS) diam-diam membunuh job background kalau
-    // app tak dikecualikan dari optimasi baterai). v23 (laporan user: sblmnya tombol cuma
-    // LENYAP diam-diam stlh diizinkan — "tanpa kepastian"): sekarang ada baris konfirmasi
-    // checkmark sbg pengganti, bukan cuma menghilang tanpa jejak.
     if (ui.batteryUnrestricted) {
         Row(
             Modifier.fillMaxWidth(),
@@ -713,68 +782,7 @@ private fun KeepAliveBody(
     // v111 (kandidat (ii)): baris di atas hanya mengecek optimasi baterai; pembatasan latar belakang
     // (`isBackgroundRestricted`) dicek & ditampilkan terpisah supaya ✓ di atas tak jadi sinyal aman palsu.
     if (ui.backgroundRestricted) BackgroundRestrictedNotice(ctx)
-    SectionDivider() // v175: sekat antara status baterai/peringatan dan panduan
-    // v79 (M5): kartu "Agar jadwal tetap jalan" (v49) digabung ke sini sbg panduan yang bisa dilipat.
-    FoldHeader(GUIDE_FOLD_LABEL, guideOpen) { guideOpen = !guideOpen }
-    if (guideOpen) {
-        Text(
-            "Jadwal otomatis jalan di latar belakang, jadi HP tidak boleh mematikan LagFix. " +
-                "Yang paling berpengaruh:",
-            style = MaterialTheme.typography.bodySmall
-        )
-        Text(
-            "• Jangan geser LagFix dari daftar aplikasi terbaru (Recents). Di HP seperti " +
-                "Infinix/Tecno (XOS), menggesernya langsung mematikan proses LagFix. " +
-                "Untuk keluar cukup tekan Home.",
-            style = MaterialTheme.typography.bodySmall
-        )
-        Text(
-            "• Kunci LagFix di Recents kalau HP punya opsinya (biasanya tahan kartu aplikasi, " +
-                "lalu pilih Kunci). Ini melindungi dari \"Bersihkan semua\"; menggeser satu " +
-                "kartu tetap bisa mematikannya di sebagian HP.",
-            style = MaterialTheme.typography.bodySmall
-        )
-        Text(
-            "• Izinkan \"Autostart\" / \"Latar belakang\" di App Management atau Phone " +
-                "Master/Security App bawaan HP. Nama menu beda-beda tiap merek & versi.",
-            style = MaterialTheme.typography.bodySmall
-        )
-        Text(
-            "Tidak ada jaminan 100%: sistem HP tetap bisa mematikan aplikasi kapan saja.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        TextButton(
-            onClick = {
-                runCatching {
-                    ctx.startExternal(
-                        Intent(
-                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                            Uri.fromParts("package", ctx.packageName, null)
-                        )
-                    )
-                }
-            },
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = FlushPadding,
-            shape = FlushShape
-        ) {
-            Text("Buka Info Aplikasi LagFix", Modifier.weight(1f))
-            Text("↗", Modifier.decorative())
-        }
-        // v105 (perintah user, konfigurasi_bypass_restricted_os.md bagian 3): menggantikan aturan
-        // lama v24/v49 "tak ada intent khusus merek" HANYA untuk Xiaomi/Samsung/Huawei (VendorSettings.kt).
-        TextButton(
-            onClick = { openVendorBatterySettings(ctx) },
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = FlushPadding,
-            shape = FlushShape
-        ) {
-            Text(AUTOSTART_ROW_LABEL, Modifier.weight(1f))
-            Text("↗", Modifier.decorative())
-        }
-    }
-    SectionDivider() // v175: sekat antara panduan dan sakelar layanan persisten
+    SectionDivider() // v175: sekat antara status baterai/peringatan dan sakelar layanan persisten
     ToggleRow(
         "Jaga LagFix tetap hidup",
         ui.persistentServiceEnabled,
@@ -922,12 +930,9 @@ private fun BootTrimBody(ui: UiState, vm: MainViewModel) {
 // manager/OS pihak lain menampilkan folder baru) + tombol salin teks.
 // v79 (M5): Log Diagnostik (dilipat; daftar log baru dimuat saat dibuka) + Tautan jadi 1 kartu "Info & diagnostik".
 // v12: tautan dipindah dari tab Utama biar tab Utama cuma isi fitur utama (status/aksi/riwayat/pembaruan).
+// Batch 1.4.29: Info & diagnostik = DUA halaman sheet: (1) tautan + Tentang, (2) pembaca Log diagnostik langsung.
 @Composable
-private fun InfoBody(ctx: Context, onFeedback: (String) -> Unit, onAboutClick: () -> Unit) {
-    var logOpen by rememberSaveable { mutableStateOf(false) }
-    FoldHeader("Log diagnostik", logOpen) { logOpen = !logOpen }
-    if (logOpen) LogReaderCard(ctx = ctx, onFeedback = onFeedback)
-    SectionDivider()
+private fun InfoLinksPage(ctx: Context, onAboutClick: () -> Unit) {
     LinkRow("Lihat kode sumber") { openUrl(ctx, AppLinks.source) }
     SectionDivider()
     LinkRow("Laporkan masalah") { openUrl(ctx, AppLinks.newIssue) }

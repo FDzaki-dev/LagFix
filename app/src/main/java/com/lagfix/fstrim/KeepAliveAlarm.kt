@@ -100,7 +100,7 @@ class KeepAliveReceiver : BroadcastReceiver() {
         Log.i(
             KA_TAG,
             "LIFECYCLE keepAlive fired pid=${Process.myPid()} procAge=${procAge}ms toggleOn=$toggleOn " +
-                "deviceIdle=${pm?.isDeviceIdleMode} ignoringBatteryOpt=$ignoring"
+                "deviceIdle=${pm?.isDeviceIdleMode ?: "null"} ignoringBatteryOpt=${ignoring ?: "null"}"
         )
         if (!toggleOn) return
         runCatching { PersistentTrimService.ensureShowing(context, "keepalive-alarm") }

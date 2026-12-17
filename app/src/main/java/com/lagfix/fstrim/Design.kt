@@ -67,7 +67,6 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.node.DelegatableNode
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -451,7 +450,7 @@ internal fun fitFontScale(widthDp: Int, systemFontScale: Float): Float {
 internal object NoIndication : IndicationNodeFactory {
     override fun create(interactionSource: InteractionSource): DelegatableNode = object : Modifier.Node() {}
 
-    // CI run 210: `IndicationNodeFactory` mewajibkan `equals`/`hashCode` (abstrak). Objek tunggal = sama dengan dirinya.
+    // CI run 210: `IndicationNodeFactory` mewajibkan `equals`/`hashCode`; objek tunggal = sama dengan dirinya.
     override fun hashCode(): Int = NO_INDICATION_HASH
 
     override fun equals(other: Any?): Boolean = other === this
@@ -486,7 +485,7 @@ internal fun LagFixTheme(content: @Composable () -> Unit) {
         AppTheme.GLASS -> glassStatusColors
     }
     val density = LocalDensity.current
-    val widthDp = LocalConfiguration.current.screenWidthDp
+    val widthDp = windowWidthDp() // lint run 90: bukan Configuration.screenWidthDp
     val fittedDensity = remember(density.density, density.fontScale, widthDp) {
         Density(density.density, fitFontScale(widthDp, density.fontScale))
     }

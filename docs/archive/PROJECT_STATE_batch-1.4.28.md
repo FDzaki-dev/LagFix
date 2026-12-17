@@ -1,0 +1,6 @@
+## [RESUME POINT] Batch 1.4.28
+- FITUR/BUG: CI run 210 GAGAL di `:app:compileDebugKotlin`: `Design.kt:451` "Object 'NoIndication' is not abstract and does not implement abstract members: hashCode(), equals(other)". Akar: `IndicationNodeFactory` mewajibkan `equals`/`hashCode`. Perbaikan: `NoIndication` meng-override keduanya (`hashCode` = konstanta `NO_INDICATION_HASH`, `equals` = identitas). Satu berkas kode: `Design.kt`. Isi Batch 1.4.27 (tanpa riak, font dinamis + `FitText`, menu per sheet) TIDAK berubah; rincian + daftar "BELUM DIKERJAKAN": `docs/archive/PROJECT_STATE_batch-1.4.27.md`.
+- STATUS: PERBAIKAN DITULIS, BELUM TERBUKTI CI. Run 210 hanya melaporkan SATU galat kompilasi; galat lain di berkas yang sama/berikutnya baru terlihat sesudah ini lolos. NOT VERIFIED: kompilasi penuh (`LocalRippleConfiguration`, `ModalBottomSheet`, `Density(...)`, `FitText`), tes 444, lint, detekt, perangkat.
+- LANGKAH BERIKUTNYA: (a) DAILY UPDATE (ZIP `LagFix_v1.4.28.zip`); (b) CI: kompilasi, tes 444, lint 0, detekt 0; (c) lanjutkan daftar BELUM DIKERJAKAN di arsip 1.4.27 (`TabChrome.kt` label nav -> `FitText`, dst.) dan uji perangkat.
+- MUNDUR: kembalikan `Design.kt` ke `LagFix_v1.4.27.zip` (tetap tak kompilasi); RESUME POINT 1.4.27: `docs/archive/PROJECT_STATE_batch-1.4.27.md`.
+

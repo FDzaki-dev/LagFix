@@ -42,3 +42,49 @@ class FitScaleTest {
         assertTrue(nextFitScale(1f) < 1f)
     }
 }
+
+class MenuSheetPagingTest {
+
+    @Test
+    fun rowsPerPage_followsWindowHeightAndFontScale() {
+        val normal = rowsPerPage(800f, 1f)
+        assertTrue(normal in 3..12)
+        assertTrue(rowsPerPage(800f, 1.5f) <= normal)
+        assertTrue(rowsPerPage(1200f, 1f) >= normal)
+    }
+
+    @Test
+    fun rowsPerPage_isClampedToBounds() {
+        assertEquals(3, rowsPerPage(100f, 1f))
+        assertEquals(12, rowsPerPage(5000f, 1f))
+        assertEquals(rowsPerPage(800f, 1f), rowsPerPage(800f, 0.5f))
+    }
+
+    @Test
+    fun pageSlices_emptyListIsOneEmptyPage() {
+        val slices = pageSlices(0, 5, 10)
+        assertEquals(1, slices.size)
+        assertTrue(slices.single().isEmpty())
+    }
+
+    @Test
+    fun pageSlices_coverEveryRowExactlyOnceInOrder() {
+        val slices = pageSlices(30, 6, 10)
+        assertEquals(listOf(0 until 6, 6 until 16, 16 until 26, 26 until 30), slices)
+        assertEquals((0 until 30).toList(), slices.flatMap { it.toList() })
+    }
+
+    @Test
+    fun pageSlices_firstCapLargerThanTotalGivesSinglePage() {
+        assertEquals(listOf(0 until 3), pageSlices(3, 8, 10))
+    }
+
+    @Test
+    fun swipeTarget_movesOnePageBeyondThresholdAndClamps() {
+        assertEquals(2, swipeTarget(1, 4, -80f, 50f))
+        assertEquals(0, swipeTarget(1, 4, 80f, 50f))
+        assertEquals(1, swipeTarget(1, 4, -20f, 50f))
+        assertEquals(3, swipeTarget(3, 4, -80f, 50f))
+        assertEquals(0, swipeTarget(0, 4, 80f, 50f))
+    }
+}

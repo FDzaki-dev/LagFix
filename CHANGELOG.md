@@ -1,5 +1,12 @@
 # Changelog
 
+## Batch 1.4.29
+- Sheet menu kini berhalaman, bukan menjalar ke bawah: isi yang penuh dibagi per halaman yang bisa digeser lewat isi, handle (pil + titik halaman), atau ketuk titik. Tinggi sheet tetap, jadi tidak lagi melompat saat dibuka.
+- Riwayat: halaman 1 hasil terakhir + proses terbaru, lalu daftar proses per halaman (jumlah baris menyesuaikan tinggi layar dan ukuran font), lalu halaman Statistik. Jaga jadwal tetap jalan dan Info & diagnostik masing-masing dua halaman.
+- Perbaikan temuan CI run 90: panjang baris detekt, lint ConfigurationScreenWidthHeight (lebar jendela kini dari WindowInfo), dan teks null di log alarm jaga.
+- Berkas: `MenuSheet.kt`, `MainActivity.kt`, `Design.kt`, `KeepAliveAlarm.kt`, `FitScaleTest.kt`.
+- Belum dijalankan di CI dan belum dilihat di perangkat; sandbox tanpa `kotlinc`.
+
 ## Batch 1.4.28
 - Perbaikan CI run 210: build gagal kompilasi karena indikasi "tanpa riak" (`NoIndication`) belum mengimplementasikan `equals`/`hashCode` yang diwajibkan Compose. Ditambahkan; perilaku Batch 1.4.27 tak berubah.
 - Berkas: `Design.kt`.
