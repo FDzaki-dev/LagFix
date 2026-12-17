@@ -1,5 +1,11 @@
 # Changelog
 
+## Batch 1.4.34
+- Sheet menu bebas dari guliran vertikal: isi tiap halaman selalu muat, dan bila terlalu tinggi (font besar) otomatis mengecil rata, tidak lagi bergulir.
+- Tata letak sheet dirapikan: handle, judul dengan penanda halaman berbentuk pil, garis tipis, isi dengan jarak lebih lega, dan titik halaman di kaki sheet (titik aktif memanjang).
+- Berkas: `MenuSheet.kt`, `FitScaleTest.kt`.
+- Membawa Batch 1.4.30 dan 1.4.33 yang belum dilaporkan CI. Belum dijalankan di CI dan belum dilihat di perangkat; sandbox tanpa `kotlinc`.
+
 ## Batch 1.4.33
 - Tab Pembaruan kini langsung menampilkan hanya catatan update terkini ("Yang baru"), dengan tombol Update sekarang tepat di bawahnya. Tombol Lihat changelog dan tampilan seluruh changelog dihapus.
 - Membatalkan Batch 1.4.31 (changelog berhalaman) dan 1.4.32 (kartu Paket log di Pengaturan): keduanya salah tafsir perintah.

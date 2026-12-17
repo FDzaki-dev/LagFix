@@ -1,5 +1,6 @@
 package com.lagfix.fstrim
 
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -14,12 +15,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalTextStyle
@@ -35,11 +35,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
@@ -49,9 +52,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 /** Satu halaman isi sheet; dipecah per halaman supaya isi yang penuh digeser menyamping, bukan menjalar ke bawah. */
 internal typealias MenuPage = @Composable ColumnScope.() -> Unit
@@ -174,7 +179,7 @@ private const val MAX_ROWS_PER_PAGE = 12
 private val SWIPE_THRESHOLD = 48.dp
 private val DOT_TOUCH = 24.dp
 private val DOT_SIZE = 7.dp
-private val DOT_SIZE_ACTIVE = 10.dp
+private val DOT_WIDTH_ACTIVE = 20.dp
 
 /**
  * Banyak baris daftar (+ [LOG_ROW_DP] x skala font) yang muat dalam SATU halaman sheet pada jendela setinggi
@@ -210,9 +215,62 @@ internal fun swipeTarget(current: Int, count: Int, dragPx: Float, thresholdPx: F
     else -> current
 }
 
+/** Batas bawah skala [FitPage]: di bawah ini isi dipotong (hanya font/tampilan ekstrem); di atasnya SELALU utuh. */
+internal const val FIT_PAGE_MIN = 0.45f
+
 /**
- * Handle sheet = pil tarik (turun = tutup) + titik halaman. Geser handle ke kiri/kanan atau ketuk titik = ganti
- * halaman; geser isi halaman juga mengganti halaman (pager).
+ * Skala (<= 1) agar isi setinggi [natural] px muat tinggi [available] px tanpa menggulir. Tak pernah memperbesar;
+ * dibatasi [FIT_PAGE_MIN]. Murni.
+ */
+internal fun fitScale(natural: Int, available: Int): Float =
+    if (natural <= 0 || available <= 0 || natural <= available) {
+        1f
+    } else {
+        (available.toFloat() / natural).coerceIn(FIT_PAGE_MIN, 1f)
+    }
+
+private enum class FitSlot { Probe, Body }
+
+@Composable
+private fun PageColumn(content: MenuPage) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(LagSpacing.md)) { content() }
+}
+
+/**
+ * Batch 1.4.34 (perintah user: bebas dari scrolling): isi satu halaman SELALU muat tinggi halaman tanpa
+ * `verticalScroll`.
+ * Isi diukur dulu (slot `Probe`, tinggi bebas); bila lebih tinggi dari ruang yang ada, isi digambar lagi pada lebar
+ * `lebar / skala` lalu diperkecil seragam ([fitScale]) sehingga memenuhi lebar dan muat tinggi. Isi yang pas tak
+ * diubah (skala 1). Teks, sakelar, dan area sentuh ikut mengecil bersama; sentuhan tetap tepat (graphicsLayer).
+ */
+@Composable
+private fun FitPage(modifier: Modifier = Modifier, content: MenuPage) {
+    SubcomposeLayout(modifier.clipToBounds()) { constraints ->
+        val maxW = constraints.maxWidth
+        val maxH = constraints.maxHeight
+        val probe = subcompose(FitSlot.Probe) { PageColumn(content) }.map { it.measure(Constraints(maxWidth = maxW)) }
+        val scale = fitScale(probe.maxOfOrNull { it.height } ?: 0, maxH)
+        val placeables = if (scale >= 1f) {
+            probe
+        } else {
+            val innerW = (maxW / scale).roundToInt()
+            subcompose(FitSlot.Body) { PageColumn(content) }.map { it.measure(Constraints(maxWidth = innerW)) }
+        }
+        layout(maxW, maxH) {
+            placeables.forEach {
+                it.placeRelativeWithLayer(0, 0) {
+                    scaleX = scale
+                    scaleY = scale
+                    transformOrigin = TransformOrigin(0f, 0f)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Handle sheet = pil tarik (turun = tutup). Geser handle ke kiri/kanan = ganti halaman; geser isi halaman juga
+ * mengganti halaman (pager); titik halaman ada di kaki sheet ([PageDots]).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -236,13 +294,21 @@ private fun PagerHandle(state: PagerState, count: Int) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         BottomSheetDefaults.DragHandle()
-        if (count > 1) {
-            Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                repeat(count) { index ->
-                    PageDot(index, count, index == state.currentPage) {
-                        scope.launch { state.animateScrollToPage(index) }
-                    }
-                }
+    }
+}
+
+/** Titik halaman di kaki sheet: titik aktif memanjang jadi pil; ketuk titik = pindah halaman. */
+@Composable
+private fun PageDots(state: PagerState, count: Int) {
+    val scope = rememberCoroutineScope()
+    Row(
+        Modifier.fillMaxWidth().padding(bottom = LagSpacing.xs),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        repeat(count) { index ->
+            PageDot(index, count, index == state.currentPage) {
+                scope.launch { state.animateScrollToPage(index) }
             }
         }
     }
@@ -250,22 +316,36 @@ private fun PagerHandle(state: PagerState, count: Int) {
 
 @Composable
 private fun PageDot(index: Int, count: Int, active: Boolean, onSelect: () -> Unit) {
-    val color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+    val color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+    val dotWidth by animateDpAsState(if (active) DOT_WIDTH_ACTIVE else DOT_SIZE, label = "pageDot")
     Box(
         Modifier
-            .size(DOT_TOUCH)
+            .size(width = DOT_TOUCH + (dotWidth - DOT_SIZE), height = DOT_TOUCH)
             .semantics { contentDescription = "Halaman ${index + 1} dari $count" }
             .clickable(role = Role.Tab, onClick = onSelect),
         contentAlignment = Alignment.Center
     ) {
-        Box(Modifier.size(if (active) DOT_SIZE_ACTIVE else DOT_SIZE).background(color, CircleShape))
+        Box(Modifier.width(dotWidth).height(DOT_SIZE).background(color, CircleShape))
     }
+}
+
+/** Penanda "n / N" berbentuk pil tonal di kanan judul. */
+@Composable
+private fun PageCounter(current: Int, count: Int) {
+    Text(
+        "$current / $count",
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSecondaryContainer,
+        modifier = Modifier
+            .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape)
+            .padding(horizontal = LagSpacing.md, vertical = LagSpacing.xs)
+    )
 }
 
 /**
  * Sheet bawah untuk SATU kelompok menu, dibagi per halaman ([pages]). Tinggi TETAP ([SHEET_HEIGHT_FRACTION]) jadi tak
- * melompat. Pindah halaman: geser isi, geser handle, atau ketuk titik. Halaman yang terlalu tinggi (font sangat besar)
- * bergulir di dalam halamannya sebagai pengaman, bukan memanjangkan sheet. [onDismiss] = geser turun / ketuk luar.
+ * melompat. Susunan: handle, judul + penanda halaman, garis tipis, isi halaman ([FitPage], tanpa menggulir), titik
+ * halaman. Pindah halaman: geser isi, geser handle, atau ketuk titik. [onDismiss] = geser turun / ketuk luar.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -281,30 +361,29 @@ internal fun MenuSheet(title: String, onDismiss: () -> Unit, pages: List<MenuPag
     ) {
         Column(Modifier.fillMaxWidth().height(sheetHeight)) {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = LagSpacing.lg),
+                Modifier.fillMaxWidth().padding(horizontal = LagSpacing.lg).padding(bottom = LagSpacing.sm),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(LagSpacing.md)
             ) {
                 FitText(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                if (pages.size > 1) {
-                    Text(
-                        "${pager.currentPage + 1}/${pages.size}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                if (pages.size > 1) PageCounter(pager.currentPage + 1, pages.size)
             }
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = LagSpacing.lg)
+                    .height(1.dp)
+                    .background(MaterialTheme.colorScheme.outlineVariant)
+            )
             HorizontalPager(state = pager, modifier = Modifier.weight(1f).fillMaxWidth()) { index ->
-                val page = pages[index]
-                Column(
+                FitPage(
                     Modifier
                         .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
                         .padding(horizontal = LagSpacing.lg)
-                        .padding(top = LagSpacing.sm, bottom = LagSpacing.lg),
-                    verticalArrangement = Arrangement.spacedBy(LagSpacing.sm)
-                ) { page() }
+                        .padding(top = LagSpacing.md, bottom = LagSpacing.sm)
+                ) { pages[index]() }
             }
+            if (pages.size > 1) PageDots(pager, pages.size)
         }
     }
 }

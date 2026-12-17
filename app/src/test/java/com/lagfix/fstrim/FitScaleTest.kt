@@ -80,6 +80,26 @@ class MenuSheetPagingTest {
     }
 
     @Test
+    fun fitScale_isOneWhenContentFitsOrUnknown() {
+        assertEquals(1f, fitScale(500, 800), 0f)
+        assertEquals(1f, fitScale(800, 800), 0f)
+        assertEquals(1f, fitScale(0, 800), 0f)
+        assertEquals(1f, fitScale(500, 0), 0f)
+    }
+
+    @Test
+    fun fitScale_shrinksProportionallyAndNeverEnlarges() {
+        assertEquals(0.5f, fitScale(1000, 500), 1e-6f)
+        assertEquals(0.8f, fitScale(1000, 800), 1e-6f)
+        assertTrue(fitScale(1200, 800) < 1f)
+    }
+
+    @Test
+    fun fitScale_isClampedToFloor() {
+        assertEquals(FIT_PAGE_MIN, fitScale(10_000, 100), 0f)
+    }
+
+    @Test
     fun swipeTarget_movesOnePageBeyondThresholdAndClamps() {
         assertEquals(2, swipeTarget(1, 4, -80f, 50f))
         assertEquals(0, swipeTarget(1, 4, 80f, 50f))
