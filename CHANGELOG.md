@@ -1,5 +1,10 @@
 # Changelog
 
+## Batch 1.4.36
+- Sheet Info & diagnostik tidak lagi terpotong: isi dipecah per halaman (tautan, aksi + paket terakhir, penjelasan tombol, lalu daftar log per halaman); lipatan "Penjelasan tombol" dan tombol "Tampilkan semua" diganti halaman.
+- Berkas: `MainActivity.kt`.
+- Membawa Batch 1.4.35. Belum dijalankan di CI dan belum dilihat di perangkat; sandbox tanpa `kotlinc`.
+
 ## Batch 1.4.35
 - Tab Pengaturan, Utama, dan Pembaruan tidak lagi menggulir: isi selalu muat satu layar, dan bila terlalu tinggi (layar pendek atau font besar) otomatis mengecil rata.
 - Berkas: `TabChrome.kt`, `MenuSheet.kt`.

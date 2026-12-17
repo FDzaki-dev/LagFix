@@ -285,11 +285,6 @@ private fun HomeScreen(vm: MainViewModel) {
     }
 }
 
-// v98: batas tampil daftar (laporan user: Riwayat & daftar log terlalu panjang ke bawah). Data TIDAK dihapus/
-// diubah: Riwayat tetap maks 30 baris (Prefs) & daftar log tetap maks 50 file FIFO terbaru (CrashLogger.listLogs);
-// yang dibatasi hanya berapa baris yang langsung terlihat, sisanya lewat tombol "Tampilkan semua".
-private const val PREVIEW_COUNT = 5
-
 // v10: tab "Utama" — status Shizuku, aksi jalankan fstrim, Riwayat, Statistik. (Batch 1.3.7: Pembaruan + label
 // versi pindah ke tab Pembaruan.)
 @Composable
@@ -659,13 +654,11 @@ private fun MoreSettingsCard(
         SettingsSection.BOOT_TRIM -> MenuSheet("Rapikan saat HP dinyalakan", closeSheet) {
             BootTrimBody(ui = ui, vm = vm)
         }
-        SettingsSection.INFO -> MenuSheet(
-            "Info & diagnostik",
-            closeSheet,
-            listOf<MenuPage>(
-                { InfoLinksPage(ctx = ctx, onAboutClick = onAboutClick) },
-                { LogReaderCard(ctx = ctx, onFeedback = onFeedback) }
-            )
+        SettingsSection.INFO -> InfoDiagnosticSheet(
+            ctx = ctx,
+            onDismiss = closeSheet,
+            onAboutClick = onAboutClick,
+            onFeedback = onFeedback
         )
         null -> Unit
     }
@@ -948,19 +941,21 @@ private fun InfoLinksPage(ctx: Context, onAboutClick: () -> Unit) {
 // soal visibility saja). IO (query MediaStore + baca file) dijalankan di Dispatchers.IO, state
 // dialog/isi log yg sedang dibuka pakai rememberSaveable spy bertahan dari rotasi layar.
 @Composable
-private fun LogReaderCard(ctx: Context, onFeedback: (String) -> Unit) {
+private fun InfoDiagnosticSheet(
+    ctx: Context,
+    onDismiss: () -> Unit,
+    onAboutClick: () -> Unit,
+    onFeedback: (String) -> Unit
+) {
     var loading by remember { mutableStateOf(false) }
     var testing by remember { mutableStateOf(false) }
     // Batch 1.4.11: pengambilan paket berjalan di `SnapshotRunner` (tingkat proses): status & hasilnya selamat dari
     // Back/penghancuran Activity; UI hanya mengamati (sebelumnya `capturing` lokal + scope Compose = hasil terbuang).
-    val progress by SnapshotRunner.progress.collectAsState()
     val outcome by SnapshotRunner.outcome.collectAsState()
     // Batch 1.4.7: bagikan/salin temuan. Batch 1.4.10: nilai awal dibaca dari disk (`Prefs.lastPackage`) agar tombol
     // tetap ada sesudah app ditinggalkan (`LeaveGuard` menghapus task) atau Activity dibuat ulang.
     var lastPackage by remember { mutableStateOf<SnapshotSummary?>(Prefs(ctx).lastPackage) }
     var logs by remember { mutableStateOf<List<CrashLogger.LogFile>>(emptyList()) }
-    var showAllLogs by rememberSaveable { mutableStateOf(false) } // v98: daftar diringkas ke PREVIEW_COUNT
-    var explainOpen by rememberSaveable { mutableStateOf(false) } // v172: penjelasan tombol terlipat
     var loadError by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedName by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedContent by rememberSaveable { mutableStateOf<String?>(null) }
@@ -979,17 +974,40 @@ private fun LogReaderCard(ctx: Context, onFeedback: (String) -> Unit) {
         }
     }
     LaunchedEffect(Unit) { load() }
-
-    // v79 (M5): dirender di dalam kartu "Info & diagnostik" -> tanpa GlassCard/judul sendiri.
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(LagSpacing.sm)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(LagSpacing.lg)) {
-            TextButton(onClick = { load() }, contentPadding = FlushPadding, shape = FlushShape) {
-                Text(if (loading) "Memuat…" else "Muat ulang")
+    // v84 (perintah user: perluas catch logcat): 1 file ringkasan bukti tanpa adb/PC.
+    // Batch 1.4.11: hasil yg selesai saat layar ditinggalkan diumumkan SEKALI begitu sheet ini tampil lagi.
+    // Batch 1.4.36: efek ini di tingkat sheet (bukan di dalam halaman) agar tak jalan ganda saat halaman diukur ulang.
+    LaunchedEffect(outcome) {
+        val o = outcome
+        if (o != null && SnapshotRunner.claimAnnouncement(o)) {
+            val done = o.summary
+            if (done != null) {
+                lastPackage = done
+                onFeedback(done.feedback())
+                load()
+            } else {
+                onFeedback("Snapshot GAGAL: ${o.error ?: "error tidak diketahui"}")
             }
-            TextButton(
-                contentPadding = FlushPadding,
-                shape = FlushShape,
-                onClick = {
+        }
+    }
+
+    // Batch 1.4.36 (video user: sheet Info & diagnostik terpotong, isi tak pindah halaman): dulu SATU halaman
+    // (aksi + penjelasan terlipat + daftar log) lebih tinggi dari sheet -> terpotong/diperkecil. Kini dipecah per
+    // halaman seperti Riwayat: (1) tautan, (2) aksi + paket terakhir, (3) penjelasan tombol (kalimat tak diubah),
+    // (4+) daftar log dipecah per `rowsPerPage` (menggantikan "Tampilkan semua").
+    val rows = rowsPerPage(windowHeightDp(), LocalDensity.current.fontScale)
+    val pages = buildList<MenuPage> {
+        add { InfoLinksPage(ctx = ctx, onAboutClick = onAboutClick) }
+        add {
+            DiagActionsPage(
+                ctx = ctx,
+                loading = loading,
+                testing = testing,
+                lastPackage = lastPackage,
+                loadError = loadError,
+                noLogs = !loading && logs.isEmpty(),
+                onReload = { load() },
+                onTestWrite = {
                     testing = true
                     scope.launch(Dispatchers.IO) {
                         val result = CrashLogger.testWrite(ctx)
@@ -1004,161 +1022,33 @@ private fun LogReaderCard(ctx: Context, onFeedback: (String) -> Unit) {
                             }
                         }
                     }
-                }
-            ) { Text(if (testing) "Menguji…" else "Tes tulis log") }
-        }
-        // v84 (perintah user: perluas catch logcat): 1 file ringkasan bukti tanpa adb/PC.
-        // Batch 1.4.11: hasil yg selesai saat layar ditinggalkan diumumkan SEKALI begitu kartu ini tampil lagi.
-        LaunchedEffect(outcome) {
-            val o = outcome
-            if (o != null && SnapshotRunner.claimAnnouncement(o)) {
-                val done = o.summary
-                if (done != null) {
-                    lastPackage = done
-                    onFeedback(done.feedback())
-                    load()
-                } else {
-                    onFeedback("Snapshot GAGAL: ${o.error ?: "error tidak diketahui"}")
-                }
-            }
-        }
-        TextButton(
-            onClick = {
-                if (SnapshotRunner.start(ctx)) {
-                    onFeedback("Mengambil paket log, biasanya 1-2 menit. Hasil dan tombolnya muncul di sini.")
-                } else {
-                    onFeedback("Pengambilan paket log masih berjalan; lihat tahapnya di bawah tombol.")
-                }
-            },
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = FlushPadding,
-            shape = FlushShape
-        ) { Text(if (progress != null) "Mengambil…" else "Ambil paket log lengkap", Modifier.weight(1f)) }
-        progress?.let { p ->
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-            Text(snapshotProgressText(p.stage, p.startedAtMs), style = MaterialTheme.typography.bodySmall)
-        }
-        // Batch 1.4.7 (perintah user: logcat easy to use & actionable): sesudah paket jadi, temuan otomatis terlihat
-        // langsung di layar dan paket bisa dibagikan/ditempel tanpa membuka file manager.
-        lastPackage?.takeIf { it.rawName != null }?.let { pkg ->
-            // Batch 1.4.10: paket kini bertahan antar sesi, jadi nama berkasnya ditampilkan (tahu mana yg dibagikan).
-            Text(
-                "Paket terakhir: ${pkg.rawName.orEmpty()}", // orEmpty: detekt NullableToStringCall (run 73)
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            if (pkg.verdict.isNotEmpty()) {
-                val bad = pkg.verdict.contains("KRITIS")
-                Text(
-                    pkg.verdict,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (bad) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(LagSpacing.lg)) {
-                pkg.shareUri?.let { uri ->
-                    TextButton(
-                        contentPadding = FlushPadding,
-                        shape = FlushShape,
-                        onClick = {
-                            runCatching {
-                                val send = Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(Intent.EXTRA_STREAM, uri.toUri())
-                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                }
-                                val chooser = Intent.createChooser(send, "Kirim paket log")
-                                // Batch 1.4.10: `startExternal` (bukan `startActivity`): app sendiri membuka Activity
-                                // lain, jadi `LeaveGuard` tak menghapus task (1.4.7-1.4.9: dihapus = tombol hilang).
-                                ctx.startExternal(chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                            }.onFailure { onFeedback("Gagal membuka menu bagikan: ${it.message ?: "error"}") }
-                        }
-                    ) { Text("Bagikan paket") }
-                }
-                if (pkg.diagnosis.isNotEmpty()) {
-                    TextButton(
-                        contentPadding = FlushPadding,
-                        shape = FlushShape,
-                        onClick = {
-                            clipboard?.setPrimaryClip(ClipData.newPlainText("LagFix diagnosis", pkg.diagnosis))
-                            onFeedback("Temuan disalin ke clipboard.")
-                        }
-                    ) { Text("Salin temuan") }
-                }
-            }
-        }
-        // v172 (laporan user: hierarki membingungkan): dulu 3 paragraf penjelasan menyela deretan tombol
-        // (tombol, paragraf, tombol, paragraf). Kini aksi berkumpul di atas, penjelasan terlipat (kalimat tak diubah).
-        FoldHeader("Penjelasan tombol", explainOpen) { explainOpen = !explainOpen }
-        if (explainOpen) {
-            Text(
-                "Baca langsung dari dalam aplikasi — tidak bergantung file manager/folder Documents " +
-                    "yang mungkin tidak menampilkan file baru di sebagian HP.",
-                style = MaterialTheme.typography.bodySmall
-            )
-            Text(
-                "\"Tes tulis log\" langsung menulis 1 file percobaan — tanpa perlu toggle apa pun — " +
-                    "untuk memastikan penulisan file bisa berhasil di HP ini.",
-                style = MaterialTheme.typography.bodySmall
-            )
-            Text(
-                "Menyimpan SATU berkas teks mentah (tanpa zip) di Documents/LagFix, tidak tampil di daftar ini: " +
-                    "LagFix_paket_….txt. Isinya berurutan: diagnosis (temuan otomatis + aksi + bukti; BACA DULU), " +
-                    "meta dump, ringkasan status sistem — notifikasi, " +
-                    "servis, jadwal, baterai — dan alasan proses mati, jurnal diagnostik (frame metrics, " +
-                    "penangkap proses, dll.; jurnal juga bisa dibaca di daftar ini), lalu dump logcat tanpa " +
-                    "filter di bagian paling akhir (setelah baris \"=== logcat ===\"; hanya bagian TERBARU yang " +
-                    "muat ~24 MB). Kirim berkas itu. Setelah dump, buffer logcat diperbesar sementara (kembali " +
-                    "normal saat reboot) agar pengambilan berikutnya mencakup lebih lama — jadi tekan sekali " +
-                    "SEBELUM menguji, lalu sekali lagi sesudahnya. Bagian logcat butuh Shizuku siap.",
-                style = MaterialTheme.typography.bodySmall
-            )
-        }
-        when {
-            loadError != null -> Text(
-                "Error: ${loadError.orEmpty()}",
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodySmall
-            )
-            !loading && logs.isEmpty() -> Text(
-                "Belum ada file log ditemukan (baik di Documents/LagFix, Download/LagFix lama, " +
-                    "maupun cadangan internal app).",
-                style = MaterialTheme.typography.bodySmall
-            )
-        }
-        (if (showAllLogs) logs else logs.take(PREVIEW_COUNT)).forEach { log ->
-            TextButton(
-                onClick = {
-                    scope.launch(Dispatchers.IO) {
-                        val text = runCatching { log.readText() }.getOrElse { "(gagal baca: ${it.message ?: "null"})" }
-                        withContext(Dispatchers.Main) {
-                            selectedName = log.displayName
-                            selectedContent = text
-                        }
-                    }
                 },
-                modifier = Modifier.fillMaxWidth(),
-                contentPadding = FlushPadding,
-                shape = FlushShape
-            ) {
-                // Batch 1.3.0 (laporan user: nama log terbungkus 2 baris): nama ringkas (`logLabel`, tanpa awalan
-                // "LagFix_" dan ekstensi) dan sumber, masing-masing SATU baris.
-                Column(Modifier.weight(1f)) {
-                    FitText(logLabel(log.displayName), style = MaterialTheme.typography.bodySmall)
-                    FitText(
-                        log.source,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                onFeedback = onFeedback
+            )
+        }
+        add { DiagExplainPage() }
+        if (logs.isNotEmpty()) {
+            pageSlices(logs.size, (rows - DIAG_LOG_HEAD_ROWS).coerceAtLeast(2), rows).forEachIndexed { index, range ->
+                add {
+                    DiagLogPage(
+                        showHeading = index == 0,
+                        logs = logs.slice(range),
+                        onOpen = { log ->
+                            scope.launch(Dispatchers.IO) {
+                                val text = runCatching { log.readText() }
+                                    .getOrElse { "(gagal baca: ${it.message ?: "null"})" }
+                                withContext(Dispatchers.Main) {
+                                    selectedName = log.displayName
+                                    selectedContent = text
+                                }
+                            }
+                        }
                     )
                 }
             }
         }
-        if (logs.size > PREVIEW_COUNT) { // v98
-            TextButton(onClick = { showAllLogs = !showAllLogs }, modifier = Modifier.fillMaxWidth()) {
-                Text(if (showAllLogs) "Ringkas" else "Tampilkan semua (${logs.size})")
-            }
-        }
     }
+    MenuSheet(title = "Info & diagnostik", onDismiss = onDismiss, pages = pages)
 
     val currentLogContent = selectedContent
     if (currentLogContent != null) {
@@ -1185,6 +1075,165 @@ private fun LogReaderCard(ctx: Context, onFeedback: (String) -> Unit) {
                 )
             }
         )
+    }
+}
+
+// Batch 1.4.36: tinggi judul daftar log (halaman log pertama) dalam satuan baris `rowsPerPage`.
+private const val DIAG_LOG_HEAD_ROWS = 1
+
+// Halaman 2 sheet Info & diagnostik: aksi (muat ulang, tes tulis, ambil paket) + paket terakhir + pesan galat/kosong.
+@Composable
+private fun DiagActionsPage(
+    ctx: Context,
+    loading: Boolean,
+    testing: Boolean,
+    lastPackage: SnapshotSummary?,
+    loadError: String?,
+    noLogs: Boolean,
+    onReload: () -> Unit,
+    onTestWrite: () -> Unit,
+    onFeedback: (String) -> Unit
+) {
+    val progress by SnapshotRunner.progress.collectAsState()
+    val clipboard = remember { ctx.getSystemService(ClipboardManager::class.java) }
+    Row(horizontalArrangement = Arrangement.spacedBy(LagSpacing.lg)) {
+        TextButton(onClick = onReload, contentPadding = FlushPadding, shape = FlushShape) {
+            Text(if (loading) "Memuat…" else "Muat ulang")
+        }
+        TextButton(onClick = onTestWrite, contentPadding = FlushPadding, shape = FlushShape) {
+            Text(if (testing) "Menguji…" else "Tes tulis log")
+        }
+    }
+    TextButton(
+        onClick = {
+            if (SnapshotRunner.start(ctx)) {
+                onFeedback("Mengambil paket log, biasanya 1-2 menit. Hasil dan tombolnya muncul di sini.")
+            } else {
+                onFeedback("Pengambilan paket log masih berjalan; lihat tahapnya di bawah tombol.")
+            }
+        },
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = FlushPadding,
+        shape = FlushShape
+    ) { Text(if (progress != null) "Mengambil…" else "Ambil paket log lengkap", Modifier.weight(1f)) }
+    progress?.let { p ->
+        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        Text(snapshotProgressText(p.stage, p.startedAtMs), style = MaterialTheme.typography.bodySmall)
+    }
+    // Batch 1.4.7 (perintah user: logcat easy to use & actionable): sesudah paket jadi, temuan otomatis terlihat
+    // langsung di layar dan paket bisa dibagikan/ditempel tanpa membuka file manager.
+    lastPackage?.takeIf { it.rawName != null }?.let { pkg ->
+        // Batch 1.4.10: paket kini bertahan antar sesi, jadi nama berkasnya ditampilkan (tahu mana yg dibagikan).
+        Text(
+            "Paket terakhir: ${pkg.rawName.orEmpty()}", // orEmpty: detekt NullableToStringCall (run 73)
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (pkg.verdict.isNotEmpty()) {
+            val bad = pkg.verdict.contains("KRITIS")
+            Text(
+                pkg.verdict,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (bad) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(LagSpacing.lg)) {
+            pkg.shareUri?.let { uri ->
+                TextButton(
+                    contentPadding = FlushPadding,
+                    shape = FlushShape,
+                    onClick = {
+                        runCatching {
+                            val send = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_STREAM, uri.toUri())
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            val chooser = Intent.createChooser(send, "Kirim paket log")
+                            // Batch 1.4.10: `startExternal` (bukan `startActivity`): app sendiri membuka Activity
+                            // lain, jadi `LeaveGuard` tak menghapus task (1.4.7-1.4.9: dihapus = tombol hilang).
+                            ctx.startExternal(chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        }.onFailure { onFeedback("Gagal membuka menu bagikan: ${it.message ?: "error"}") }
+                    }
+                ) { Text("Bagikan paket") }
+            }
+            if (pkg.diagnosis.isNotEmpty()) {
+                TextButton(
+                    contentPadding = FlushPadding,
+                    shape = FlushShape,
+                    onClick = {
+                        clipboard?.setPrimaryClip(ClipData.newPlainText("LagFix diagnosis", pkg.diagnosis))
+                        onFeedback("Temuan disalin ke clipboard.")
+                    }
+                ) { Text("Salin temuan") }
+            }
+        }
+    }
+    when {
+        loadError != null -> Text(
+            "Error: ${loadError.orEmpty()}",
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodySmall
+        )
+        noLogs -> Text(
+            "Belum ada file log ditemukan (baik di Documents/LagFix, Download/LagFix lama, " +
+                "maupun cadangan internal app).",
+            style = MaterialTheme.typography.bodySmall
+        )
+    }
+}
+
+// Halaman 3: penjelasan tombol. v172: dulu lipatan di bawah deretan tombol; Batch 1.4.36: halaman sendiri
+// (selalu terbuka) agar tak mendorong isi halaman aksi keluar sheet. Kalimat tak diubah.
+@Composable
+private fun DiagExplainPage() {
+    Text("Penjelasan tombol", style = MaterialTheme.typography.titleSmall)
+    Text(
+        "Baca langsung dari dalam aplikasi — tidak bergantung file manager/folder Documents " +
+            "yang mungkin tidak menampilkan file baru di sebagian HP.",
+        style = MaterialTheme.typography.bodySmall
+    )
+    Text(
+        "\"Tes tulis log\" langsung menulis 1 file percobaan — tanpa perlu toggle apa pun — " +
+            "untuk memastikan penulisan file bisa berhasil di HP ini.",
+        style = MaterialTheme.typography.bodySmall
+    )
+    Text(
+        "Menyimpan SATU berkas teks mentah (tanpa zip) di Documents/LagFix, tidak tampil di daftar ini: " +
+            "LagFix_paket_….txt. Isinya berurutan: diagnosis (temuan otomatis + aksi + bukti; BACA DULU), " +
+            "meta dump, ringkasan status sistem — notifikasi, " +
+            "servis, jadwal, baterai — dan alasan proses mati, jurnal diagnostik (frame metrics, " +
+            "penangkap proses, dll.; jurnal juga bisa dibaca di daftar ini), lalu dump logcat tanpa " +
+            "filter di bagian paling akhir (setelah baris \"=== logcat ===\"; hanya bagian TERBARU yang " +
+            "muat ~24 MB). Kirim berkas itu. Setelah dump, buffer logcat diperbesar sementara (kembali " +
+            "normal saat reboot) agar pengambilan berikutnya mencakup lebih lama — jadi tekan sekali " +
+            "SEBELUM menguji, lalu sekali lagi sesudahnya. Bagian logcat butuh Shizuku siap.",
+        style = MaterialTheme.typography.bodySmall
+    )
+}
+
+// Halaman 4+: daftar log (v98: dulu diringkas 5 baris + "Tampilkan semua"; kini dipecah per halaman).
+@Composable
+private fun DiagLogPage(showHeading: Boolean, logs: List<CrashLogger.LogFile>, onOpen: (CrashLogger.LogFile) -> Unit) {
+    if (showHeading) Text("Daftar log", style = MaterialTheme.typography.titleSmall)
+    logs.forEach { log ->
+        TextButton(
+            onClick = { onOpen(log) },
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = FlushPadding,
+            shape = FlushShape
+        ) {
+            // Batch 1.3.0 (laporan user: nama log terbungkus 2 baris): nama ringkas (`logLabel`, tanpa awalan
+            // "LagFix_" dan ekstensi) dan sumber, masing-masing SATU baris.
+            Column(Modifier.weight(1f)) {
+                FitText(logLabel(log.displayName), style = MaterialTheme.typography.bodySmall)
+                FitText(
+                    log.source,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
     }
 }
 
