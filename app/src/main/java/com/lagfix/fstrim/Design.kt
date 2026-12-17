@@ -8,7 +8,10 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.IndicationNodeFactory
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,6 +34,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Switch
@@ -62,7 +66,10 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.node.DelegatableNode
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -71,6 +78,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
@@ -422,6 +430,29 @@ internal fun applyWindowBackground(activity: Activity, theme: AppTheme = readApp
 internal val LocalAppTheme = staticCompositionLocalOf { AppTheme.GLASS }
 internal val LocalAppThemeSetter = staticCompositionLocalOf<(AppTheme) -> Unit> { { _ -> } }
 
+/** Lebar layar acuan (dp) tempat teks Pengaturan/Beranda sudah terbukti muat (rekaman 720 px = 360 dp). */
+internal const val FIT_REFERENCE_WIDTH_DP = 360f
+
+/** Faktor terkecil skala font dasar pada layar sempit/dpi tinggi. */
+internal const val FIT_MIN_FACTOR = 0.75f
+
+/**
+ * Batch 1.4.27 (perintah user: bebas terbungkus/klip, dinamis mengikuti dpi): skala font efektif = skala sistem x
+ * (lebar layar dp / [FIT_REFERENCE_WIDTH_DP]) dibatasi [FIT_MIN_FACTOR]..1. DPI tinggi / ukuran tampilan besar
+ * = lebar dp kecil = font ikut mengecil secukupnya; layar lebih lebar dari acuan tidak membesarkan font. Lebar <= 0 =
+ * tak diketahui = skala sistem apa adanya. Murni.
+ */
+internal fun fitFontScale(widthDp: Int, systemFontScale: Float): Float {
+    if (widthDp <= 0) return systemFontScale
+    return systemFontScale * (widthDp / FIT_REFERENCE_WIDTH_DP).coerceIn(FIT_MIN_FACTOR, 1f)
+}
+
+/** Indikasi sentuh kosong: tanpa ripple/riak di komponen mana pun yang memakai `LocalIndication`. */
+internal object NoIndication : IndicationNodeFactory {
+    override fun create(interactionSource: InteractionSource): DelegatableNode = object : Modifier.Node() {}
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun LagFixTheme(content: @Composable () -> Unit) {
     val appCtx = LocalContext.current.applicationContext
@@ -447,7 +478,13 @@ internal fun LagFixTheme(content: @Composable () -> Unit) {
         AppTheme.EMBER -> emberStatusColors
         AppTheme.GLASS -> glassStatusColors
     }
+    val density = LocalDensity.current
+    val widthDp = LocalConfiguration.current.screenWidthDp
+    val fittedDensity = remember(density.density, density.fontScale, widthDp) {
+        Density(density.density, fitFontScale(widthDp, density.fontScale))
+    }
     CompositionLocalProvider(
+        LocalDensity provides fittedDensity,
         LocalAppTheme provides theme,
         LocalAppThemeSetter provides setTheme,
         LocalStatusColors provides statusColors,
@@ -485,7 +522,12 @@ internal fun LagFixTheme(content: @Composable () -> Unit) {
         ) {
             // Latar translusen -> tanpa Surface yang mengisi LocalContentColor; set eksplisit supaya Text
             // default tidak jatuh ke hitam (default LocalContentColor = Black).
-            CompositionLocalProvider(LocalContentColor provides scheme.onBackground) {
+            // Batch 1.4.27: tanpa riak sama sekali; harus di DALAM MaterialTheme (ia memasang ripple bawaan).
+            CompositionLocalProvider(
+                LocalContentColor provides scheme.onBackground,
+                LocalIndication provides NoIndication,
+                LocalRippleConfiguration provides null
+            ) {
                 val backdrop = when (theme) {
                     AppTheme.NEO -> Modifier.neoBackdrop()
                     AppTheme.FOREST -> Modifier.forestBackdrop()

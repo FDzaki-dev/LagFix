@@ -1,5 +1,12 @@
 # Changelog
 
+## Batch 1.4.27
+- Tanpa riak: efek ripple dimatikan di seluruh app (chip, tombol, baris, sakelar).
+- Teks tanpa elipsis/klip/terbungkus yang dinamis: ukuran font mengikuti lebar layar (dpi tinggi atau tampilan besar = font mengecil secukupnya), dan teks satu baris (chip jadwal, nama berkas log, judul menu) mengecil sendiri sampai muat.
+- Menu per sheet, bukan menjalar ke bawah: Jaga jadwal tetap jalan, Tampilan, Rapikan saat HP dinyalakan, Info & diagnostik, Atur jarak sendiri, dan Riwayat kini membuka sheet masing-masing.
+- Berkas: `Design.kt`, `MainActivity.kt`, `MenuSheet.kt`, `FitScaleTest.kt`.
+- Belum dijalankan di CI dan belum dilihat di perangkat; sandbox tanpa `kotlinc`. Label bilah navigasi dan tab Pembaruan belum disentuh.
+
 ## Batch 1.4.26
 - Baru: mekanisme anti-kill. Alarm jaga milik sistem (tahan proses dibunuh, tetap berbunyi di Doze/sleep) menghidupkan lagi layanan persisten dan notifikasinya; detak 15 menit, dan 3 detik sesudah LagFix digeser dari Recents.
 - Dimatikan bersama sakelar layanan persisten; tanpa wake lock dan tanpa loop di proses app. Tidak menjamin 100%: Force stop menghapus alarm.

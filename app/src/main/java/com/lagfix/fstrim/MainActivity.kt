@@ -336,12 +336,8 @@ private fun HistoryCard(ui: UiState) {
     val hasStats = remember(ui.log) { parseRunStats(ui.log).isNotEmpty() }
     GlassCard(Modifier.fillMaxWidth(), animateSize = true) { // v71 (M4): tinggi kartu halus saat isi berubah
         Column(Modifier.padding(FoldCardPadding)) {
-            CollapsibleSection(
-                title = "Riwayat",
-                expanded = open,
-                onToggle = { open = !open },
-                summary = historySummary(ui.log.size)
-            ) {
+            SheetMenuRow(title = "Riwayat", onClick = { open = true }, summary = historySummary(ui.log.size))
+            if (open) MenuSheet(title = "Riwayat", onDismiss = { open = false }) {
                 if (ui.lastRunMs == 0L) {
                     HistoryEmptyState() // v68 (M3): copy lama "Belum pernah dijalankan" + petunjuk aksi
                 } else {
@@ -458,11 +454,9 @@ private fun ScheduleCard(ui: UiState, vm: MainViewModel, onFeedback: (String) ->
                     if (presets.any { it.first * 60L == ui.intervalMinutes }) "" else ui.intervalMinutes.toString()
                 )
             }
-            var advancedOpen by rememberSaveable {
-                mutableStateOf(
-                    showAdvancedSchedule(ui.intervalMinutes, ui.radicalInterval, presets.map { it.first * 60L })
-                )
-            }
+            // Batch 1.4.27: "Atur jarak sendiri" = sheet (dulu lipatan inline, terbuka dari awal bila jarak kustom);
+            // sheet tak dibuka otomatis, jadi mulai tertutup. `showAdvancedSchedule` tinggal diuji (SettingsCopyTest).
+            var advancedOpen by rememberSaveable { mutableStateOf(false) }
             val customValue = customText.toLongOrNull()
             val minInterval = Scheduler.minIntervalMinutes(ui.radicalInterval)
             val customValid = customValue != null && customValue >= minInterval
@@ -486,7 +480,7 @@ private fun ScheduleCard(ui: UiState, vm: MainViewModel, onFeedback: (String) ->
                                 vm.setInterval(h * 60L)
                                 onFeedback("Jadwal diubah: tiap $label.")
                             },
-                            label = { Text(label, Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
+                            label = { FitText(label, Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -498,8 +492,8 @@ private fun ScheduleCard(ui: UiState, vm: MainViewModel, onFeedback: (String) ->
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            FoldHeader("Atur jarak sendiri", advancedOpen) { advancedOpen = !advancedOpen }
-            if (advancedOpen) {
+            SheetMenuRow(title = "Atur jarak sendiri", onClick = { advancedOpen = true })
+            if (advancedOpen) MenuSheet(title = "Atur jarak sendiri", onDismiss = { advancedOpen = false }) {
                 Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(LagSpacing.sm),
@@ -511,7 +505,9 @@ private fun ScheduleCard(ui: UiState, vm: MainViewModel, onFeedback: (String) ->
                         modifier = Modifier.weight(1f),
                         // v64: label dipersingkat + 1 baris (sebelumnya membungkus 2 baris & merusak notch outline
                         // di kolom setengah lebar).
-                        label = { Text("Kustom (menit)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        label = {
+                            Text("Kustom (menit)", maxLines = 1, softWrap = false, overflow = TextOverflow.Visible)
+                        },
                         singleLine = true,
                         isError = customText.isNotEmpty() && !customValid,
                         supportingText = {
@@ -609,46 +605,54 @@ private fun MoreSettingsCard(
         backgroundRestricted = ui.backgroundRestricted,
         guardOn = ui.persistentServiceEnabled
     )
+    // Batch 1.4.27 (perintah user: menu dikelompokkan per sheet, bukan menjalar ke bawah): tiap baris membuka
+    // SATU sheet berisi kelompoknya; isi (`KeepAliveBody`, `ThemePickerContent`, `BootTrimBody`, `InfoBody`)
+    // tak berubah.
     GlassCard(Modifier.fillMaxWidth(), animateSize = true) {
         Column(Modifier.padding(FoldCardPadding)) {
-            CollapsibleSection(
+            SheetMenuRow(
                 title = "Jaga jadwal tetap jalan",
-                expanded = openSection == SettingsSection.KEEP_ALIVE,
-                onToggle = { onToggle(SettingsSection.KEEP_ALIVE) },
+                onClick = { onToggle(SettingsSection.KEEP_ALIVE) },
                 summary = keepAlive.text,
                 needsAttention = keepAlive.needsAttention
-            ) {
-                KeepAliveBody(
-                    ui = ui,
-                    ctx = ctx,
-                    vm = vm,
-                    onFeedback = onFeedback,
-                    onRequestNotificationPermission = {
-                        notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    }
-                )
-            }
+            )
             SectionDivider()
-            CollapsibleSection(
+            SheetMenuRow(
                 title = "Tampilan",
-                expanded = openSection == SettingsSection.THEME,
-                onToggle = { onToggle(SettingsSection.THEME) },
+                onClick = { onToggle(SettingsSection.THEME) },
                 summary = LocalAppTheme.current.label
-            ) { ThemePickerContent() } // v142: pilih tema (Glass / Neo Burgundy dst.); v171: dipindah dari paling atas
+            )
             SectionDivider()
-            CollapsibleSection(
+            SheetMenuRow(
                 title = "Rapikan saat HP dinyalakan",
-                expanded = openSection == SettingsSection.BOOT_TRIM,
-                onToggle = { onToggle(SettingsSection.BOOT_TRIM) },
+                onClick = { onToggle(SettingsSection.BOOT_TRIM) },
                 summary = bootTrimSummary(shizukuReady, bootTrim.reading)
-            ) { BootTrimBody(ui = ui, vm = vm) }
+            )
             SectionDivider()
-            CollapsibleSection(
-                title = "Info & diagnostik",
-                expanded = openSection == SettingsSection.INFO,
-                onToggle = { onToggle(SettingsSection.INFO) }
-            ) { InfoBody(ctx = ctx, onFeedback = onFeedback, onAboutClick = onAboutClick) }
+            SheetMenuRow(title = "Info & diagnostik", onClick = { onToggle(SettingsSection.INFO) })
         }
+    }
+    val closeSheet = { openSection = null }
+    when (openSection) {
+        SettingsSection.KEEP_ALIVE -> MenuSheet("Jaga jadwal tetap jalan", closeSheet) {
+            KeepAliveBody(
+                ui = ui,
+                ctx = ctx,
+                vm = vm,
+                onFeedback = onFeedback,
+                onRequestNotificationPermission = {
+                    notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            )
+        }
+        SettingsSection.THEME -> MenuSheet("Tampilan", closeSheet) { ThemePickerContent() }
+        SettingsSection.BOOT_TRIM -> MenuSheet("Rapikan saat HP dinyalakan", closeSheet) {
+            BootTrimBody(ui = ui, vm = vm)
+        }
+        SettingsSection.INFO -> MenuSheet("Info & diagnostik", closeSheet) {
+            InfoBody(ctx = ctx, onFeedback = onFeedback, onAboutClick = onAboutClick)
+        }
+        null -> Unit
     }
 }
 
@@ -1135,18 +1139,11 @@ private fun LogReaderCard(ctx: Context, onFeedback: (String) -> Unit) {
                 // Batch 1.3.0 (laporan user: nama log terbungkus 2 baris): nama ringkas (`logLabel`, tanpa awalan
                 // "LagFix_" dan ekstensi) dan sumber, masing-masing SATU baris.
                 Column(Modifier.weight(1f)) {
-                    Text(
-                        logLabel(log.displayName),
-                        style = MaterialTheme.typography.bodySmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
+                    FitText(logLabel(log.displayName), style = MaterialTheme.typography.bodySmall)
+                    FitText(
                         log.source,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
