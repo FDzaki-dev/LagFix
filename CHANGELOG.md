@@ -1,5 +1,12 @@
 # Changelog
 
+## Batch 1.4.26
+- Baru: mekanisme anti-kill. Alarm jaga milik sistem (tahan proses dibunuh, tetap berbunyi di Doze/sleep) menghidupkan lagi layanan persisten dan notifikasinya; detak 15 menit, dan 3 detik sesudah LagFix digeser dari Recents.
+- Dimatikan bersama sakelar layanan persisten; tanpa wake lock dan tanpa loop di proses app. Tidak menjamin 100%: Force stop menghapus alarm.
+- Log mentah `LIFECYCLE keepAlive arm|fired|cancel` dan `onTaskRemoved` untuk bukti di perangkat.
+- Berkas: `KeepAliveAlarm.kt`, `PersistentTrimService.kt`, `AndroidManifest.xml`, `KeepAliveAlarmTest.kt`.
+- Belum dijalankan di CI dan belum dicoba di perangkat; sandbox tanpa `kotlinc`.
+
 ## Batch 1.4.25
 - Perbaikan CI run 207: tes `NeoThemeTest.fadeBy_scalesAlphaOnly` gagal karena toleransi alpha terlalu sempit (1e-4) untuk warna sRGB beralpha 8-bit (0,25 tersimpan 0,2510). Toleransi dilebarkan ke 1/255; kode aplikasi tidak berubah.
 - Berkas: `NeoThemeTest.kt`.

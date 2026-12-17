@@ -111,6 +111,10 @@ class PersistentTrimService : Service() {
                 "startForeground.exception=${result.exceptionOrNull() ?: "null"}"
         )
 
+        // Batch 1.4.26: pasang alarm jaga milik sistem SESUDAH startForeground() (aturan v35 utuh); bertahan walau
+        // proses dibunuh & berbunyi di Doze -> `KeepAliveReceiver` menghidupkan servis lagi. Gagal = dicatat mentah.
+        KeepAliveAlarm.arm(applicationContext, KEEPALIVE_HEARTBEAT_MS, "service-start")
+
         // v29 (0 berubah dari sisi DATA yang direkam, cuma dibaca SESUDAH startForeground() skrg):
         // kumpulkan BUKTI KONKRET langsung ke Download/LagFix/ — status areNotificationsEnabled(),
         // importance channel asli, & hasil startForeground() (sukses/exception apa). Channel itu
@@ -156,9 +160,16 @@ class PersistentTrimService : Service() {
         return START_STICKY
     }
 
-    // v49: TANPA override onTaskRemoved() — manifest tak set `stopWithTask="false"`, jadi sistem
-    // langsung menghentikan servis saat task dihapus & callback itu TIDAK dipanggil (dead code).
-    // Bukti stop dari sistem = onDestroy() di bawah TANPA baris "stop() dipanggil kode app" sebelumnya.
+    // Batch 1.4.26: task digeser dari Recents -> alarm jaga 3 dtk lagi. Bila ROM mematikan proses (alarm milik sistem
+    // tetap ada), `KeepAliveReceiver` menghidupkan servis & notifikasi lagi; bila proses selamat, ensureShowing no-op.
+    // Catatan v49 lama ("callback ini tak dipanggil") BELUM terbukti di perangkat; baris log di bawah = buktinya.
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        Log.i(TAG, "LIFECYCLE onTaskRemoved pid=${Process.myPid()} rootIntentNull=${rootIntent == null}")
+        KeepAliveAlarm.arm(applicationContext, KEEPALIVE_SWIPE_MS, "task-removed")
+        super.onTaskRemoved(rootIntent)
+    }
+
+    // v49: bukti stop dari sistem = onDestroy() di bawah TANPA baris "stop() dipanggil kode app" sebelumnya.
     override fun onDestroy() {
         destroyed = true
         Log.i(
@@ -386,6 +397,7 @@ class PersistentTrimService : Service() {
         fun stop(ctx: Context) {
             Log.i(TAG, "LIFECYCLE stop() dipanggil dari kode app pid=${Process.myPid()}")
             val app = ctx.applicationContext
+            KeepAliveAlarm.cancel(app) // Batch 1.4.26: toggle OFF = rantai alarm jaga berhenti
             app.stopService(Intent(app, PersistentTrimService::class.java))
             // v186 (audit statis atas repost v185, BELUM teramati di perangkat): notifikasi hasil `notify()` milik
             // instans servis yg sudah mati tak dibatalkan `onDestroy()` (tak pernah jalan utk servis yg tak hidup);

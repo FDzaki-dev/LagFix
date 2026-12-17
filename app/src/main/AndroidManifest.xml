@@ -10,6 +10,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Batch 1.4.26 (alarm jaga anti-kill): alarm tepat saat-idle utk menghidupkan lagi servis persisten. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
 
     <queries>
         <package android:name="moe.shizuku.privileged.api" />
@@ -102,6 +105,11 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Keeps app process alive so the user-enabled periodic maintenance schedule keeps running on OEMs that aggressively kill background apps" />
         </service>
+
+        <!-- Batch 1.4.26: dipanggil hanya oleh AlarmManager lewat PendingIntent eksplisit milik app sendiri. -->
+        <receiver
+            android:name=".KeepAliveReceiver"
+            android:exported="false" />
 
         <receiver
             android:name=".BootReceiver"
