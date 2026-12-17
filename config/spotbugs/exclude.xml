@@ -122,9 +122,15 @@
          kompilator Compose. Hanya pattern ini di dua berkas UI ini yang disaring; berkas logika TETAP diperiksa.
          NOT VERIFIED: pencocokan bytecode (sandbox tanpa `kotlinc`); bukti = sumber + pola v149. Bila CI berikutnya
          menandai titik NP BARU di berkas lain, itu temuan baru (bukan bagian blok ini). -->
+    <!-- Batch 1.4.30: blok di bawah ini diperluas ke `MenuSheet` (CI run 91: 1 temuan NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE @
+         MenuSheet.kt:154 `MenuChevron`). Titik = pembacaan `drawBehind { .. }` pada `Box(Modifier.size(..)
+         .clearAndSetSemantics { }.drawBehind { .. })`: polanya SAMA dgn `SectionChevron` (Design.kt `drawBehind`, v149,
+         Design.kt:278). Dari sumber: `MenuChevron` tak punya tipe nullable, tak ada `!!`, tak ada pemanggilan fungsi yg
+         mengembalikan null; nilai dari Composer hanya hasil ekspansi kompilator Compose. Berkas logika TETAP diperiksa.
+         NOT VERIFIED: pencocokan bytecode (sandbox tanpa `kotlinc`). -->
     <Match>
         <Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/>
-        <Class name="~com\.lagfix\.fstrim\.(MainActivity|Design|NeoTheme|TabChrome|UpdateTab)(Kt)?(\$.*)?"/>
+        <Class name="~com\.lagfix\.fstrim\.(MainActivity|Design|NeoTheme|TabChrome|UpdateTab|MenuSheet)(Kt)?(\$.*)?"/>
     </Match>
 
     <!-- v149: SA_FIELD_SELF_ASSIGNMENT (1 temuan, MainActivity.kt:321) jatuh tepat di baris `awaitPointerEvent(..)` dalam

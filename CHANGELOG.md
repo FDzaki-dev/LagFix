@@ -1,5 +1,12 @@
 # Changelog
 
+## Batch 1.4.30
+- Laporan CI run 91 (Batch 1.4.29): build, 450 tes, ArchUnit, detekt, detekt typed LULUS; lint tanpa error (dua hint versi library, sengaja tak disentuh).
+- Label bilah navigasi kini mengecil sendiri sampai muat lebar item (dulu terpotong di layar sempit atau font besar).
+- SpotBugs: satu temuan pada panah menu (`MenuSheet.kt`) ditriase sebagai noise kompilator Compose, sama dengan panah seksi; filter diperluas ke berkas itu.
+- Berkas: `TabChrome.kt`, `config/spotbugs/exclude.xml`.
+- Belum dijalankan di CI dan belum dilihat di perangkat; sandbox tanpa `kotlinc`.
+
 ## Batch 1.4.29
 - Sheet menu kini berhalaman, bukan menjalar ke bawah: isi yang penuh dibagi per halaman yang bisa digeser lewat isi, handle (pil + titik halaman), atau ketuk titik. Tinggi sheet tetap, jadi tidak lagi melompat saat dibuka.
 - Riwayat: halaman 1 hasil terakhir + proses terbaru, lalu daftar proses per halaman (jumlah baris menyesuaikan tinggi layar dan ukuran font), lalu halaman Statistik. Jaga jadwal tetap jalan dan Info & diagnostik masing-masing dua halaman.

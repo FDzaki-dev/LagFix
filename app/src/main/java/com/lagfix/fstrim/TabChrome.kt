@@ -35,7 +35,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBarDefaults
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -60,7 +59,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
@@ -454,7 +452,10 @@ private fun RowScope.LagNavItem(
     }
 }
 
-/** Satu wajah item (ikon di atas label satu baris `labelSmall`) berwarna [color]; ukuran sama utk kedua salinan. */
+/**
+ * Satu wajah item (ikon di atas label satu baris `labelSmall`) berwarna [color]; ukuran sama utk kedua salinan.
+ * Batch 1.4.30: label = [FitText] (mengecil sampai muat lebar item; dulu `Clip` memotong label di dpi/font besar).
+ */
 @Composable
 private fun NavItemFace(color: Color, label: String, modifier: Modifier, icon: @Composable () -> Unit) {
     Column(
@@ -463,12 +464,6 @@ private fun NavItemFace(color: Color, label: String, modifier: Modifier, icon: @
         verticalArrangement = Arrangement.Center
     ) {
         CompositionLocalProvider(LocalContentColor provides color, content = icon)
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = color,
-            maxLines = 1,
-            overflow = TextOverflow.Clip
-        )
+        FitText(text = label, style = MaterialTheme.typography.labelSmall, color = color)
     }
 }
