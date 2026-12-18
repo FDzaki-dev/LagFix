@@ -1,5 +1,6 @@
 package com.lagfix.fstrim
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.text.lerp
@@ -13,7 +14,7 @@ import kotlin.math.pow
 import kotlin.math.sqrt
 
 // Batch 1.4.56: tema Aurora Borealis (adopsi penuh aurora-borealis-dark-theme-config.txt): token persis, kontras teks,
-// relief 3D, geometri latar/kartu.
+// relief 3D, geometri latar/kartu. Batch 1.4.58: ornamen statis fase 1 (bintang, kisi, siku HUD, strip aksen).
 class AuroraThemeTest {
     private fun channel(v: Float): Double = if (v <= 0.03928f) v / 12.92 else ((v + 0.055) / 1.055).pow(2.4)
 
@@ -218,5 +219,89 @@ class AuroraThemeTest {
         val tinted = curtain.compositeOver(AuroraPalette.Elevated)
         assertTrue(contrast(AuroraPalette.TextPrimary, tinted) >= 4.5)
         assertTrue(contrast(AuroraPalette.TextSecondary, tinted) >= 4.5)
+    }
+
+    @Test
+    fun lattice_followsTileCentersAndStaysInsideCanvas() {
+        // 100 x 100, langkah 22, mulai (11, 11): x/y = 11, 33, 55, 77, 99 -> 25 titik urut baris.
+        val dots = AuroraGeometry.lattice(100f, 100f, 22f, 11f, 11f)
+        assertEquals(25, dots.size)
+        assertEquals(Offset(11f, 11f), dots.first())
+        assertEquals(Offset(33f, 11f), dots[1])
+        assertEquals(Offset(99f, 99f), dots.last())
+        assertTrue(dots.all { it.x in 0f..100f && it.y in 0f..100f })
+        assertTrue(AuroraGeometry.lattice(100f, 100f, 0f, 0f, 0f).isEmpty())
+        assertTrue(AuroraGeometry.lattice(100f, 100f, -22f, 0f, 0f).isEmpty())
+        assertTrue(AuroraGeometry.lattice(100f, 100f, 22f, 100f, 100f).isEmpty())
+    }
+
+    @Test
+    fun gridLines_areVerticalThenHorizontalPairsWithoutEdgeLine() {
+        // 100 x 100, langkah 44: garis di 44 dan 88 -> 2 tegak + 2 mendatar = 4 garis = 8 titik.
+        val lines = AuroraGeometry.gridLines(100f, 100f, 44f)
+        assertEquals(8, lines.size)
+        assertEquals(listOf(Offset(44f, 0f), Offset(44f, 100f)), lines.subList(0, 2))
+        assertEquals(listOf(Offset(88f, 0f), Offset(88f, 100f)), lines.subList(2, 4))
+        assertEquals(listOf(Offset(0f, 44f), Offset(100f, 44f)), lines.subList(4, 6))
+        assertEquals(listOf(Offset(0f, 88f), Offset(100f, 88f)), lines.subList(6, 8))
+        assertTrue(AuroraGeometry.gridLines(100f, 100f, 0f).isEmpty())
+    }
+
+    @Test
+    fun starfieldAndGrid_matchSpecDimensions() {
+        val g = AuroraGeometry
+        assertEquals(22f, g.MICRO_STAR_STEP_DP, 0f)
+        assertEquals(58f, g.CYAN_STAR_STEP_DP, 0f)
+        assertEquals(44f, g.GRID_STEP_DP, 0f)
+        // Titik radial-gradient berpusat di tengah ubin: 22 -> 11; 58 -> 29, digeser background-position 11, 17.
+        assertEquals(g.MICRO_STAR_STEP_DP / 2f, g.MICRO_STAR_ORIGIN_DP, 0f)
+        assertEquals(g.CYAN_STAR_STEP_DP / 2f + 11f, g.CYAN_STAR_ORIGIN_X_DP, 0f)
+        assertEquals(g.CYAN_STAR_STEP_DP / 2f + 17f, g.CYAN_STAR_ORIGIN_Y_DP, 0f)
+        assertEquals(0.11f, g.MICRO_STAR_ALPHA, 0f)
+        assertEquals(0.15f, g.CYAN_STAR_ALPHA, 0f)
+        assertEquals(0.36f, g.GRID_ALPHA, 0f)
+        // Warna lapisan = token spesifikasi persis (rgba(230,241,255) = text-primary, rgba(30,41,59) = border-subtle).
+        assertEquals(Color(230, 241, 255), AuroraPalette.TextPrimary)
+        assertEquals(Color(30, 41, 59), AuroraPalette.BorderSubtle)
+        assertEquals(Color(0, 217, 245), AuroraPalette.Cyan)
+    }
+
+    @Test
+    fun backdropPatterns_keepTextReadableOnCanvas() {
+        // Teks di luar kartu (judul, keterangan, label bilah) bisa jatuh tepat di titik bintang / garis kisi terkuat.
+        val patterns = listOf(
+            AuroraPalette.TextPrimary.copy(alpha = AuroraGeometry.MICRO_STAR_ALPHA),
+            AuroraPalette.Cyan.copy(alpha = AuroraGeometry.CYAN_STAR_ALPHA),
+            AuroraPalette.BorderSubtle.copy(alpha = AuroraGeometry.GRID_ALPHA)
+        )
+        for (pattern in patterns) {
+            val canvas = pattern.compositeOver(AuroraPalette.Primary)
+            assertTrue(contrast(AuroraPalette.TextPrimary, canvas) >= 4.5)
+            assertTrue(contrast(AuroraPalette.TextSecondary, canvas) >= 4.5)
+        }
+    }
+
+    @Test
+    fun bracketPoints_formTwoCornersInsideCardPadding() {
+        val points = AuroraGeometry.bracketPoints(300f, 200f, 6f, 8f)
+        assertEquals(6, points.size)
+        // Kiri-atas: ujung tegak, sudut, ujung mendatar.
+        assertEquals(listOf(Offset(6f, 14f), Offset(6f, 6f), Offset(14f, 6f)), points.subList(0, 3))
+        // Kanan-bawah: simetris terhadap pusat kartu.
+        assertEquals(listOf(Offset(294f, 186f), Offset(294f, 194f), Offset(286f, 194f)), points.subList(3, 6))
+        assertTrue(points.all { it.x in 0f..300f && it.y in 0f..200f })
+    }
+
+    @Test
+    fun cardOrnaments_stayInsideCardPadding() {
+        val g = AuroraGeometry
+        val padding = LagSpacing.lg.value // padding isi kiri/kanan/bawah terkecil = 16 dp
+        // Ujung luar siku (inset + lengan) harus menyisakan >= 2 dp sebelum teks mulai.
+        assertTrue(g.BRACKET_INSET_DP + g.BRACKET_ARM_DP <= padding - 2f)
+        assertTrue(g.BRACKET_STROKE_DP <= g.BRACKET_INSET_DP)
+        // Strip puncak 2 dp harus muat di padding atas terkecil (baris lipat: 4 dp).
+        assertTrue(g.STRIP_DP <= 4f)
+        // Siku dan strip tak pernah di bawah teks, jadi tak terikat alpha 0,20; tetap di bawah penuh.
+        assertTrue(g.BRACKET_ALPHA in 0f..1f && g.STRIP_ALPHA in 0f..1f)
     }
 }

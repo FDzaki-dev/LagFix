@@ -25,6 +25,10 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PointMode
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -40,6 +44,11 @@ import kotlin.math.sqrt
 // Batch 1.4.56: tema ke-8 "Aurora Borealis" (DARK ONLY), adopsi penuh `aurora-borealis-dark-theme-config.txt` dalam
 // SATU fase. Token bagian 2 dipakai PERSIS di `AuroraPalette` (dijaga AuroraThemeTest.auroraTokens_matchSpecExactly);
 // nilai turunan (BUKAN token) hanya di tempat token spesifikasi tak memenuhi kontras teks 4,5 dan diberi nama sendiri.
+//
+// Batch 1.4.58 (upgrade bertahap, FASE 1 dari `aurora-borealis-dark-theme-config-v3.txt` = ornamen STATIS bagian 3):
+// kanvas ditambah bintang mikro 22 dp + bintang sian 58 dp + kisi topografi 44 dp (3A; dibake sekali bersama latar),
+// kartu ditambah siku HUD 10 dp kiri-atas/kanan-bawah (3C) dan strip aksen 2 dp di puncak (3D). Siklus 4 fase warna
+// berkala (bagian 2B/4B) BELUM ada: fase 2. Warna gelombang tetap emerald -> cyan -> violet sampai fase itu.
 //
 // Pemetaan spesifikasi -> Compose:
 // - tangga permukaan bg-void < bg-primary < bg-secondary < bg-elevated (< bg-hover) = tangga luminansi 4 tingkat mesin
@@ -237,8 +246,9 @@ internal val auroraTypography = auroraBaseTypography.copy(
 )
 
 /**
- * Geometri latar & kartu Aurora: fungsi murni (tanpa Compose) supaya bisa diuji unit. Ornamen kartu hanya di tepi atas
- * (di dalam padding isi) dan alpha <= 0,20, jadi tak pernah menurunkan kontras teks di bawah 4,5.
+ * Geometri latar & kartu Aurora: fungsi murni (tanpa Compose) supaya bisa diuji unit. Ornamen kartu yang bisa berada di
+ * bawah teks (tirai atas) beralpha <= 0,20; strip 2 dp dan siku HUD hanya di margin padding isi (tak pernah di bawah
+ * teks), jadi kontras teks tetap >= 4,5.
  */
 internal object AuroraGeometry {
     // Ambient sky glow (bagian 3): `circle at X% Y%, rgba(..., A), transparent N%`.
@@ -256,10 +266,31 @@ internal object AuroraGeometry {
     const val CURTAIN_MAX_DP = 10f
     const val CURTAIN_FRACTION = 0.25f
 
-    /** Kilau gelombang aurora 1 dp di sisi atas kartu, dan garis tepi bilah bawah. */
-    const val SHEEN_ALPHA = 0.55f
+    /** Strip aksen gelombang aurora 2 dp di puncak kartu (3D; padding atas terkecil 4 dp), dan tepi bilah bawah. */
+    const val STRIP_DP = 2f
+    const val STRIP_ALPHA = 0.85f
     const val FRAME_ALPHA = 0.85f
     const val EDGE_ALPHA = 0.55f
+
+    // Latar statis (3A/4A), satuan dp: radial-gradient `color Npx` = titik berjari-jari N, berpusat di tengah ubin
+    // (22 -> 11, 58 -> 29 + `background-position` 11,17); kisi = garis 1 px di tepi ubin 44.
+    const val MICRO_STAR_STEP_DP = 22f
+    const val MICRO_STAR_ORIGIN_DP = 11f
+    const val MICRO_STAR_DIAMETER_DP = 2f
+    const val MICRO_STAR_ALPHA = 0.11f
+    const val CYAN_STAR_STEP_DP = 58f
+    const val CYAN_STAR_ORIGIN_X_DP = 40f
+    const val CYAN_STAR_ORIGIN_Y_DP = 46f
+    const val CYAN_STAR_DIAMETER_DP = 2.4f
+    const val CYAN_STAR_ALPHA = 0.15f
+    const val GRID_STEP_DP = 44f
+    const val GRID_ALPHA = 0.36f
+
+    /** Siku HUD (3C): garis 2 dp, tepi luar 5 dp dari tepi kartu, lengan sampai 14 dp (padding isi >= 16 dp). */
+    const val BRACKET_INSET_DP = 5f
+    const val BRACKET_ARM_DP = 9f
+    const val BRACKET_STROKE_DP = 2f
+    const val BRACKET_ALPHA = 0.75f
 
     /** Latar bake setengah resolusi (gradien mulus, aman di-upscale). */
     const val BAKE_SCALE = 0.5f
@@ -276,21 +307,106 @@ internal object AuroraGeometry {
 
     /** Kedalaman tirai (px): [maxPx], tapi tak lebih dari [CURTAIN_FRACTION] tinggi kartu (kartu pendek). */
     fun curtainDepth(height: Float, maxPx: Float): Float = minOf(maxPx, height * CURTAIN_FRACTION).coerceAtLeast(0f)
+
+    /** Titik kisi tiap [step] px mulai ([ox], [oy]) pada kanvas [w] x [h], urut baris; kosong bila [step] <= 0. */
+    fun lattice(w: Float, h: Float, step: Float, ox: Float, oy: Float): List<Offset> {
+        if (step <= 0f) return emptyList()
+        val points = ArrayList<Offset>()
+        var y = oy
+        while (y < h) {
+            var x = ox
+            while (x < w) {
+                points += Offset(x, y)
+                x += step
+            }
+            y += step
+        }
+        return points
+    }
+
+    /** Garis kisi tiap [step] px (tanpa tepi 0): semua garis tegak dulu, lalu mendatar; pasangan titik = satu garis. */
+    fun gridLines(w: Float, h: Float, step: Float): List<Offset> {
+        if (step <= 0f) return emptyList()
+        val lines = ArrayList<Offset>()
+        var x = step
+        while (x < w) {
+            lines += Offset(x, 0f)
+            lines += Offset(x, h)
+            x += step
+        }
+        var y = step
+        while (y < h) {
+            lines += Offset(0f, y)
+            lines += Offset(w, y)
+            y += step
+        }
+        return lines
+    }
+
+    /**
+     * Dua siku HUD sebagai 6 titik garis-tengah (tiga per siku: ujung lengan tegak, sudut, ujung lengan mendatar):
+     * kiri-atas lalu kanan-bawah. [edge] = jarak sudut ke tepi kartu, [length] = panjang lengan dari sudut.
+     */
+    fun bracketPoints(w: Float, h: Float, edge: Float, length: Float): List<Offset> = listOf(
+        Offset(edge, edge + length), Offset(edge, edge), Offset(edge + length, edge),
+        Offset(w - edge, h - edge - length), Offset(w - edge, h - edge), Offset(w - edge - length, h - edge)
+    )
 }
 
-/** Penggambar latar Aurora Borealis: kanvas bg-primary -> bg-void + ambient sky glow emerald (kiri-atas) & violet. */
+/**
+ * Penggambar latar Aurora Borealis: kanvas bg-primary -> bg-void, kisi topografi + bintang mikro + bintang sian
+ * (statis, satu `drawPoints` per lapis), lalu ambient sky glow emerald (kiri-atas) & violet. [px] = piksel bake per dp.
+ */
 internal object AuroraPainter {
-    fun backdrop(s: DrawScope) = with(s) {
+    fun backdrop(s: DrawScope, px: Float) = with(s) {
         val g = AuroraGeometry
         drawRect(
             brush = Brush.verticalGradient(listOf(AuroraPalette.Primary, AuroraPalette.Primary, AuroraPalette.Void))
         )
+        drawTopography(px)
+        drawStars(px)
         val emerald = Offset(size.width * g.SKY_EMERALD_X, size.height * g.SKY_EMERALD_Y)
         val emeraldReach = g.glowRadius(size.width, size.height, emerald.x, emerald.y, g.SKY_EMERALD_STOP)
         drawSkyGlow(AuroraPalette.Emerald, g.SKY_EMERALD_ALPHA, emerald, emeraldReach)
         val violet = Offset(size.width * g.SKY_VIOLET_X, size.height * g.SKY_VIOLET_Y)
         val violetReach = g.glowRadius(size.width, size.height, violet.x, violet.y, g.SKY_VIOLET_STOP)
         drawSkyGlow(AuroraPalette.Violet, g.SKY_VIOLET_ALPHA, violet, violetReach)
+    }
+
+    /** Kisi topografi: garis 1 dp border-subtle (alpha 0,36) tiap 44 dp, SATU `drawPoints`. */
+    private fun DrawScope.drawTopography(px: Float) {
+        val g = AuroraGeometry
+        drawPoints(
+            points = g.gridLines(size.width, size.height, g.GRID_STEP_DP * px),
+            pointMode = PointMode.Lines,
+            color = AuroraPalette.BorderSubtle.copy(alpha = g.GRID_ALPHA),
+            strokeWidth = px
+        )
+    }
+
+    /** Bintang mikro (text-primary, 22 dp) dan bintang sian (aurora-cyan, 58 dp): dua `drawPoints` titik bulat. */
+    private fun DrawScope.drawStars(px: Float) {
+        val g = AuroraGeometry
+        drawPoints(
+            points = g.lattice(
+                size.width, size.height, g.MICRO_STAR_STEP_DP * px,
+                g.MICRO_STAR_ORIGIN_DP * px, g.MICRO_STAR_ORIGIN_DP * px
+            ),
+            pointMode = PointMode.Points,
+            color = AuroraPalette.TextPrimary.copy(alpha = g.MICRO_STAR_ALPHA),
+            strokeWidth = g.MICRO_STAR_DIAMETER_DP * px,
+            cap = StrokeCap.Round
+        )
+        drawPoints(
+            points = g.lattice(
+                size.width, size.height, g.CYAN_STAR_STEP_DP * px,
+                g.CYAN_STAR_ORIGIN_X_DP * px, g.CYAN_STAR_ORIGIN_Y_DP * px
+            ),
+            pointMode = PointMode.Points,
+            color = AuroraPalette.Cyan.copy(alpha = g.CYAN_STAR_ALPHA),
+            strokeWidth = g.CYAN_STAR_DIAMETER_DP * px,
+            cap = StrokeCap.Round
+        )
     }
 }
 
@@ -311,7 +427,8 @@ private fun DrawScope.drawSkyGlow(tint: Color, alpha: Float, center: Offset, rad
 internal fun Modifier.auroraBackdrop(): Modifier = this.drawWithCache {
     val bw = (size.width * AuroraGeometry.BAKE_SCALE).roundToInt().coerceAtLeast(1)
     val bh = (size.height * AuroraGeometry.BAKE_SCALE).roundToInt().coerceAtLeast(1)
-    val bitmap = bakeNeoBitmap(bw, bh, 0, this) { AuroraPainter.backdrop(this) }
+    val px = density * AuroraGeometry.BAKE_SCALE
+    val bitmap = bakeNeoBitmap(bw, bh, 0, this) { AuroraPainter.backdrop(this, px) }
     val target = IntSize(size.width.roundToInt(), size.height.roundToInt())
     onDrawBehind { drawImage(bitmap, dstSize = target, blendMode = BlendMode.Src) }
 }
@@ -338,26 +455,42 @@ internal fun Modifier.auroraTopEdge(): Modifier = this.drawWithContent {
 
 /**
  * Ornamen kartu di atas pelat timbul, semuanya statis dan di BELAKANG isi: tirai emerald (alpha 0,10) di tepi atas,
- * border-subtle 1 dp, dan kilau gelombang aurora 1 dp di sisi atas. Dipasang SESUDAH `clip` bentuk kartu. Anggaran: 1
- * gradien + 1 bingkai + 1 garis.
+ * border-subtle 1 dp, strip aksen gelombang aurora 2 dp di puncak, dan siku HUD cyan di sudut kiri-atas/kanan-bawah
+ * (di dalam padding 16 dp, jadi tak pernah di bawah teks). Dipasang SESUDAH `clip` bentuk kartu. Anggaran: 1 gradien +
+ * 1 bingkai + 1 garis + 1 path.
  */
 private fun Modifier.auroraOrnaments(): Modifier = this.drawWithCache {
+    val g = AuroraGeometry
     val w = size.width
     val h = size.height
     val radius = AuroraRadius.toPx()
     val half = AuroraFrameWidth.toPx() / 2f
     val stroke = Stroke(width = AuroraFrameWidth.toPx())
-    val frameColor = AuroraPalette.BorderSubtle.copy(alpha = AuroraGeometry.FRAME_ALPHA)
-    val depth = AuroraGeometry.curtainDepth(h, AuroraGeometry.CURTAIN_MAX_DP.dp.toPx())
+    val frameColor = AuroraPalette.BorderSubtle.copy(alpha = g.FRAME_ALPHA)
+    val depth = g.curtainDepth(h, g.CURTAIN_MAX_DP.dp.toPx())
     val curtain = Brush.verticalGradient(
         colors = listOf(
-            AuroraPalette.Emerald.copy(alpha = AuroraGeometry.CURTAIN_ALPHA),
+            AuroraPalette.Emerald.copy(alpha = g.CURTAIN_ALPHA),
             AuroraPalette.Emerald.copy(alpha = 0f)
         ),
         startY = 0f,
         endY = depth
     )
-    val sheen = auroraWave(AuroraGeometry.SHEEN_ALPHA)
+    val stripWidth = g.STRIP_DP.dp.toPx()
+    val strip = auroraWave(g.STRIP_ALPHA)
+    val bracketStroke = g.BRACKET_STROKE_DP.dp.toPx()
+    val edge = g.BRACKET_INSET_DP.dp.toPx() + bracketStroke / 2f
+    val length = (g.BRACKET_INSET_DP + g.BRACKET_ARM_DP).dp.toPx() - edge
+    val brackets = Path().apply {
+        val p = g.bracketPoints(w, h, edge, length)
+        for (i in p.indices step 3) {
+            moveTo(p[i].x, p[i].y)
+            lineTo(p[i + 1].x, p[i + 1].y)
+            lineTo(p[i + 2].x, p[i + 2].y)
+        }
+    }
+    val bracketStyle = Stroke(width = bracketStroke, cap = StrokeCap.Butt, join = StrokeJoin.Miter)
+    val bracketColor = AuroraPalette.Cyan.copy(alpha = g.BRACKET_ALPHA)
     onDrawBehind {
         drawRect(curtain, size = Size(w, depth))
         drawRoundRect(
@@ -367,14 +500,15 @@ private fun Modifier.auroraOrnaments(): Modifier = this.drawWithCache {
             cornerRadius = CornerRadius((radius - half).coerceAtLeast(0f)),
             style = stroke
         )
-        drawLine(brush = sheen, start = Offset(radius, 0.5f), end = Offset(w - radius, 0.5f), strokeWidth = 1f)
+        drawLine(strip, Offset(radius, stripWidth / 2f), Offset(w - radius, stripWidth / 2f), stripWidth)
+        drawPath(brackets, bracketColor, style = bracketStyle)
     }
 }
 
 /**
  * Pengganti [GlassCard] untuk tema Aurora Borealis: pelat TIMBUL 3D mesin `neoSurface` (ekstrusi 5 dp + bevel + rim,
- * bake otomatis) dengan tinta [AuroraInk], lalu tirai + bingkai + kilau gelombang. Parameter & isi `ColumnScope`
- * identik dgn [GlassCard].
+ * bake otomatis) dengan tinta [AuroraInk], lalu tirai + bingkai + strip gelombang + siku HUD. Parameter & isi
+ * `ColumnScope` identik dgn [GlassCard].
  */
 @Composable
 internal fun AuroraCard(

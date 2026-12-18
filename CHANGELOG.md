@@ -1,5 +1,10 @@
 # Changelog
 
+## Batch 1.4.58
+- Tema Aurora Borealis, upgrade bertahap fase 1 (ornamen statis dari berkas konfigurasi v3): latar kini bertabur bintang mikro dan bintang sian halus dengan kisi topografi samar; tiap kartu mendapat siku HUD cyan di sudut kiri-atas/kanan-bawah dan strip aksen gelombang aurora 2 dp di puncak. Tanpa blur, tanpa animasi, tanpa font tambahan; tema lain tidak berubah.
+- Berkas: `AuroraTheme.kt`, `AuroraThemeTest.kt` (+5 tes). Belum dijalankan di CI dan belum dilihat di perangkat; sandbox tanpa pustaka Compose (hanya pemeriksaan sintaks `kotlinc` dan hitung ulang kontras).
+- Dasar: "Lanjut upgrade tema bertahap"; log 1.0.240 (crash `Em and Sp` tercatat di build sebelum 1.4.57, 0 FATAL sesudah pemasangan). Berikutnya: fase 2 siklus 4 warna berkala setelah CI hijau.
+
 ## Batch 1.4.57
 - Perbaikan crash tema Aurora Borealis: membuka Pengaturan > Jadwal > "Atur jarak sendiri" membuat app berhenti. Penyebabnya satuan ukuran teks yang tercampur di tipografi tema itu; kini seragam dan dijaga tes baru.
 - Berkas: `AuroraTheme.kt`, `AuroraThemeTest.kt`. Belum dijalankan di CI dan belum diuji ulang di perangkat; sandbox tanpa pustaka Compose (hanya pemeriksaan sintaks `kotlinc`).
