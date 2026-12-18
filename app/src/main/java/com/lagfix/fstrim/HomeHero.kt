@@ -22,11 +22,13 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -125,11 +127,14 @@ internal fun HeroStatusCard(
     // -> error kompilasi "cannot be called in this context with an implicit receiver", CI run 58).
     // Indikator hanya dikomposisi saat alpha > 0 -> setelah fade-out selesai keluar dari komposisi,
     // animasi indeterminate berhenti. Tween finite, tak ada loop abadi.
-    val progressAlpha by animateFloatAsState(
+    // Batch 1.4.54 (anti-jank): `progressAlpha` = State (tanpa delegasi) dibaca di fase gambar (`graphicsLayer`);
+    // komposisi hanya mengamati `showProgress` (berubah 2x per siklus), bukan tiap frame fade 150 ms.
+    val progressAlpha = animateFloatAsState(
         targetValue = if (running) 1f else 0f,
         animationSpec = tween(durationMillis = LagMotion.FADE_MS),
         label = "progressAlpha"
     )
+    val showProgress by remember { derivedStateOf { progressAlpha.value > 0f } }
     GlassCard(Modifier.fillMaxWidth(), animateSize = true) { // v71 (M4): tinggi kartu halus saat status/aksi berganti
         Column(
             Modifier.fillMaxWidth().padding(LagSpacing.xl),
@@ -175,8 +180,10 @@ internal fun HeroStatusCard(
             }
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(LagSpacing.xs)) {
                 Box(Modifier.fillMaxWidth().height(4.dp)) {
-                    if (progressAlpha > 0f) {
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth().alpha(progressAlpha))
+                    if (showProgress) {
+                        LinearProgressIndicator(
+                            modifier = Modifier.fillMaxWidth().graphicsLayer { alpha = progressAlpha.value }
+                        )
                     }
                 }
                 val runLabel = if (running) RUNNING_LABEL else RUN_NOW_LABEL

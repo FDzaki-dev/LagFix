@@ -1,5 +1,10 @@
 # Changelog
 
+## Batch 1.4.54
+- Anti-jank kartu hero (`HomeHero.kt`): fade indikator progres tidak lagi merekomposisi seluruh kartu tiap frame; alpha dibaca di fase gambar (`graphicsLayer`), komposisi hanya berubah saat indikator muncul/hilang. Tampilan dan perilaku tidak berubah.
+- Berkas: `HomeHero.kt`. Belum dijalankan di CI dan belum diukur di perangkat; sandbox tanpa `kotlinc`.
+- Dasar: CI run 115 (Batch 1.4.53) hijau penuh (488 tes, detekt/ArchUnit/SpotBugs 0, lint 0 error); perintah anti-jank lanjutan.
+
 ## Batch 1.4.53
 - Teks tombol/baris tautan di `MainActivity.kt` (`LinkRow`, `AboutRow`, `FoldHeader`, info aplikasi, izin baterai, bypass boot-trim, "Source & developer", "Kembalikan ke bawaan Android") kini `FitText`: satu baris yang mengecil sampai muat, tanpa terbungkus/elipsis/klip.
 - Berkas: `MainActivity.kt`. Belum dijalankan di CI dan belum dilihat di perangkat; sandbox tanpa `kotlinc`.
