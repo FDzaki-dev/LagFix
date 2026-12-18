@@ -43,12 +43,20 @@ open class LagFixWidgetProvider : AppWidgetProvider() {
         Log.i(WIDGET_TAG, widgetLifecycleLine(intent.action, Process.myPid(), procAgeMs))
         super.onReceive(context, intent)
         if (intent.action == ACTION_RUN_NOW) {
-            Scheduler.runOnce(context)
+            // Batch 1.4.76 (audit statis #1): hanya tombol widget milik app ini (PendingIntent membawa nonce acak
+            // tersimpan) yang menjalankan; intent eksplisit dari app lain tanpa nonce sah DIABAIKAN, dan widget
+            // digambar ulang (tombol ikut nonce terkini) supaya ketukan berikutnya pasti jalan.
+            val trusted = isRunNowAuthorized(intent.getStringExtra(EXTRA_NONCE), Prefs(context).widgetNonce)
+            if (trusted) {
+                Scheduler.runOnce(context)
+            } else {
+                Log.w(WIDGET_TAG, "RUN_NOW tanpa nonce sah diabaikan; widget disegarkan")
+            }
             // v190: tombol kedua widget memakai penerima ini; keduanya ditampilkan "Sedang memproses…" bersama.
             val manager = AppWidgetManager.getInstance(context)
             WIDGET_PROVIDERS.forEach { (provider, isSlim) ->
                 manager.getAppWidgetIds(ComponentName(context, provider))
-                    .forEach { updateWidget(context, manager, it, running = true, slim = isSlim) }
+                    .forEach { updateWidget(context, manager, it, running = trusted, slim = isSlim) }
             }
         }
     }
@@ -111,7 +119,9 @@ open class LagFixWidgetProvider : AppWidgetProvider() {
     }
 
     private fun runNowPendingIntent(context: Context): PendingIntent {
-        val intent = Intent(context, LagFixWidgetProvider::class.java).setAction(ACTION_RUN_NOW)
+        val intent = Intent(context, LagFixWidgetProvider::class.java)
+            .setAction(ACTION_RUN_NOW)
+            .putExtra(EXTRA_NONCE, Prefs(context).widgetNonce)
         return PendingIntent.getBroadcast(
             context, 0, intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -128,6 +138,9 @@ open class LagFixWidgetProvider : AppWidgetProvider() {
 
     companion object {
         const val ACTION_RUN_NOW = "com.lagfix.fstrim.action.WIDGET_RUN_NOW"
+
+        /** Batch 1.4.76: kunci extra nonce pada PendingIntent tombol widget (lihat [isRunNowAuthorized]). */
+        const val EXTRA_NONCE = "com.lagfix.fstrim.extra.WIDGET_NONCE"
 
         /**
          * v190: dorong refresh ke SEMUA widget terpasang (biasa + ramping) — dipanggil `Scheduler.notifyChanged`.
@@ -157,6 +170,9 @@ open class LagFixWidgetProvider : AppWidgetProvider() {
 class LagFixSlimWidgetProvider : LagFixWidgetProvider() {
     override val slim: Boolean get() = true
 }
+
+/** Batch 1.4.76: sah hanya bila extra nonce ada dan sama persis dengan nonce tersimpan (null = tolak). */
+internal fun isRunNowAuthorized(extra: String?, expected: String): Boolean = extra != null && extra == expected
 
 // Penyedia widget terpasang + penanda ramping (pasangan kelas -> slim).
 private val WIDGET_PROVIDERS: List<Pair<Class<out LagFixWidgetProvider>, Boolean>> = listOf(

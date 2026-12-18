@@ -5,6 +5,7 @@ import androidx.core.content.edit
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.UUID
 
 data class TrimResult(val ok: Boolean, val message: String, val durationMs: Long)
 
@@ -26,6 +27,9 @@ private const val KEY_PKG_DIAGNOSIS = "pkgDiagnosis"
 
 // Batch 1.4.13: kunci tab terakhir yang diakses (lihat `Prefs.lastTab`).
 private const val KEY_LAST_TAB = "lastTab"
+
+// Batch 1.4.76: kunci nonce tombol widget (lihat `Prefs.widgetNonce`).
+private const val KEY_WIDGET_NONCE = "widgetNonce"
 
 // v163: `record()` = baca-ubah-tulis kunci `log`; worker & ViewModel bisa memanggilnya bersamaan (thread IO berbeda)
 // -> satu baris riwayat bisa hilang. Kunci lebar-proses (instance `Prefs` dibuat per pemanggil; prefs-nya tunggal).
@@ -125,6 +129,15 @@ class Prefs(context: Context) {
     var lastTab: Int
         get() = sp.getInt(KEY_LAST_TAB, 0)
         set(v) { sp.edit { putInt(KEY_LAST_TAB, v) } }
+
+    // Batch 1.4.76 (audit statis #1): nonce acak (UUID v4) milik app ini; dibuat sekali lalu disimpan, tak pernah
+    // dikirim keluar selain di PendingIntent tombol widget. Pemanggil bersamaan memakai kunci yang sama dgn `record()`.
+    val widgetNonce: String
+        get() = synchronized(recordLock) {
+            sp.getString(KEY_WIDGET_NONCE, null) ?: UUID.randomUUID().toString().also { fresh ->
+                sp.edit { putString(KEY_WIDGET_NONCE, fresh) }
+            }
+        }
 
     val lastRunMs: Long get() = sp.getLong("lastRun", 0L)
     val lastOk: Boolean get() = sp.getBoolean("lastOk", false)

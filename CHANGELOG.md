@@ -1,5 +1,9 @@
 # Changelog
 
+## Batch 1.4.76
+- Keamanan widget (temuan audit #1): tombol "Rapikan/Jalankan" widget kini memakai kode rahasia acak (nonce) di PendingIntent; permintaan jalankan dari app lain tanpa kode itu diabaikan dan widget disegarkan. Perilaku tombol widget milik app tidak berubah.
+- Berkas: `LagFixWidgetProvider.kt`, `Prefs.kt` (`widgetNonce`). Dasar: build 1.4.75 hijau. Belum diuji CI/perangkat; sandbox tanpa kompilator.
+
 ## Batch 1.4.75
 - R8 (minify + shrink kode) dan `shrinkResources` kini AKTIF pada build rilis: APK lebih kecil dan terpangkas dari kode/resource tak terpakai. Aturan keep minimum dan datar di `app/proguard-rules.pro` (Shizuku `newProcess` lewat refleksi, konstruktor `TrimWorker`); obfuscation dimatikan agar jejak tumpukan di log tetap terbaca. Kode aplikasi tidak diubah.
 - Berkas: `app/build.gradle.kts`, `app/proguard-rules.pro` (baru). Belum diuji CI release/perangkat; sandbox tanpa kompilator.
