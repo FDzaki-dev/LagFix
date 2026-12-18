@@ -1,5 +1,9 @@
 # Changelog
 
+## Batch 1.4.68
+- Tab Pengaturan, kartu "Pengaturan lain": menu segmentasi dirombak jadi tile berelief cekung dengan LED status (hijau = baik, amber = perlu tindakan, redup = info) dan pil aksi ("Atur", "Siapkan") di kanan bila perlu tindakan; tekan memberi umpan skala/alpha ringan tanpa ripple. Isi sheet dan tema lain tidak berubah; Riwayat dan "Atur jarak sendiri" tetap memakai baris lama.
+- Berkas: `MenuSheet.kt` (`SettingsSegmentTile`, `SegmentTone`), `MainActivity.kt` (`MoreSettingsCard`). Belum dijalankan di CI dan belum dilihat di perangkat; sandbox tanpa kompilator.
+
 ## Batch 1.4.67
 - Perbaikan gagal kompilasi 1.4.66: konstanta nilai sheet memakai `SheetValue` (API eksperimental) di luar lingkup opt-in; ditambah `@OptIn(ExperimentalMaterial3Api::class)`. Perilaku tidak berubah.
 - Berkas: `MenuSheet.kt`. Dasar: log CI gagal 249 (5 galat satu baris). Belum diuji CI.

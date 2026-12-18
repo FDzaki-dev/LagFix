@@ -632,28 +632,38 @@ private fun MoreSettingsCard(
     // Batch 1.4.27 (perintah user: menu dikelompokkan per sheet, bukan menjalar ke bawah): tiap baris membuka
     // SATU sheet berisi kelompoknya; isi (halaman `KeepAlive*`, `ThemePickerContent`, `BootTrimBody`,
     // `Info*`) tak berubah.
+    // Batch 1.4.68 (perintah user: menu segmentasi lebih premium & actionable): tiap menu = tile segmen ber-LED status;
+    // yang perlu tindakan (amber) menampilkan pil aksi di kanan. Sheet yang dibuka dan isinya tak berubah.
+    val bootTone = when {
+        !shizukuReady -> SegmentTone.ATTENTION
+        bootTrim.reading == BootTrimReading.Value(BootTrimSetting.EVERY_REBOOT_MS) -> SegmentTone.OK
+        else -> SegmentTone.NEUTRAL
+    }
     GlassCard(Modifier.fillMaxWidth(), animateSize = true) {
-        Column(Modifier.padding(FoldCardPadding)) {
-            SheetMenuRow(
+        Column(
+            Modifier.padding(FoldCardPadding).padding(top = LagSpacing.sm),
+            verticalArrangement = Arrangement.spacedBy(LagSpacing.sm)
+        ) {
+            SettingsSegmentTile(
                 title = "Jaga jadwal tetap jalan",
                 onClick = { onToggle(SettingsSection.KEEP_ALIVE) },
                 summary = keepAlive.text,
-                needsAttention = keepAlive.needsAttention
+                tone = if (keepAlive.needsAttention) SegmentTone.ATTENTION else SegmentTone.OK,
+                actionLabel = "Atur"
             )
-            SectionDivider()
-            SheetMenuRow(
+            SettingsSegmentTile(
                 title = "Tampilan",
                 onClick = { onToggle(SettingsSection.THEME) },
                 summary = LocalAppTheme.current.label
             )
-            SectionDivider()
-            SheetMenuRow(
+            SettingsSegmentTile(
                 title = "Rapikan saat HP dinyalakan",
                 onClick = { onToggle(SettingsSection.BOOT_TRIM) },
-                summary = bootTrimSummary(shizukuReady, bootTrim.reading)
+                summary = bootTrimSummary(shizukuReady, bootTrim.reading),
+                tone = bootTone,
+                actionLabel = "Siapkan"
             )
-            SectionDivider()
-            SheetMenuRow(title = "Info & diagnostik", onClick = { onToggle(SettingsSection.INFO) })
+            SettingsSegmentTile(title = "Info & diagnostik", onClick = { onToggle(SettingsSection.INFO) })
         }
     }
     val closeSheet = { openSection = null }

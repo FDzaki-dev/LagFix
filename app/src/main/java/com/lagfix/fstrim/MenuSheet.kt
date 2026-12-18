@@ -2,8 +2,11 @@ package com.lagfix.fstrim
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,10 +44,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.layout.layout
@@ -54,6 +63,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -178,6 +188,131 @@ internal fun SheetMenuRow(
             }
         }
         MenuChevron(MaterialTheme.colorScheme.primary)
+    }
+}
+
+/** Nada status tile segmen: [OK] = LED hijau, [ATTENTION] = amber + pil aksi, [NEUTRAL] = LED redup (info). */
+internal enum class SegmentTone { NEUTRAL, OK, ATTENTION }
+
+private val SEGMENT_RADIUS = 14.dp
+private val SEGMENT_MIN_HEIGHT = 60.dp // >= 48 dp target sentuh
+private val SEGMENT_LED = 12.dp
+private val SEGMENT_BORDER = 1.dp
+private val SEGMENT_PILL_H = 12.dp
+private val SEGMENT_PILL_V = 4.dp
+private const val SEGMENT_WELL_TOP = 0.10f // sumur GELAP (tinta bayangan): hanya menaikkan kontras teks terang
+private const val SEGMENT_WELL_BOTTOM = 0.22f
+private const val SEGMENT_RIM_DARK = 0.35f
+private const val SEGMENT_RIM_LIGHT = 0.16f
+private const val SEGMENT_ATTENTION_RIM = 0.60f
+private const val SEGMENT_ATTENTION_RIM_SOFT = 0.28f
+private const val SEGMENT_LED_WELL = 0.45f
+private const val SEGMENT_LED_CORE = 0.62f
+private const val SEGMENT_LED_DIM = 0.50f
+private const val SEGMENT_PILL_RIM = 0.70f
+private const val SEGMENT_PRESS_SCALE = 0.98f
+private const val SEGMENT_PRESS_ALPHA = 0.85f
+
+/**
+ * Batch 1.4.68 (perintah user: menu segmentasi tab Pengaturan lebih premium & actionable): satu segmen menu = sumur
+ * cekung gelap berbingkai tipis (rim gelap kiri-atas -> terang kanan-bawah, 1 dp) + LED status + [title] + [summary]
+ * (satu baris; amber bila [tone] = ATTENTION) + penutup kanan: pil [actionLabel] bila perlu tindakan, selain itu panah.
+ * Hanya gradien + garis tipis (tanpa blur/shadow/shader), tanpa ripple: umpan tekan = skala/alpha lewat `graphicsLayer`
+ * (dibaca di fase gambar, tanpa rekomposisi). Latar GELAP saja agar teks tak turun kontrasnya di tema mana pun.
+ * TalkBack: tombol + status "Perlu tindakan" bila ATTENTION; LED dekoratif. [SheetMenuRow] tetap utk tempat lain.
+ */
+@Composable
+internal fun SettingsSegmentTile(
+    title: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    summary: String? = null,
+    tone: SegmentTone = SegmentTone.NEUTRAL,
+    actionLabel: String? = null
+) {
+    val scheme = MaterialTheme.colorScheme
+    val status = LocalStatusColors.current
+    val attention = tone == SegmentTone.ATTENTION
+    val accent = when (tone) {
+        SegmentTone.ATTENTION -> status.warning
+        SegmentTone.OK -> status.success
+        SegmentTone.NEUTRAL -> scheme.onSurfaceVariant.copy(alpha = SEGMENT_LED_DIM)
+    }
+    val rimStart = if (attention) {
+        status.warning.copy(alpha = SEGMENT_ATTENTION_RIM)
+    } else {
+        Color.Black.copy(alpha = SEGMENT_RIM_DARK)
+    }
+    val rimEnd = if (attention) {
+        status.warning.copy(alpha = SEGMENT_ATTENTION_RIM_SOFT)
+    } else {
+        scheme.onSurface.copy(alpha = SEGMENT_RIM_LIGHT)
+    }
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    Row(
+        modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                val scale = if (pressed) SEGMENT_PRESS_SCALE else 1f
+                scaleX = scale
+                scaleY = scale
+                alpha = if (pressed) SEGMENT_PRESS_ALPHA else 1f
+            }
+            .drawWithCache {
+                val radius = CornerRadius(SEGMENT_RADIUS.toPx())
+                val half = SEGMENT_BORDER.toPx() / 2f
+                val well = Brush.verticalGradient(
+                    listOf(Color.Black.copy(alpha = SEGMENT_WELL_TOP), Color.Black.copy(alpha = SEGMENT_WELL_BOTTOM))
+                )
+                val rim = Brush.linearGradient(listOf(rimStart, rimEnd), Offset.Zero, Offset(size.width, size.height))
+                val rimStroke = Stroke(width = SEGMENT_BORDER.toPx())
+                val rimSize = Size(size.width - half * 2f, size.height - half * 2f)
+                onDrawBehind {
+                    drawRoundRect(well, cornerRadius = radius)
+                    drawRoundRect(rim, Offset(half, half), rimSize, radius, style = rimStroke)
+                }
+            }
+            .heightIn(min = SEGMENT_MIN_HEIGHT)
+            .semantics { if (attention) stateDescription = "Perlu tindakan" }
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
+            .padding(horizontal = LagSpacing.md, vertical = LagSpacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(LagSpacing.md)
+    ) {
+        Box(
+            Modifier
+                .size(SEGMENT_LED)
+                .clearAndSetSemantics { }
+                .drawBehind {
+                    val center = Offset(size.width / 2f, size.height / 2f)
+                    val r = size.minDimension / 2f
+                    drawCircle(Color.Black.copy(alpha = SEGMENT_LED_WELL), radius = r, center = center)
+                    drawCircle(accent, radius = r * SEGMENT_LED_CORE, center = center)
+                }
+        )
+        Column(Modifier.weight(1f)) {
+            FitText(title, style = MaterialTheme.typography.titleMedium)
+            if (summary != null) {
+                FitText(
+                    summary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (attention) status.warning else scheme.onSurfaceVariant
+                )
+            }
+        }
+        if (attention && actionLabel != null) {
+            FitText(
+                actionLabel,
+                modifier = Modifier
+                    .border(SEGMENT_BORDER, status.warning.copy(alpha = SEGMENT_PILL_RIM), CircleShape)
+                    .padding(horizontal = SEGMENT_PILL_H, vertical = SEGMENT_PILL_V),
+                style = MaterialTheme.typography.labelLarge,
+                color = status.warning
+            )
+        } else {
+            MenuChevron(scheme.primary)
+        }
     }
 }
 
