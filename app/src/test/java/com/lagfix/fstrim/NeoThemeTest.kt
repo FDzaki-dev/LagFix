@@ -64,7 +64,11 @@ class NeoThemeTest {
         NeoFill(EmberPalette.PlateTop, EmberPalette.PlateBottom, EmberInk),
         NeoFill(AbyssPalette.PlateTop, AbyssPalette.PlateBottom, AbyssInk),
         NeoFill(ForestPalette.PlateTop, ForestPalette.PlateBottom, ForestInk),
-        NeoFill(DesertPalette.PlateTop, DesertPalette.PlateBottom, DesertInk)
+        NeoFill(DesertPalette.PlateTop, DesertPalette.PlateBottom, DesertInk),
+        PhosphorPlate,
+        PhosphorSkin.primary.raised,
+        PhosphorSkin.tonal.raised,
+        PhosphorSkin.chip.raised
     )
 
     @Test
@@ -100,5 +104,68 @@ class NeoThemeTest {
         val bg = neoScheme.inverseSurface
         assertTrue(contrast(neoScheme.inverseOnSurface, bg) >= 4.5)
         assertTrue(contrast(neoScheme.inversePrimary, bg) >= 4.5)
+    }
+
+    @Test
+    fun phosphorTokens_matchSpecExactly() {
+        assertEquals(Color(0xFF0B0F0E), PhosphorPalette.Canvas)
+        assertEquals(Color(0xFF131917), PhosphorPalette.Surface)
+        assertEquals(Color(0xFF1A221F), PhosphorPalette.Elevated)
+        assertEquals(Color(0xFF070A09), PhosphorPalette.Recessed)
+        assertEquals(Color(0xFFCBE8DB), PhosphorPalette.InkBright)
+        assertEquals(Color(0xFF84BCA2), PhosphorPalette.InkPrimary)
+        assertEquals(Color(0xFF567367), PhosphorPalette.InkSecondary)
+        assertEquals(Color(0xFF34473F), PhosphorPalette.InkMuted)
+        assertEquals(Color(0xFFC99A63), PhosphorPalette.Amber)
+        assertEquals(Color(0xFF1F2925), PhosphorPalette.BorderSubtle)
+        assertEquals(Color(0xFF31423B), PhosphorPalette.BorderStrong)
+    }
+
+    @Test
+    fun phosphorLadder_isStrictlyOrdered() {
+        val ladder = listOf(
+            PhosphorPalette.Recessed, PhosphorPalette.Canvas, PhosphorPalette.Surface, PhosphorPalette.Elevated
+        ).map { luminance(it) }
+        assertTrue("tangga luminansi cekung < kanvas < permukaan < timbul", ladder == ladder.sorted())
+        assertEquals(4, ladder.toSet().size)
+    }
+
+    @Test
+    fun phosphorPlate_isDistinctFromBackdrop() {
+        assertTrue(contrast(PhosphorPalette.Elevated, PhosphorPalette.Canvas) >= 1.15)
+        assertTrue(contrast(PhosphorPalette.Surface, PhosphorPalette.Recessed) >= 1.1)
+    }
+
+    @Test
+    fun phosphorText_meetsWcagAaOnBrightestPlate() {
+        val plate = PhosphorPlate.top
+        listOf(
+            PhosphorPalette.InkBright, PhosphorPalette.InkPrimary, PhosphorPalette.InkSecondaryText,
+            PhosphorPalette.Amber, phosphorStatusColors.success, phosphorStatusColors.warning, phosphorScheme.error
+        ).forEach { fg ->
+            assertTrue("kontras $fg di atas pelat < 4.5", contrast(fg, plate) >= 4.5)
+        }
+        assertTrue(contrast(phosphorScheme.onSurfaceVariant, phosphorScheme.surfaceVariant) >= 4.5)
+        assertTrue(contrast(PhosphorSkin.primary.text, PhosphorSkin.primary.raised.top) >= 4.5)
+        assertTrue(contrast(PhosphorSkin.primary.text, PhosphorSkin.primary.sunk.top) >= 4.5)
+        assertTrue(contrast(PhosphorSkin.tonal.text, PhosphorSkin.tonal.raised.top) >= 4.5)
+        assertTrue(contrast(PhosphorSkin.chip.text, PhosphorSkin.chip.raised.top) >= 4.5)
+        assertTrue(contrast(phosphorScheme.onPrimaryContainer, phosphorScheme.primaryContainer) >= 4.5)
+        assertTrue(contrast(phosphorScheme.onSecondaryContainer, phosphorScheme.secondaryContainer) >= 4.5)
+        assertTrue(contrast(phosphorScheme.onError, phosphorScheme.error) >= 4.5)
+    }
+
+    @Test
+    fun phosphorSnackbar_isReadable() {
+        val bg = phosphorScheme.inverseSurface
+        assertTrue(contrast(phosphorScheme.inverseOnSurface, bg) >= 4.5)
+        assertTrue(contrast(phosphorScheme.inversePrimary, bg) >= 4.5)
+    }
+
+    @Test
+    fun phosphorSwitchKnob_hasNonTextContrastAgainstTrack() {
+        val sw = PhosphorSkin.switch
+        assertTrue(contrast(sw.knobOn.bottom, sw.trackOn.bottom) >= 3.0)
+        assertTrue(contrast(sw.knobOff.bottom, sw.trackOff.bottom) >= 3.0)
     }
 }

@@ -1,5 +1,10 @@
 # Changelog
 
+## Batch 1.4.37
+- Tema baru ke-7 "Phosphor CRT" (fase 1 dari 4, mengadopsi sistem desain fosfor CRT): warna persis spesifikasi, relief 3D (ekstrusi + bevel + garis kunci) pada kartu, tombol, chip, switch, dan bilah navigasi, judul bergaya mono, latar gelap dengan pendar fosfor lembut, kartu berbingkai tipis. Dipilih di Pengaturan > Tampilan. Fase berikutnya: panel tabung cekung + scanline, layar/lencana, tombol mekanis/LED/slider.
+- Berkas: `PhosphorTheme.kt` (baru), `Design.kt`, `ReliefOrnament.kt`, `ArchitectureTest.kt`, `NeoThemeTest.kt`.
+- Membawa Batch 1.4.36. Belum dijalankan di CI dan belum dilihat di perangkat; sandbox tanpa `kotlinc`.
+
 ## Batch 1.4.36
 - Sheet Info & diagnostik tidak lagi terpotong: isi dipecah per halaman (tautan, aksi + paket terakhir, penjelasan tombol, lalu daftar log per halaman); lipatan "Penjelasan tombol" dan tombol "Tampilkan semua" diganti halaman.
 - Berkas: `MainActivity.kt`.

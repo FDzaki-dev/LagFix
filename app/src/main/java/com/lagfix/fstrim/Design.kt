@@ -314,6 +314,7 @@ internal fun GlassCard(
         AppTheme.DESERT -> DesertCard(modifier, animateSize, content) // Batch 1.3.5: kartu pelat titanium berornamen
         AppTheme.ABYSS -> AbyssCard(modifier, animateSize, content) // Batch 1.4.2: kartu pelat laut dalam berornamen
         AppTheme.EMBER -> EmberCard(modifier, animateSize, content) // Batch 1.4.3: kartu pelat basalt berornamen
+        AppTheme.PHOSPHOR -> PhosphorCard(modifier, animateSize, content) // Batch 1.4.37: pelat CRT 3D berbingkai
         AppTheme.GLASS -> GlassPlate(modifier, animateSize, content)
     }
 }
@@ -391,7 +392,8 @@ internal enum class AppTheme(val label: String, val caption: String) {
     FOREST("Midnight Forest", "Hutan tengah malam: relief timbul zamrud dan ultramarine, daun pakis dan rasi bintang."),
     DESERT("Desert Titanium", "Titanium gurun malam: relief pasir-titanium beraksen es, riak bukit pasir, baut."),
     ABYSS("Abyssal Teal", "Laut dalam: relief navy-teal beraksen biolumin dan coral, berkas cahaya, gelembung."),
-    EMBER("Ember Basalt", "Basalt vulkanik: relief cokelat-arang beraksen bara dan slate-biru, rekahan magma.");
+    EMBER("Ember Basalt", "Basalt vulkanik: relief cokelat-arang beraksen bara dan slate-biru, rekahan magma."),
+    PHOSPHOR("Phosphor CRT", "Terminal fosfor: relief 3D hijau-arang beraksen amber, judul mono ala layar CRT.");
 
     /** Tema berelief Neumorphism: kartu/tombol/chip/switch memakai mesin Neo (kulit lewat [LocalNeoSkin]). */
     val raisedControls: Boolean get() = this != GLASS
@@ -421,6 +423,7 @@ internal fun applyWindowBackground(activity: Activity, theme: AppTheme = readApp
         AppTheme.DESERT -> DesertPalette.SkyTop.toArgb()
         AppTheme.ABYSS -> AbyssPalette.SkyTop.toArgb()
         AppTheme.EMBER -> EmberPalette.SkyTop.toArgb()
+        AppTheme.PHOSPHOR -> PhosphorPalette.Canvas.toArgb()
         AppTheme.GLASS -> activity.getColor(R.color.lag_window_background)
     }
     activity.window.setBackgroundDrawable(color.toDrawable())
@@ -474,6 +477,7 @@ internal fun LagFixTheme(content: @Composable () -> Unit) {
         AppTheme.DESERT -> desertScheme
         AppTheme.ABYSS -> abyssScheme
         AppTheme.EMBER -> emberScheme
+        AppTheme.PHOSPHOR -> phosphorScheme
         AppTheme.GLASS -> glassScheme
     }
     val statusColors = when (theme) {
@@ -482,6 +486,7 @@ internal fun LagFixTheme(content: @Composable () -> Unit) {
         AppTheme.DESERT -> desertStatusColors
         AppTheme.ABYSS -> abyssStatusColors
         AppTheme.EMBER -> emberStatusColors
+        AppTheme.PHOSPHOR -> phosphorStatusColors
         AppTheme.GLASS -> glassStatusColors
     }
     val density = LocalDensity.current
@@ -504,6 +509,7 @@ internal fun LagFixTheme(content: @Composable () -> Unit) {
             AppTheme.DESERT -> DesertSkin
             AppTheme.ABYSS -> AbyssSkin
             AppTheme.EMBER -> EmberSkin
+            AppTheme.PHOSPHOR -> PhosphorSkin
             AppTheme.NEO, AppTheme.GLASS -> WineSkin
         }
     ) {
@@ -515,6 +521,7 @@ internal fun LagFixTheme(content: @Composable () -> Unit) {
                 AppTheme.DESERT -> desertShapes
                 AppTheme.ABYSS -> abyssShapes
                 AppTheme.EMBER -> emberShapes
+                AppTheme.PHOSPHOR -> phosphorShapes
                 AppTheme.GLASS -> glassShapes
             },
             typography = when (theme) {
@@ -523,6 +530,7 @@ internal fun LagFixTheme(content: @Composable () -> Unit) {
                 AppTheme.DESERT -> desertTypography
                 AppTheme.ABYSS -> abyssTypography
                 AppTheme.EMBER -> emberTypography
+                AppTheme.PHOSPHOR -> phosphorTypography
                 AppTheme.GLASS -> lagTypography
             }
         ) {
@@ -540,6 +548,7 @@ internal fun LagFixTheme(content: @Composable () -> Unit) {
                     AppTheme.DESERT -> Modifier.desertBackdrop()
                     AppTheme.ABYSS -> Modifier.abyssBackdrop()
                     AppTheme.EMBER -> Modifier.emberBackdrop()
+                    AppTheme.PHOSPHOR -> Modifier.phosphorBackdrop()
                     AppTheme.GLASS -> Modifier.glassBackdrop()
                 }
                 Box(Modifier.fillMaxSize().then(backdrop)) {
@@ -559,6 +568,7 @@ internal fun lagNavContainer(): Color = when (LocalAppTheme.current) {
     AppTheme.DESERT -> DesertPalette.NavBar
     AppTheme.ABYSS -> AbyssPalette.NavBar
     AppTheme.EMBER -> EmberPalette.NavBar
+    AppTheme.PHOSPHOR -> PhosphorPalette.NavBar
     AppTheme.GLASS -> GlassNavContainer
 }
 
@@ -568,6 +578,7 @@ internal fun Modifier.lagTopEdge(theme: AppTheme): Modifier = when (theme) {
     AppTheme.DESERT -> this.desertTopEdge()
     AppTheme.ABYSS -> this.abyssTopEdge()
     AppTheme.EMBER -> this.emberTopEdge()
+    AppTheme.PHOSPHOR -> this.phosphorTopEdge()
     AppTheme.GLASS -> this.glassTopEdge()
 }
 

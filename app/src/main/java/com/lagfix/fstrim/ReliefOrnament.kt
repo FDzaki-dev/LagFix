@@ -196,7 +196,7 @@ internal fun bakeReliefSprites(theme: AppTheme, density: Density): ReliefSprites
                 drawRidges(latticeRidges(size.width, u), GlassEtchShadow, GLASS_ETCH_SHADOW_ALPHA, GlassEtch, u)
             }
         )
-        AppTheme.FOREST, AppTheme.DESERT, AppTheme.ABYSS, AppTheme.EMBER -> null
+        AppTheme.FOREST, AppTheme.DESERT, AppTheme.ABYSS, AppTheme.EMBER, AppTheme.PHOSPHOR -> null
     }
 }
 
