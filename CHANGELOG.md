@@ -1,5 +1,10 @@
 # Changelog
 
+## Batch 1.4.57
+- Perbaikan crash tema Aurora Borealis: membuka Pengaturan > Jadwal > "Atur jarak sendiri" membuat app berhenti. Penyebabnya satuan ukuran teks yang tercampur di tipografi tema itu; kini seragam dan dijaga tes baru.
+- Berkas: `AuroraTheme.kt`, `AuroraThemeTest.kt`. Belum dijalankan di CI dan belum diuji ulang di perangkat; sandbox tanpa pustaka Compose (hanya pemeriksaan sintaks `kotlinc`).
+- Dasar: rekaman layar user (app berhenti tepat setelah mengetuk "Atur jarak sendiri").
+
 ## Batch 1.4.56
 - Tema baru "Aurora Borealis" (Pengaturan > Tampilan), adopsi penuh dari berkas konfigurasi tema dalam satu fase: langit malam kutub berwarna navy dengan aksen zamrud, sian, dan ungu kosmik. Kartu, tombol, chip, switch, dan bilah navigasi berelief 3D ringan; tombol utama zamrud ke sian dengan teks gelap yang terbaca; latar berpendar halus zamrud dan ungu; kartu berkilau gelombang aurora tipis di sisi atas.
 - Hanya tema dark; tanpa blur berat dan tanpa font tambahan (memakai font sistem). Tema lain tidak berubah.

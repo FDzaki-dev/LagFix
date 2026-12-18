@@ -32,9 +32,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
@@ -195,25 +194,27 @@ internal val auroraShapes = Shapes(
     extraLarge = RoundedCornerShape(AuroraRadius)
 )
 
-// Tipografi: sans sistem; letter-spacing heading -0,02em, body 0em; line-height heading 1,2 dan body 1,5 (em = relatif
-// ukuran font, jadi ikut skala font/DPI). Heading SemiBold, label tombol SemiBold (spesifikasi: tombol utama 600).
-private val HeadingTracking: TextUnit = (-0.02).em
-private val BodyTracking: TextUnit = 0.em
-private val HeadingLine: TextUnit = 1.2.em
-private val BodyLine: TextUnit = 1.5.em
+// Tipografi: sans sistem; letter-spacing heading -0,02em, body 0em; line-height heading 1,2 dan body 1,5. SEMUA satuan
+// WAJIB `sp` (dihitung dari fontSize bawaan M3 yg juga `sp`), JANGAN `em`: label `OutlinedTextField` menginterpolasi
+// `bodyLarge` <-> `bodySmall` (`lerp(TextStyle)`) dan campuran `em`/`sp` pada lineHeight/letterSpacing melempar
+// "Units must be the same type" (crash saat sheet "Atur jarak sendiri" dibuka, Batch 1.4.56; dijaga
+// `auroraTypography_usesOnlySpUnits`). Heading SemiBold, label tombol SemiBold (spesifikasi: tombol utama 600).
+private const val HEADING_TRACKING_RATIO = -0.02f
+private const val HEADING_LINE_RATIO = 1.2f
+private const val BODY_LINE_RATIO = 1.5f
+
+private fun TextStyle.lineRatio(ratio: Float): TextStyle = copy(lineHeight = (fontSize.value * ratio).sp)
 
 private fun TextStyle.heading(weight: FontWeight): TextStyle = copy(
     fontFamily = FontFamily.SansSerif,
     fontWeight = weight,
-    letterSpacing = HeadingTracking,
-    lineHeight = HeadingLine
-)
+    letterSpacing = (fontSize.value * HEADING_TRACKING_RATIO).sp
+).lineRatio(HEADING_LINE_RATIO)
 
-private fun TextStyle.body(line: TextUnit = lineHeight): TextStyle = copy(
+private fun TextStyle.body(): TextStyle = copy(
     fontFamily = FontFamily.SansSerif,
     fontWeight = FontWeight.Normal,
-    letterSpacing = BodyTracking,
-    lineHeight = line
+    letterSpacing = 0.sp
 )
 
 private val auroraBaseTypography = Typography()
@@ -226,8 +227,8 @@ internal val auroraTypography = auroraBaseTypography.copy(
     headlineSmall = auroraBaseTypography.headlineSmall.heading(FontWeight.SemiBold),
     titleLarge = auroraBaseTypography.titleLarge.heading(FontWeight.SemiBold),
     titleMedium = auroraBaseTypography.titleMedium.heading(FontWeight.SemiBold),
-    bodyLarge = auroraBaseTypography.bodyLarge.body(BodyLine),
-    bodyMedium = auroraBaseTypography.bodyMedium.body(BodyLine),
+    bodyLarge = auroraBaseTypography.bodyLarge.body().lineRatio(BODY_LINE_RATIO),
+    bodyMedium = auroraBaseTypography.bodyMedium.body().lineRatio(BODY_LINE_RATIO),
     bodySmall = auroraBaseTypography.bodySmall.body(),
     labelLarge = auroraBaseTypography.labelLarge.copy(
         fontFamily = FontFamily.SansSerif,

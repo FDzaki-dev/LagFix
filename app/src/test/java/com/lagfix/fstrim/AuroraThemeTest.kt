@@ -2,8 +2,9 @@ package com.lagfix.fstrim
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.text.lerp
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.TextUnitType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -160,12 +161,32 @@ class AuroraThemeTest {
 
     @Test
     fun auroraTypography_followsSpecSpacingAndLineHeight() {
-        assertEquals((-0.02).em, auroraTypography.titleMedium.letterSpacing)
-        assertEquals((-0.02).em, auroraTypography.headlineSmall.letterSpacing)
-        assertEquals(1.2.em, auroraTypography.titleLarge.lineHeight)
-        assertEquals(0.em, auroraTypography.bodyMedium.letterSpacing)
-        assertEquals(1.5.em, auroraTypography.bodyMedium.lineHeight)
-        assertEquals(1.5.em, auroraTypography.bodyLarge.lineHeight)
+        val t = auroraTypography
+        assertEquals(-0.02f, t.titleMedium.letterSpacing.value / t.titleMedium.fontSize.value, 1e-4f)
+        assertEquals(-0.02f, t.headlineSmall.letterSpacing.value / t.headlineSmall.fontSize.value, 1e-4f)
+        assertEquals(1.2f, t.titleLarge.lineHeight.value / t.titleLarge.fontSize.value, 1e-4f)
+        assertEquals(0f, t.bodyMedium.letterSpacing.value, 0f)
+        assertEquals(1.5f, t.bodyMedium.lineHeight.value / t.bodyMedium.fontSize.value, 1e-4f)
+        assertEquals(1.5f, t.bodyLarge.lineHeight.value / t.bodyLarge.fontSize.value, 1e-4f)
+    }
+
+    @Test
+    fun auroraTypography_usesOnlySpUnits() {
+        // Regresi crash 1.4.56: label OutlinedTextField meng-lerp bodyLarge <-> bodySmall;
+        // satuan campuran (em/sp) pada lineHeight = crash.
+        val t = auroraTypography
+        listOf(
+            t.displayLarge, t.displayMedium, t.displaySmall, t.headlineLarge, t.headlineMedium, t.headlineSmall,
+            t.titleLarge, t.titleMedium, t.titleSmall, t.bodyLarge, t.bodyMedium, t.bodySmall,
+            t.labelLarge, t.labelMedium, t.labelSmall
+        ).forEach { style ->
+            assertEquals(TextUnitType.Sp, style.fontSize.type)
+            assertEquals(TextUnitType.Sp, style.lineHeight.type)
+            assertEquals(TextUnitType.Sp, style.letterSpacing.type)
+        }
+        // Pasangan yang benar-benar di-lerp oleh TextField: harus bisa diinterpolasi tanpa galat.
+        val mid = lerp(t.bodyLarge, t.bodySmall, 0.5f)
+        assertEquals(TextUnitType.Sp, mid.lineHeight.type)
     }
 
     @Test
