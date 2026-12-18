@@ -11,7 +11,13 @@ plugins {
 
 android {
     namespace = "com.lagfix.fstrim"
-    compileSdk = 37
+    // Batch 1.4.65 (log CI gagal 247): Compose 1.13.1 (BOM 2026.12.00) mewajibkan compileSdk >= 37.1 (checkDebugAarMetadata);
+    // targetSdk TETAP 37 (compileSdk tidak mengubah perilaku runtime).
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "com.lagfix.fstrim"
@@ -75,7 +81,7 @@ kotlin {
 dependencies {
     // v157 (Tahap C): versi = rilis stabil terbaru yang disarankan lint GradleDependency (laporan CI run 9).
     // Compose 1.12 (BOM 2026.09.00) mewajibkan compileSdk 37 + AGP >= 9.2.0 (AGP proyek 9.5.0);
-    // lifecycle 2.11 & activity 1.13 ikut compileSdk 37.
+    // lifecycle 2.11 & activity 1.13 ikut compileSdk 37. Compose 1.13 (BOM 2026.12.00) mewajibkan compileSdk 37.1.
     implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")

@@ -1,5 +1,9 @@
 # Changelog
 
+## Batch 1.4.65
+- Perbaikan build gagal 1.4.64: Compose 1.13.1 (BOM 2026.12.00) mewajibkan compileSdk 37.1; compileSdk dinaikkan 37.0 -> 37.1 (targetSdk tetap 37).
+- Berkas: `app/build.gradle.kts`. Dasar: log CI gagal 247 (`checkDebugAarMetadata`, 4 isu). Belum diuji CI. Peringatan `rememberModalBottomSheetState` deprecated dicatat untuk batch berikutnya.
+
 ## Batch 1.4.64
 - Dependensi: `compose-bom` 2026.09.00 -> 2026.12.00 (hint lint GradleDependency terakhir; batch terpisah karena versi Compose memengaruhi tampilan).
 - Berkas: `app/build.gradle.kts`. Dasar: CI run 125 (1.4.63) hijau penuh (core-ktx 1.20.0 + activity-compose 1.13.1 terverifikasi). Belum diuji CI dgn BOM baru.

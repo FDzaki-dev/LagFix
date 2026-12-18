@@ -3,16 +3,17 @@
 
 # PROJECT_STATE — snapshot kondisi TERKINI (bukan changelog/arsip; riwayat: CHANGELOG.md dan docs/archive/)
 
-## [RESUME POINT] Batch 1.4.64
-- FITUR/BUG: naikkan `androidx.compose:compose-bom` 2026.09.00 -> 2026.12.00 (hint lint `GradleDependency` terakhir; batch sendiri karena versi Compose = perilaku UI). Hanya `app/build.gradle.kts`, tanpa kode Kotlin.
-- BUKTI: CI run 125 (1.4.63) hijau penuh: detekt 0, detektDebug 0, lintDebug 0 error/0 warning (tinggal 1 hint = compose-bom), ArchUnit 7/0, SpotBugs 0, 514 tes lulus, 0 peringatan kompilator, assembleDebug lulus. `core-ktx` 1.20.0 + `activity-compose` 1.13.1 TERVERIFIKASI.
-- STATUS 1.4.64: NOT VERIFIED: kompilasi/lint/tes dgn BOM baru (tunggu CI; sandbox tanpa Maven Google). Perilaku visual Aurora/Neo/Phosphor/tema lain di perangkat NOT VERIFIED.
-- LANGKAH BERIKUTNYA: (a) DAILY UPDATE (ZIP `LagFix_v1.4.64.zip`); (b) CI: lint 0 hint, 514 tes lulus, 0 peringatan kompilator; bila gagal kompilasi/tes/peringatan, perbaiki 1 akar per batch atau kembalikan BOM; (c) uji tampilan tema di perangkat (Aurora, Neo, Phosphor: teks tak terpotong, animasi kartu, navbar); (d) bila hint baru muncul, lanjut bertahap 1 dependensi/batch.
-- MUNDUR: kembalikan `app/build.gradle.kts` ke `LagFix_v1.4.63.zip`.
-- [RESUME POINT] compose-bom 2026.12.00 -> dinaikkan, menunggu CI -> uji tema di perangkat -> hint baru bila ada
+## [RESUME POINT] Batch 1.4.65
+- FITUR/BUG: build gagal di Batch 1.4.64 (log CI 247): `checkDebugAarMetadata` menolak Compose 1.13.1 (BOM 2026.12.00) karena butuh compileSdk >= 37.1, proyek memakai 37.0. Perbaikan: `compileSdk { version = release(37) { minorApiLevel = 1 } }` di `app/build.gradle.kts` (targetSdk TETAP 37; tanpa kode Kotlin).
+- BUKTI: log 247 = 4 isu AAR (`animation-android`, `foundation-layout-android`, `foundation-android`, `ui-android` 1.13.1 semuanya minta 37.1+); runner CI memuat `android-37.1` (SDK_PLATFORMS laporan run 125). Juga muncul peringatan `w:` `MenuSheet.kt:422` `rememberModalBottomSheetState` deprecated (pakai `rememberBottomSheetState`) - BELUM diperbaiki (API baru belum terverifikasi).
+- STATUS 1.4.65: NOT VERIFIED: sintaks DSL `compileSdk { version = release(37) { minorApiLevel = 1 } }`, kompilasi/lint/tes dgn BOM baru (tunggu CI; sandbox tanpa Maven Google).
+- LANGKAH BERIKUTNYA: (a) DAILY UPDATE (ZIP `LagFix_v1.4.65.zip`); (b) CI: `checkDebugAarMetadata` lolos, 514 tes lulus, lint 0 hint; bila DSL ditolak AGP, ganti ke bentuk yg diterima atau MUNDUR; (c) batch BERIKUTNYA: ganti `rememberModalBottomSheetState` di `MenuSheet.kt:422` (peringatan kompilator harus kembali 0); (d) uji tampilan tema di perangkat.
+- MUNDUR: kembalikan `app/build.gradle.kts` ke `LagFix_v1.4.63.zip` (BOM 2026.09.00 + compileSdk 37; CI run 125 hijau).
+- [RESUME POINT] compileSdk 37.1 -> dinaikkan utk BOM 2026.12.00, menunggu CI -> ganti `rememberModalBottomSheetState` (MenuSheet.kt) -> uji tema di perangkat
 
 
 ## Risiko terbuka
+- Batch 1.4.65: DSL `compileSdk { version = release(...) }` belum terbukti CI; `config/spotbugs/spotbugs.gradle.kts` masih memakai `android-37.0` sbg aux classpath (hanya jalur cadangan, bisa memunculkan peringatan kelas hilang, bukan kegagalan); peringatan deprecated `rememberModalBottomSheetState` (MenuSheet.kt:422) tersisa sampai batch berikutnya; Compose 1.13 bisa mengubah tampilan/perilaku UI (NOT VERIFIED di perangkat).
 - Batch 1.4.62: guard fail-open berarti bila server tak terjangkau, run usang bisa tetap rilis (sama dgn perilaku lama); `--build-cache` belum teruji di run nyata; `org.gradle.internal.*` = properti internal Gradle (bisa berubah antar versi, tak berbahaya bila diabaikan).
 - Batch 1.4.60: sekat Aurora 5 dp (lama 1 dp) menambah tinggi per sekat; layar fixed (Pengaturan/Izin) bisa meluber bila ada banyak sekat; pengecualian SpotBugs bergantung nama kelas/metode (`AuroraThemeKt*`/`rememberAuroraPhase`, `AuroraPhases.cycle`).
 - Batch 1.4.59: `Modifier.composed` di `auroraTopEdge` (lint bisa menandai); `LocalWindowInfo.isWindowFocused` hilang saat dialog/notifikasi turun = siklus jeda sebentar (disengaja); tukar fase membangun ulang cache gambar tiap kartu (1x/20 dtk, kecil); `AuroraTheme.kt` top-level non-Composable 8 (ambang 11). Sel Boreal tak lagi berujung violet (sesuai spesifikasi).
@@ -93,6 +94,7 @@
 - ATURAN BATCH TETAP (perintah user 18 Nov 2026: "dilarang keras mengekspor file berisi docs only. Wajib ada perbaikan nyata yang diselingi debugging, jika dirasa belum sempurna!!"; BERLAKU SELAMANYA, JANGAN dihapus/diringkas saat RESUME POINT diganti): (1) DILARANG KERAS mengekspor berkas/ZIP yang hanya berisi docs (`PROJECT_STATE.md`, `CHANGELOG.md`, `README.md`, `PENDING_*`, `docs/**`); v137 & v139 (docs-only) = riwayat, TIDAK BOLEH diulang. (2) Tiap ZIP keluaran WAJIB memuat >= 1 perubahan source/tes NYATA di `app/src/**` hasil perbaikan yang DISELINGI debugging (baca bukti mentah -> temukan akar -> perbaiki -> tambah pencatatan mentah yg membuktikan/membantah di perangkat), selama dirasa belum sempurna. (3) Tak ada bukti baru -> tetap audit kode (debugging statis) & perbaiki cacat nyata yg ditemukan; JANGAN mengarang bukti. (4) GERBANG sebelum mengemas: `diff` vs ZIP basis WAJIB menunjukkan >= 1 berkas di `app/src/**`; 0 berkas -> BATAL kemas, kerjakan perbaikan nyata dulu. (5) Tetap tunduk P0 (stabilitas, zero-regression, DO-NOT-TOUCH, aturan detekt/lint): "perbaikan nyata" BUKAN izin menyentuh DO-NOT-TOUCH tanpa perintah user.
 
 ## Arsip
+- `docs/archive/PROJECT_STATE_batch-1.4.64.md`: RESUME POINT Batch 1.4.64 lengkap (byte-identik; compose-bom 2026.12.00; build gagal log 247, diperbaiki 1.4.65).
 - `docs/archive/PROJECT_STATE_batch-1.4.63.md`: RESUME POINT Batch 1.4.63 lengkap (byte-identik; core-ktx 1.20.0 + activity-compose 1.13.1; CI run 125 hijau).
 - `docs/archive/PROJECT_STATE_batch-1.4.62.md`: RESUME POINT Batch 1.4.62 lengkap (byte-identik; refactor workflow Build APK anti-reconnect).
 - `docs/archive/PROJECT_STATE_batch-1.4.61.md`: RESUME POINT Batch 1.4.61 lengkap (byte-identik; perbaikan pengecualian SpotBugs Aurora).
