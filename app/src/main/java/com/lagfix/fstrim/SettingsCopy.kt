@@ -68,8 +68,17 @@ internal fun bootTrimSummary(shizukuReady: Boolean, reading: BootTrimReading?): 
     else -> "Nilai lain"
 }
 
-/** Ringkasan baris Riwayat: [count] = jumlah baris riwayat tersimpan (maks 30, `Prefs`). Murni. */
-internal fun historySummary(count: Int): String = if (count <= 0) "Belum ada" else "$count proses tercatat"
+/** Batas retensi Riwayat (proses terbaru yang disimpan). HARUS sama dgn `LOG_MAX_LINES` di `Prefs.kt` (dijaga tes). */
+internal const val HISTORY_RETENTION_MAX = 30
+
+/**
+ * Ringkasan tile Riwayat: jumlah proses tersimpan + batas retensi ([HISTORY_RETENTION_MAX]; yang terlama otomatis
+ * diganti) supaya user tahu seberapa jauh riwayat tersimpan. [count] negatif dianggap kosong. Murni, <= 22 karakter.
+ */
+internal fun historySummary(count: Int): String {
+    val head = if (count <= 0) "Belum ada" else "$count proses"
+    return "$head \u00B7 maks $HISTORY_RETENTION_MAX"
+}
 
 /**
  * Lipatan "Atur jarak sendiri" di kartu Jadwal terbuka dari awal bila jarak aktif BUKAN salah satu pilihan cepat

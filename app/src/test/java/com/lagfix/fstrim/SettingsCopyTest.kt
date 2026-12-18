@@ -1,5 +1,6 @@
 package com.lagfix.fstrim
 
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -96,11 +97,18 @@ class SettingsCopyTest {
     }
 
     @Test
-    fun historySummary_countsRecordedRuns() {
-        assertEquals("Belum ada", historySummary(0))
-        assertEquals("Belum ada", historySummary(-1)) // jumlah tak masuk akal tak pernah tampil "-1 proses"
-        assertEquals("1 proses tercatat", historySummary(1))
-        assertEquals("30 proses tercatat", historySummary(30)) // batas Riwayat (Prefs)
+    fun historySummary_countsRecordedRunsAndShowsRetentionLimit() {
+        assertEquals("Belum ada \u00B7 maks 30", historySummary(0))
+        assertEquals("Belum ada \u00B7 maks 30", historySummary(-1)) // jumlah tak masuk akal tak pernah tampil "-1 proses"
+        assertEquals("1 proses \u00B7 maks 30", historySummary(1))
+        assertEquals("30 proses \u00B7 maks 30", historySummary(30)) // batas Riwayat (Prefs)
+    }
+
+    @Test
+    fun historyRetention_matchesPrefsLogLimit() {
+        val prefs = File("src/main/java/com/lagfix/fstrim/Prefs.kt").readText()
+        val limit = Regex("""LOG_MAX_LINES\s*=\s*(\d+)""").find(prefs)?.groupValues?.get(1)?.toInt()
+        assertEquals(limit, HISTORY_RETENTION_MAX)
     }
 
     @Test

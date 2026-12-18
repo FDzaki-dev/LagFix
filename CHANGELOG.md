@@ -1,5 +1,9 @@
 # Changelog
 
+## Batch 1.4.69
+- Menu Riwayat (kartu di tab Utama) disesuaikan dengan standar menu terbaru: kini tile segmen ber-LED status (hijau = proses terakhir berhasil, amber = gagal + pil "Lihat", redup = belum ada/dilewati). Ringkasannya sekarang menampilkan batas retensi: "N proses · maks 30" (30 proses terbaru disimpan, yang terlama otomatis diganti). Sheet Riwayat dan isinya tidak berubah.
+- Berkas: `MainActivity.kt` (`HistoryCard`), `SettingsCopy.kt` (`HISTORY_RETENTION_MAX`, `historySummary`); tes `SettingsCopyTest` diperbarui + tes penjaga batas retensi = `Prefs.LOG_MAX_LINES`. Belum dijalankan di CI dan belum dilihat di perangkat; sandbox tanpa kompilator.
+
 ## Batch 1.4.68
 - Tab Pengaturan, kartu "Pengaturan lain": menu segmentasi dirombak jadi tile berelief cekung dengan LED status (hijau = baik, amber = perlu tindakan, redup = info) dan pil aksi ("Atur", "Siapkan") di kanan bila perlu tindakan; tekan memberi umpan skala/alpha ringan tanpa ripple. Isi sheet dan tema lain tidak berubah; Riwayat dan "Atur jarak sendiri" tetap memakai baris lama.
 - Berkas: `MenuSheet.kt` (`SettingsSegmentTile`, `SegmentTone`), `MainActivity.kt` (`MoreSettingsCard`). Belum dijalankan di CI dan belum dilihat di perangkat; sandbox tanpa kompilator.
