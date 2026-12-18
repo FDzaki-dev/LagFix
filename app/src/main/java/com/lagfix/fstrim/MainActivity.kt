@@ -748,7 +748,7 @@ private fun KeepAliveGuidePage(ctx: Context) {
         contentPadding = FlushPadding,
         shape = FlushShape
     ) {
-        Text("Buka Info Aplikasi LagFix", Modifier.weight(1f))
+        FitText("Buka Info Aplikasi LagFix", Modifier.weight(1f))
         Text("↗", Modifier.decorative())
     }
     // v105 (perintah user, konfigurasi_bypass_restricted_os.md bagian 3): menggantikan aturan
@@ -759,7 +759,7 @@ private fun KeepAliveGuidePage(ctx: Context) {
         contentPadding = FlushPadding,
         shape = FlushShape
     ) {
-        Text(AUTOSTART_ROW_LABEL, Modifier.weight(1f))
+        FitText(AUTOSTART_ROW_LABEL, Modifier.weight(1f))
         Text("↗", Modifier.decorative())
     }
 }
@@ -794,7 +794,7 @@ private fun KeepAliveSwitchPage(
             contentPadding = FlushPadding,
             shape = FlushShape
         ) {
-            Text("Izinkan LagFix berjalan bebas", Modifier.weight(1f))
+            FitText("Izinkan LagFix berjalan bebas", Modifier.weight(1f))
             Text("↗", Modifier.decorative())
         }
     }
@@ -934,14 +934,14 @@ private fun BootTrimBody(ui: UiState, vm: MainViewModel) {
             enabled = canChange,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text(bootTrimActionLabel(reading))
+            FitText(bootTrimActionLabel(reading))
         }
     }
     TextButton(
         onClick = { vm.changeBootTrim(false) },
         enabled = canChange && reading != BootTrimReading.Unset,
         modifier = Modifier.fillMaxWidth()
-    ) { Text("Kembalikan ke bawaan Android") }
+    ) { FitText("Kembalikan ke bawaan Android") }
 }
 
 // v31 (laporan user: fix v30 blm cukup — folder Download/LagFix/ tetap 0 muncul di file
@@ -1281,7 +1281,7 @@ internal fun LinkRow(label: String, onClick: () -> Unit) {
         contentPadding = FlushPadding,
         shape = FlushShape
     ) {
-        Text(label, Modifier.weight(1f))
+        FitText(label, Modifier.weight(1f))
         Text("↗", Modifier.decorative())
     }
 }
@@ -1299,7 +1299,7 @@ private fun AboutRow(label: String, onClick: () -> Unit) {
         contentPadding = FlushPadding,
         shape = FlushShape
     ) {
-        Text(label, Modifier.weight(1f))
+        FitText(label, Modifier.weight(1f))
         Text("›", Modifier.decorative())
     }
 }
@@ -1323,7 +1323,7 @@ private fun AboutDialog(
                 Text("Versi: " + (versionName?.takeIf { it.isNotBlank() } ?: "tidak diketahui"))
                 Text("Paket: $packageName")
                 TextButton(onClick = onOpenSource, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                    Text("Source & developer", Modifier.weight(1f))
+                    FitText("Source & developer", Modifier.weight(1f))
                     Text("↗", Modifier.decorative())
                 }
             }
@@ -1707,7 +1707,7 @@ private fun FoldHeader(label: String, expanded: Boolean, onToggle: () -> Unit) {
         modifier = Modifier.fillMaxWidth().semantics { stateDescription = if (expanded) "Terbuka" else "Tertutup" },
         colors = foldBarColors() // v177: pil = latar tombol itu sendiri (satu lapis), bukan background luar
     ) {
-        Text(label, Modifier.weight(1f))
+        FitText(label, Modifier.weight(1f))
         // Batch 1.4.20 (rekaman 1.4.19): glif ▴/▾ hanya ~6 dp (terbaca seperti titik); pakai chevron gambar yang sama
         // dgn baris seksi (SectionChevron), warna = isi pil (aksen).
         SectionChevron(expanded, LocalContentColor.current)
@@ -1752,7 +1752,7 @@ private fun BackgroundRestrictedNotice(ctx: Context) {
         contentPadding = FlushPadding,
         shape = FlushShape
     ) {
-        Text("Buka Info Aplikasi LagFix", Modifier.weight(1f))
+        FitText("Buka Info Aplikasi LagFix", Modifier.weight(1f))
         Text("↗", Modifier.decorative())
     }
 }

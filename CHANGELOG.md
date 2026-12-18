@@ -1,5 +1,10 @@
 # Changelog
 
+## Batch 1.4.53
+- Teks tombol/baris tautan di `MainActivity.kt` (`LinkRow`, `AboutRow`, `FoldHeader`, info aplikasi, izin baterai, bypass boot-trim, "Source & developer", "Kembalikan ke bawaan Android") kini `FitText`: satu baris yang mengecil sampai muat, tanpa terbungkus/elipsis/klip.
+- Berkas: `MainActivity.kt`. Belum dijalankan di CI dan belum dilihat di perangkat; sandbox tanpa `kotlinc`.
+- Dasar: "Lanjut"; antrian lama nomor 3 (perintah 1.4.27).
+
 ## Batch 1.4.52
 - Label sakelar (`ToggleRow`) dan judul kartu (`CardTitle`) kini `FitText`: satu baris yang mengecil sampai muat, tanpa terbungkus/elipsis/klip. Keterangan tetap boleh 1-2 baris. TalkBack: judul tetap heading.
 - Berkas: `MainActivity.kt`. Belum dijalankan di CI dan belum dilihat di perangkat; sandbox tanpa `kotlinc`.
