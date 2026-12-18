@@ -1,5 +1,10 @@
 # Changelog
 
+## Batch 1.4.56
+- Tema baru "Aurora Borealis" (Pengaturan > Tampilan), adopsi penuh dari berkas konfigurasi tema dalam satu fase: langit malam kutub berwarna navy dengan aksen zamrud, sian, dan ungu kosmik. Kartu, tombol, chip, switch, dan bilah navigasi berelief 3D ringan; tombol utama zamrud ke sian dengan teks gelap yang terbaca; latar berpendar halus zamrud dan ungu; kartu berkilau gelombang aurora tipis di sisi atas.
+- Hanya tema dark; tanpa blur berat dan tanpa font tambahan (memakai font sistem). Tema lain tidak berubah.
+- Berkas: `AuroraTheme.kt` (baru), `Design.kt`, `ReliefOrnament.kt`, `ArchitectureTest.kt`, `AuroraThemeTest.kt` (baru, 15 tes). Belum dijalankan di CI dan belum dilihat di perangkat; sandbox tanpa pustaka Compose (hanya pemeriksaan sintaks `kotlinc` dan hitung ulang kontras).
+
 ## Batch 1.4.55
 - Anti-jank halaman yang diperkecil (`FitPage`): animasi tinggi kartu tetap ada, tetapi tidak lagi berjalan di salinan halaman tak terlihat (`Probe`) saat isi diperkecil; dulu salinan itu memaksa ukur ulang halaman dan skala tiap frame. Kartu di halaman yang terlihat tetap beranimasi halus.
 - Berkas: `Design.kt` (`LocalCardSizeAnimation`, `GlassCard`), `MenuSheet.kt` (`FitPage`, `ProbeColumn`). Belum dijalankan di CI dan belum diukur di perangkat; sandbox tanpa `kotlinc`.

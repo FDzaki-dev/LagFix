@@ -1,0 +1,14 @@
+[BRANDING_NAME: LagFix]
+[TERMUX_ROOT: LagFix]
+
+# PROJECT_STATE arsip Batch 1.4.55
+
+## [RESUME POINT] Batch 1.4.55
+- FITUR/BUG: anti-jank kandidat (2) dengan ALTERNATIF lebih murah (izin user: "kalau ada versi alternatifnya yang lebih baik/murah, sah-sah saja kamu eksekusi"): animasi tinggi kartu TIDAK dimatikan. Akar masalah: saat `FitPage` memperkecil isi (skala < 1) slot `Probe` tetap terkomposisi (tak terlihat) dan kartu `animateSize` di dalamnya menganimasikan tinggi tiap frame -> `Probe` diukur ulang per frame, skala (dari tinggi `Probe`) berubah per frame, `Body` ikut diukur ulang pada lebar `lebar/skala` yang bergeser. Kini: `Design.kt` `LocalCardSizeAnimation` (`compositionLocalOf { true }`); `GlassCard` memakai `animateSize && LocalCardSizeAnimation.current` (satu titik untuk 7 tema, tema tak disentuh). `MenuSheet.kt` `FitPage`: `probeHidden` (State, ditulis hanya saat `scale < 1` berubah) + `ProbeColumn` menyediakan `LocalCardSizeAnimation = !hidden` HANYA ke slot `Probe`. Hasil: `Probe` tersembunyi memberi tinggi alami final seketika (skala stabil, ukuran `Probe` ter-cache); animasi tinggi di `Body` (terlihat) dan di `Probe` saat skala 1 (halaman muat) TETAP hidup. Algoritme ukur `Probe`/`Body` tak diubah.
+- BUKTI: CI run 115 (1.4.53) hijau penuh (arsip 1.4.54: `docs/archive/PROJECT_STATE_batch-1.4.54.md`). Belum ada laporan CI untuk 1.4.54/1.4.55.
+- STATUS 1.4.55: PASS (statis): satu pemanggil `GlassCard` tak berubah tanda tangan; impor ditambah berurutan (`compositionLocalOf`; `CompositionLocalProvider`, `State`, `mutableStateOf`); baris baru <= 120; `Probe` ditulis lewat `ProbeColumn` (tanpa mengukur satu `Measurable` dua kali). NOT VERIFIED: kompilasi, detekt, lint, 488 tes (tunggu CI); jank/animasi di perangkat.
+- KANDIDAT JANK BERIKUTNYA: (1) `FitPage` komposisi ganda saat skala < 1 (isi dikomposisi dua kali) -> JANGAN ubah algoritme tanpa uji perangkat; cache tinggi alami basi bila isi berubah dari dalam; JANGAN mengukur satu `Measurable` dua kali dalam satu pass. Selain itu pemindaian pembacaan state animasi sudah bersih.
+- ANTRIAN LAMA (ditunda): (1) dialog isi log -> sheet berhalaman: DITOLAK (baris panjang terpotong, titik halaman meluber); (2) penataan isi per halaman sheet.
+- LANGKAH BERIKUTNYA: (a) DAILY UPDATE (ZIP `LagFix_v1.4.55.zip`); (b) CI: 488 tes + detekt 0 + lint (kirim laporan); (c) perangkat: pada halaman yang diperkecil (font besar/layar sempit) buka/tutup kartu bertinggi animasi (mis. Riwayat, status pembaruan) = tak tersendat, tak berkedip/melompat; pada halaman muat animasi tinggi tetap halus; (d) bila ada lompatan saat halaman beralih muat <-> diperkecil: catat dan laporkan.
+- MUNDUR: kembalikan `Design.kt` + `MenuSheet.kt` ke `LagFix_v1.4.54.zip`.
+- [RESUME POINT] animasi tinggi kartu -> dimatikan hanya di `Probe` tersembunyi, menunggu CI -> kirim laporan CI / laporkan lompatan visual di perangkat
