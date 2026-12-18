@@ -1,5 +1,9 @@
 # Changelog
 
+## Batch 1.4.60
+- Tema Aurora Borealis fase 3: sekat antarbaris di tema ini kini berornamen (garis memudar di ujung + berlian kecil di tengah yang ikut warna fase). Tema lain tidak berubah.
+- SpotBugs: 4 temuan noise kode jam siklus (CI run 121) disaring sempit. Berkas: `AuroraTheme.kt`, `Design.kt`, `AuroraThemeTest.kt`, `config/spotbugs/exclude.xml`.
+
 ## Batch 1.4.59
 - Tema Aurora Borealis fase 2: warna ornamen (strip puncak kartu, siku HUD, tirai atas, garis tepi bilah) kini berganti tiap 20 detik melalui 4 fase (Emerald, Cyan, Violet, Magenta). Berhenti saat layar mati/app di latar; tetap di fase 1 bila hemat baterai atau animasi sistem dimatikan. Tukar warna seketika, tanpa animasi; warna teks dan tombol tidak berubah.
 - Berkas: `AuroraTheme.kt`, `Design.kt` (1 baris), `AuroraThemeTest.kt` (+3 tes). Dasar: CI run 120 (1.4.58) hijau penuh.

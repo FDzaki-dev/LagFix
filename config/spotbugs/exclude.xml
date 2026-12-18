@@ -202,4 +202,18 @@
         <Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/>
         <Class name="~com\.lagfix\.fstrim\.PermissionTabKt.*"/>
     </Match>
+    <!-- Batch 1.4.59 (CI run 121, 4 temuan, semuanya di kode jam siklus Aurora): (a) NP_NONNULL_PARAM_VIOLATION x2 di
+         `AuroraPhases.cycle` = mesin status coroutine (`delay` melanjutkan dgn hasil null; tak ada null di kode sumber);
+         (b) NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE x2 di `rememberAuroraPhase` = hasil `remember {}` (cache Composer)
+         dibaca "mungkin null" (nilainya `mutableIntStateOf(0)`). Disaring SEMPIT: pattern + kelas/metode itu saja. -->
+    <Match>
+        <Class name="com.lagfix.fstrim.AuroraPhases"/>
+        <Method name="cycle"/>
+        <Bug pattern="NP_NONNULL_PARAM_VIOLATION"/>
+    </Match>
+    <Match>
+        <Class name="~com\\.lagfix\\.fstrim\\.AuroraThemeKt.*"/>
+        <Method name="rememberAuroraPhase"/>
+        <Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/>
+    </Match>
 </FindBugsFilter>

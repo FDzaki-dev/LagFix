@@ -614,7 +614,11 @@ private const val FOLD_BAR_ALPHA = 0.08f
 
 @Composable
 internal fun SectionDivider() {
-    HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = DIVIDER_ALPHA))
+    if (LocalAppTheme.current == AppTheme.AURORA) {
+        AuroraDivider() // Batch 1.4.60: sekat berornamen (garis memudar + berlian fase)
+    } else {
+        HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = DIVIDER_ALPHA))
+    }
 }
 
 /**

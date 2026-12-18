@@ -341,4 +341,13 @@ class AuroraThemeTest {
             assertTrue(contrast(AuroraPalette.TextSecondary, plate) >= 4.5)
         }
     }
+
+    @Test
+    fun divider_staysThinAndAsVisibleAsTheOldOne() {
+        val g = AuroraGeometry
+        assertTrue(g.DIVIDER_DIAMOND_DP <= g.DIVIDER_HEIGHT_DP)
+        assertTrue(g.DIVIDER_HEIGHT_DP <= 8f) // layar fixed: tiap sekat hanya menambah <= 7 dp dari 1 dp lama
+        assertEquals(0.18f, g.DIVIDER_ALPHA, 0f) // = DIVIDER_ALPHA sekat lama (Design.kt)
+        assertTrue(g.DIVIDER_CENTER_ALPHA >= g.DIVIDER_ALPHA)
+    }
 }

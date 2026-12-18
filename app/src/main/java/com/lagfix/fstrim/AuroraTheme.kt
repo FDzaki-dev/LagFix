@@ -9,6 +9,9 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -68,6 +71,10 @@ import kotlinx.coroutines.flow.collectLatest
 // memakai warna fase, dibaca di fase gambar (`drawWithCache`/`drawWithContent`): TANPA rekomposisi dan tanpa mengubah
 // `colorScheme` (teks aman kontras: magenta/violet fase 2-3 < 4,5 sebagai teks). Tanpa transisi 0,7 dtk spesifikasi
 // (pilar: dilarang animasi tema): tukar warna seketika. Latar (bake) tetap emerald + violet.
+//
+// Batch 1.4.60 (FASE 3): sekat berornamen `AuroraDivider` (3D) menggantikan `SectionDivider` di tema ini: garis 1 dp
+// memudar di kedua ujung + berlian 4 dp di tengah berwarna kedua fase. Silang mikro header (3C) dan paket glif (3E)
+// TIDAK dibuat: butuh komposabel header baru / glif font (risiko glif jatuh ke font cadangan).
 //
 // Pemetaan spesifikasi -> Compose:
 // - tangga permukaan bg-void < bg-primary < bg-secondary < bg-elevated (< bg-hover) = tangga luminansi 4 tingkat mesin
@@ -184,6 +191,48 @@ internal fun rememberAuroraPhase(active: Boolean): State<Int> {
         }
     }
     return phase
+}
+
+/**
+ * Sekat berornamen Aurora (3D): garis 1 dp transparan -> teks 0,18 -> warna kedua fase -> teks 0,18 -> transparan,
+ * berlian 4 dp di tengah. Menggantikan `HorizontalDivider` di tema ini; fase dibaca di fase gambar (cache dibangun
+ * ulang 1x/20 dtk). Anggaran: 1 garis + 1 path.
+ */
+@Composable
+internal fun AuroraDivider() {
+    val clock = LocalAuroraPhase.current
+    Spacer(
+        Modifier
+            .fillMaxWidth()
+            .height(AuroraGeometry.DIVIDER_HEIGHT_DP.dp)
+            .drawWithCache {
+                val g = AuroraGeometry
+                val phase = AuroraPhases.at(clock?.value ?: 0)
+                val ink = AuroraPalette.TextPrimary.copy(alpha = g.DIVIDER_ALPHA)
+                val line = Brush.horizontalGradient(
+                    0f to Color.Transparent,
+                    0.2f to ink,
+                    0.5f to phase.secondary.copy(alpha = g.DIVIDER_CENTER_ALPHA),
+                    0.8f to ink,
+                    1f to Color.Transparent
+                )
+                val cx = size.width / 2f
+                val cy = size.height / 2f
+                val r = g.DIVIDER_DIAMOND_DP.dp.toPx() / 2f
+                val diamond = Path().apply {
+                    moveTo(cx, cy - r)
+                    lineTo(cx + r, cy)
+                    lineTo(cx, cy + r)
+                    lineTo(cx - r, cy)
+                    close()
+                }
+                val color = phase.secondary
+                onDrawBehind {
+                    drawLine(line, Offset(0f, cy), Offset(size.width, cy), 1.dp.toPx())
+                    drawPath(diamond, color)
+                }
+            }
+    )
 }
 
 internal val auroraScheme = darkColorScheme(
@@ -374,6 +423,12 @@ internal object AuroraGeometry {
     const val BRACKET_ARM_DP = 9f
     const val BRACKET_STROKE_DP = 2f
     const val BRACKET_ALPHA = 0.75f
+
+    /** Sekat (3D): tinggi 5 dp, berlian 4 dp; garis memudar (stop 0 / 0,2 / 0,5 / 0,8 / 1), alpha = sekat lama. */
+    const val DIVIDER_HEIGHT_DP = 5f
+    const val DIVIDER_DIAMOND_DP = 4f
+    const val DIVIDER_ALPHA = 0.18f
+    const val DIVIDER_CENTER_ALPHA = 0.75f
 
     /** Latar bake setengah resolusi (gradien mulus, aman di-upscale). */
     const val BAKE_SCALE = 0.5f
