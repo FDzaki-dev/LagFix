@@ -1,5 +1,10 @@
 # Changelog
 
+## Batch 1.4.46
+- Anti-jank navigasi tab: bilah navbar tidak lagi direkomposisi di tengah geser halaman maupun saat fade navbar mulai/selesai (status tab terpilih kini dibaca di fase semantik, bukan komposisi); status kunci geser dibaca di pager, bukan di Scaffold. Tampilan dan perilaku tab tidak berubah.
+- Berkas: `TabChrome.kt`, `MainActivity.kt`. Belum dijalankan di CI dan belum diukur di perangkat; sandbox tanpa `kotlinc`.
+- Dasar: user memerintahkan cegah lagging/stuttering/jank dan minimalkan recomposition. Kandidat berikutnya (`FitPage` komposisi ganda) dicatat di `PROJECT_STATE.md`.
+
 ## Batch 1.4.45
 - Perbaikan detekt dari CI run 106: dua baris komentar terlalu panjang di `MainActivity.kt`. Tanpa perubahan perilaku.
 - Dasar: CI run 106 (Batch 1.4.44): 488 tes lulus, SpotBugs 0, lint 0 error. Transisi tab (navbar = fade, isi tab = geser) dikonfirmasi user di perangkat.

@@ -224,7 +224,7 @@ private fun HomeScreen(vm: MainViewModel) {
             // Batch 1.4.0: kapsul melayang + indikator meluncur; `position` = halaman + pecahan geser pager (dipakai
             // indikator saat user menggeser isi tab). Batch 1.4.43: ketuk/lepas jari di bilah = fade (`TabFade`).
             LagNavBar(
-                selectedTab = if (fade.fading) targetTab else pagerState.currentPage,
+                selectedTab = { if (fade.fading) targetTab else pagerState.currentPage }, // 1.4.46: dibaca lambat
                 updateAvailable = ui.updateResult is UpdateResult.Available,
                 position = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
                 onSelect = { tab ->
@@ -239,7 +239,7 @@ private fun HomeScreen(vm: MainViewModel) {
         LagTabPager(
             state = pagerState,
             alpha = { fade.alpha.value },
-            swipeEnabled = !fade.fading,
+            swipeEnabled = { !fade.fading }, // 1.4.46: dibaca di LagTabPager, bukan di Scaffold
             modifier = Modifier.padding(pad).fillMaxSize()
         ) { tab ->
             when (tab) {

@@ -7,6 +7,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -24,7 +25,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Badge
@@ -58,6 +58,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
@@ -249,7 +250,8 @@ internal class TabFade(private val pager: PagerState) {
 
 /**
  * Isi tab: `HorizontalPager` (tab aktif = `state.currentPage`, state tersimpan saat rotasi). DUA cara pindah tab:
- * (1) geser jari di isi halaman = animasi pager BAWAAN (halaman mengikuti jari lalu menempel; [swipeEnabled]);
+ * (1) geser jari di isi halaman = animasi pager BAWAAN (halaman mengikuti jari lalu menempel; [swipeEnabled] =
+ * lambda yang dibaca di sini, Batch 1.4.46);
  * (2) lewat navbar = [TabFade] (fade keluar/masuk, pager meloncat). [alpha] = alpha seluruh halaman (dibaca di
  * lapisan gambar; di bawah 1 = lapisan sementara selama ~280 ms pergantian navbar). [beyondViewportPageCount] 1 =
  * halaman tetangga sudah dikomposisi sebelum jari menyentuh. Batch 1.4.35: tiap halaman = [FitPage] (MenuSheet.kt)
@@ -259,7 +261,7 @@ internal class TabFade(private val pager: PagerState) {
 internal fun LagTabPager(
     state: PagerState,
     alpha: () -> Float,
-    swipeEnabled: Boolean,
+    swipeEnabled: () -> Boolean,
     modifier: Modifier = Modifier,
     content: @Composable (tab: Int) -> Unit
 ) {
@@ -267,7 +269,7 @@ internal fun LagTabPager(
         state = state,
         modifier = modifier.graphicsLayer { this.alpha = alpha() },
         beyondViewportPageCount = 1,
-        userScrollEnabled = swipeEnabled
+        userScrollEnabled = swipeEnabled()
     ) { tab ->
         FitPage(Modifier.fillMaxSize().padding(LagSpacing.lg)) { content(tab) }
     }
@@ -404,12 +406,14 @@ internal fun Modifier.lagNavPointer(
  * pager; dibaca di fase gambar -> tanpa rekomposisi per frame) dan melar di antara dua tab. Menyentuh = kapsul
  * membesar [NAV_PRESS_SCALE]; geser jari di kapsul = indikator mengikuti jari waktu-nyata, halaman tujuan baru
  * muncul setelah jari dilepas ([lagNavPointer], [NavPointer]). Semantik tab sama seperti
- * sebelumnya (`selectable` + `Role.Tab` + `selectableGroup`). [onSelect] menerima indeks tab (0 Utama, 1 Pengaturan,
+ * sebelumnya (`clickable` `Role.Tab` + `semantics { selected }` + `selectableGroup`). Batch 1.4.46: [selectedTab] =
+ * lambda yang dibaca di blok semantics (bukan di komposisi) -> bilah tak direkomposisi saat halaman pager berganti
+ * atau `fading` berubah. [onSelect] menerima indeks tab (0 Utama, 1 Pengaturan,
  * [TAB_UPDATE] Pembaruan); [updateAvailable] menampilkan titik `Badge` pada ikon Pembaruan.
  */
 @Composable
 internal fun LagNavBar(
-    selectedTab: Int,
+    selectedTab: () -> Int,
     updateAvailable: Boolean,
     position: () -> Float,
     onSelect: (Int) -> Unit,
@@ -488,15 +492,15 @@ internal fun LagNavBar(
         ) {
             NavIndicator(position = shown, modifier = indicator)
             Row(Modifier.fillMaxSize()) {
-                LagNavItem(0, selectedTab == 0, { select(0) }, "Utama", shown, accent) {
+                LagNavItem(0, { selectedTab() == 0 }, { select(0) }, "Utama", shown, accent) {
                     Icon(painterResource(R.drawable.ic_nav_home), contentDescription = null, modifier = navIcon)
                 }
-                LagNavItem(1, selectedTab == 1, { select(1) }, "Pengaturan", shown, accent) {
+                LagNavItem(1, { selectedTab() == 1 }, { select(1) }, "Pengaturan", shown, accent) {
                     Icon(painterResource(R.drawable.ic_nav_settings), contentDescription = null, modifier = navIcon)
                 }
                 LagNavItem(
                     index = TAB_UPDATE,
-                    selected = selectedTab == TAB_UPDATE,
+                    selected = { selectedTab() == TAB_UPDATE },
                     onClick = { select(TAB_UPDATE) },
                     label = "Pembaruan",
                     position = shown,
@@ -514,7 +518,7 @@ internal fun LagNavBar(
                 }
                 LagNavItem(
                     index = TAB_PERMISSION,
-                    selected = selectedTab == TAB_PERMISSION,
+                    selected = { selectedTab() == TAB_PERMISSION },
                     onClick = { select(TAB_PERMISSION) },
                     label = "Izin",
                     position = shown,
@@ -560,7 +564,7 @@ private fun NavIndicator(position: () -> Float, modifier: Modifier) {
 @Composable
 private fun RowScope.LagNavItem(
     index: Int,
-    selected: Boolean,
+    selected: () -> Boolean,
     onClick: () -> Unit,
     label: String,
     position: () -> Float,
@@ -573,13 +577,13 @@ private fun RowScope.LagNavItem(
         modifier
             .weight(1f)
             .fillMaxHeight()
-            .selectable(
-                selected = selected,
-                onClick = onClick,
-                role = Role.Tab,
+            .clickable(
                 interactionSource = interaction,
-                indication = null
-            ),
+                indication = null,
+                role = Role.Tab,
+                onClick = onClick
+            )
+            .semantics { this.selected = selected() },
         contentAlignment = Alignment.Center
     ) {
         NavItemFace(MaterialTheme.colorScheme.onSurfaceVariant, label, Modifier, icon)
