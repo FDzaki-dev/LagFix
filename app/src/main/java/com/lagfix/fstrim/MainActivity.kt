@@ -177,9 +177,9 @@ private fun HomeScreen(vm: MainViewModel) {
             if (page != prefs.lastTab) prefs.lastTab = page // tanpa tulis ulang nilai yang sama saat start
         }
     }
-    // Batch 1.4.43 (perintah user: pergantian tab = fade in-out, bukan geser): `TabFade` memudarkan halaman lama,
-    // melompatkan pager, lalu memudarkan halaman tujuan. `targetTab` = tab yang DIKETUK/dilepas jari (langsung, agar
-    // indikator navbar meluncur seketika); `pagerState.currentPage` baru berganti di tengah fade.
+    // Batch 1.4.43 (pindah tab LEWAT NAVBAR = fade in-out, bukan geser): `TabFade` memudarkan halaman lama,
+    // melompatkan pager, lalu memudarkan halaman tujuan. `targetTab` = tab yang diketuk/dilepas jari (langsung); dipakai
+    // navbar hanya selama fade. Batch 1.4.44: geser jari di ISI tab tetap animasi pager bawaan.
     val fade = remember(pagerState) { TabFade(pagerState) }
     var targetTab by remember { mutableIntStateOf(pagerState.currentPage) }
     var showRunConfirm by rememberSaveable { mutableStateOf(false) } // v11: konfirmasi sebelum jalankan manual
@@ -221,11 +221,12 @@ private fun HomeScreen(vm: MainViewModel) {
         bottomBar = {
             // Batch 1.3.8 (laporan user: bilah navigasi terlalu tebal): `LagNavBar` (TabChrome.kt), dulu
             // `NavigationBar` M3 80 dp; 1.3.9: 48 dp + inset gestur. Semantik tab, titik Badge tak berubah.
-            // Batch 1.4.0: kapsul melayang + indikator meluncur. Batch 1.4.43: indikator punya posisi sendiri (jari /
-            // peluncuran), halaman tujuan berganti dgn fade (`TabFade`) saat tab diketuk atau jari dilepas.
+            // Batch 1.4.0: kapsul melayang + indikator meluncur; `position` = halaman + pecahan geser pager (dipakai
+            // indikator saat user menggeser isi tab). Batch 1.4.43: ketuk/lepas jari di bilah = fade (`TabFade`).
             LagNavBar(
-                selectedTab = targetTab,
+                selectedTab = if (fade.fading) targetTab else pagerState.currentPage,
                 updateAvailable = ui.updateResult is UpdateResult.Available,
+                position = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
                 onSelect = { tab ->
                     targetTab = tab
                     fade.select(tab, scope)
@@ -233,11 +234,12 @@ private fun HomeScreen(vm: MainViewModel) {
             )
         }
     ) { pad ->
-        // Batch 1.4.43: `LagTabPager` (TabChrome.kt) = penyimpan halaman tanpa geseran; alpha dari `TabFade`.
+        // Batch 1.4.44: `LagTabPager` (TabChrome.kt): geser isi = pager bawaan; pindah via navbar = alpha dari `TabFade`.
         // Callback/state/argumen tab identik 1.3.8.
         LagTabPager(
             state = pagerState,
             alpha = { fade.alpha.value },
+            swipeEnabled = !fade.fading,
             modifier = Modifier.padding(pad).fillMaxSize()
         ) { tab ->
             when (tab) {

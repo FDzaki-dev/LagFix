@@ -36,7 +36,6 @@ import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -208,21 +207,34 @@ internal const val TAB_FADE_OUT_MS = 110
 internal const val TAB_FADE_IN_MS = 170
 
 /**
- * Pergantian tab dgn FADE (Batch 1.4.43, perintah user: "animasi tab yang dituju itu fade in-out, bukan macam slide
- * ppt"): halaman lama memudar keluar ([TAB_FADE_OUT_MS]), pager LONCAT ke halaman tujuan (`scrollToPage`, tanpa
- * geseran), satu frame ditunggu agar halaman tujuan selesai diukur selagi masih transparan, lalu memudar masuk
- * ([TAB_FADE_IN_MS]). [alpha] dibaca di fase gambar ([LagTabPager]). Pilihan beruntun: yang lama dibatalkan, pudar
- * berlanjut dari alpha saat itu (tak pernah tertinggal transparan: pudar-masuk SELALU dijalankan).
+ * Pergantian tab LEWAT NAVBAR dgn FADE (Batch 1.4.43; user: "animasi tab yang dituju itu fade in-out, bukan macam slide
+ * ppt"; 1.4.44: geser jari di ISI tab kembali ke animasi pager bawaan): halaman lama memudar keluar
+ * ([TAB_FADE_OUT_MS]), pager LONCAT ke halaman tujuan (`scrollToPage`, tanpa geseran), satu frame ditunggu agar halaman
+ * tujuan selesai diukur selagi masih transparan, lalu memudar masuk ([TAB_FADE_IN_MS]). [alpha] dibaca di fase gambar
+ * ([LagTabPager]); [fading] = true sejak [select] sampai pudar-masuk selesai (geser jari dikunci selama itu).
+ * Pilihan beruntun: yang lama dibatalkan, pudar berlanjut dari alpha saat itu (tak pernah tertinggal transparan:
+ * pudar-masuk SELALU dijalankan); [gen] mencegah coroutine lama (yang dibatalkan) mematikan [fading] milik yang baru.
  */
 @Stable
 internal class TabFade(private val pager: PagerState) {
     val alpha = Animatable(1f)
+    var fading by mutableStateOf(false)
+        private set
     private var job: Job? = null
+    private var gen = 0
 
     /** Mulai pergantian ke [tab] (batalkan yang sedang jalan). */
     fun select(tab: Int, scope: CoroutineScope) {
+        val mine = ++gen
+        fading = true
         job?.cancel()
-        job = scope.launch { switchTo(tab) }
+        job = scope.launch {
+            try {
+                switchTo(tab)
+            } finally {
+                if (mine == gen) fading = false
+            }
+        }
     }
 
     private suspend fun switchTo(tab: Int) {
@@ -236,17 +248,18 @@ internal class TabFade(private val pager: PagerState) {
 }
 
 /**
- * Isi tab: `HorizontalPager` yang HANYA dipakai sbg penyimpan halaman (tab aktif = `state.currentPage`, state
- * tersimpan saat rotasi) TANPA geseran: `userScrollEnabled = false`, perpindahan lewat [TabFade] (fade keluar/masuk).
- * Batch 1.4.43: sebelumnya slider yg mengikuti jari (1.3.9-1.4.42). [alpha] = alpha seluruh halaman (dibaca di
- * lapisan gambar; di bawah 1 = lapisan sementara selama ~280 ms pergantian). [beyondViewportPageCount] 1 = halaman
- * tetangga sudah dikomposisi, jadi lompatan tak menunggu komposisi berat. Batch 1.4.35: tiap halaman = [FitPage]
- * (MenuSheet.kt) TANPA `verticalScroll`: isi selalu muat tinggi halaman, bila lebih tinggi diperkecil rata.
+ * Isi tab: `HorizontalPager` (tab aktif = `state.currentPage`, state tersimpan saat rotasi). DUA cara pindah tab:
+ * (1) geser jari di isi halaman = animasi pager BAWAAN (halaman mengikuti jari lalu menempel; [swipeEnabled]);
+ * (2) lewat navbar = [TabFade] (fade keluar/masuk, pager meloncat). [alpha] = alpha seluruh halaman (dibaca di
+ * lapisan gambar; di bawah 1 = lapisan sementara selama ~280 ms pergantian navbar). [beyondViewportPageCount] 1 =
+ * halaman tetangga sudah dikomposisi sebelum jari menyentuh. Batch 1.4.35: tiap halaman = [FitPage] (MenuSheet.kt)
+ * TANPA `verticalScroll`: isi selalu muat tinggi halaman, bila lebih tinggi diperkecil rata.
  */
 @Composable
 internal fun LagTabPager(
     state: PagerState,
     alpha: () -> Float,
+    swipeEnabled: Boolean,
     modifier: Modifier = Modifier,
     content: @Composable (tab: Int) -> Unit
 ) {
@@ -254,7 +267,7 @@ internal fun LagTabPager(
         state = state,
         modifier = modifier.graphicsLayer { this.alpha = alpha() },
         beyondViewportPageCount = 1,
-        userScrollEnabled = false
+        userScrollEnabled = swipeEnabled
     ) { tab ->
         FitPage(Modifier.fillMaxSize().padding(LagSpacing.lg)) { content(tab) }
     }
@@ -292,57 +305,59 @@ internal object NavPointerMath {
 }
 
 /**
- * Penunjuk waktu-nyata bilah (Batch 1.4.42: "navbar real-time pointer, tab yang dituju muncul belakangan"; 1.4.43:
- * sumber posisi tunggal). Indikator SELALU digambar dari [settle] (posisi tab kontinu) kecuali selama jari menggeser:
- * saat itu MENGIKUTI JARI piksel demi piksel ([scrubPos]) dan halaman TIDAK disentuh. Jari dilepas -> [release]: tab
- * terdekat dipilih ([onSelect]) dan indikator meluncur ke sana. Ketukan/tab berganti dari luar -> [glideTo].
- * Halaman tujuan sendiri berganti dgn fade ([TabFade]), bukan geser, jadi posisi pager TIDAK lagi dipakai indikator.
+ * Penunjuk waktu-nyata bilah (Batch 1.4.42: "navbar real-time pointer, tab yang dituju muncul belakangan").
+ * Sumber posisi indikator ([shown]), berurutan: (1) JARI ([scrubPos]) selama menggeser di kapsul, halaman tidak
+ * disentuh; (2) PELUNCURAN ([gliding], posisi [settle]) setelah jari lepas ([release]) atau navbar diketuk
+ * ([glide]) selagi halaman berganti dgn fade ([TabFade]); (3) selain itu POSISI PAGER (geser jari di isi tab = pager
+ * bawaan; indikator mengikutinya, Batch 1.4.44). Serah-terima peluncuran -> pager mulus: peluncuran (300 ms) lebih
+ * lama dari fade (~280 ms), jadi pager sudah di tab tujuan saat peluncuran selesai.
  */
 @Stable
-private class NavPointer(initial: Int) {
+private class NavPointer {
     var scrubPos by mutableStateOf<Float?>(null)
-    private val settle = Animatable(initial.toFloat())
-    private var job: Job? = null
-
-    /** Benar selama peluncuran lepas-jari berjalan (diatur sinkron, bukan state). */
-    var releasing = false
+    var gliding by mutableStateOf(false)
         private set
+    private val settle = Animatable(0f)
+    private var job: Job? = null
+    private var gen = 0
 
-    /** Posisi indikator yang digambar: jari bila sedang menggeser, selain itu posisi peluncuran. */
-    fun shown(): Float = scrubPos ?: settle.value
+    /** Posisi indikator yang digambar; [pager] = posisi tab kontinu dari pager. */
+    fun shown(pager: Float): Float = scrubPos ?: if (gliding) settle.value else pager
 
-    /** Jari mulai menggeser: batalkan peluncuran lepas-jari yang masih jalan. */
+    /** Jari mulai menggeser: batalkan peluncuran yang masih jalan (jari yang menentukan). */
     fun cancelSettle() {
+        gen++
         job?.cancel()
         job = null
+        gliding = false
     }
 
-    /** Luncurkan indikator ke [target] (ketukan atau tab berganti dari luar); sama dgn posisi sekarang = diam. */
-    suspend fun glideTo(target: Int) {
-        if (abs(settle.value - target) > GLIDE_EPSILON) settle.animateTo(target.toFloat(), glideSpec())
-    }
+    /** Ketukan: luncurkan indikator dari posisi sekarang [from] ke [target]. */
+    fun glide(from: Float, target: Int, scope: CoroutineScope) = launchGlide(from, target, scope) { }
 
     /** Jari dilepas di posisi [pos]: pilih tab terdekat, panggil [onSelect], luncurkan indikator ke sana. */
     fun release(pos: Float, scope: CoroutineScope, onSelect: (Int) -> Unit) {
         val target = NavPointerMath.settleTab(pos, TAB_COUNT)
-        job?.cancel()
-        job = scope.launch {
-            releasing = true
-            try {
-                settle.snapTo(pos)
-                scrubPos = null
-                onSelect(target)
-                settle.animateTo(target.toFloat(), glideSpec())
-            } finally {
-                releasing = false
-            }
-        }
+        launchGlide(pos, target, scope) { onSelect(target) }
     }
 
-    private fun glideSpec() = tween<Float>(durationMillis = LagMotion.TAB_SLIDE_MS, easing = FastOutSlowInEasing)
-
-    private companion object {
-        const val GLIDE_EPSILON = 0.001f
+    private fun launchGlide(from: Float, target: Int, scope: CoroutineScope, beforeAnimate: () -> Unit) {
+        val mine = ++gen
+        gliding = true
+        job?.cancel()
+        job = scope.launch {
+            try {
+                settle.snapTo(from)
+                scrubPos = null
+                beforeAnimate()
+                settle.animateTo(
+                    targetValue = target.toFloat(),
+                    animationSpec = tween(durationMillis = LagMotion.TAB_SLIDE_MS, easing = FastOutSlowInEasing)
+                )
+            } finally {
+                if (mine == gen) gliding = false
+            }
+        }
     }
 }
 
@@ -385,8 +400,8 @@ internal fun Modifier.lagNavPointer(
  * [NAV_FLOAT_GAP] + inset gestur, margin kiri/kanan [NAV_SIDE_MARGIN], tiga item (ikon di atas label). Tema berelief
  * (Neo/Forest/Desert): kapsul = pelat TIMBUL `NeoLevel.CONTROL` dan indikator = sumur CEKUNG (kulit `LocalNeoSkin`,
  * warna aksen `chip.accent`); Glass: kapsul translusen bergaris tepi tipis + indikator tint, aksen `primary`.
- * Indikator satu-satunya ([NavIndicator]) meluncur ke tab terpilih (posisi tab kontinu milik [NavPointer]; dibaca di
- * fase gambar -> tanpa rekomposisi per frame) dan melar di antara dua tab. Menyentuh = kapsul
+ * Indikator satu-satunya ([NavIndicator]) menunjuk posisi tab kontinu dari [NavPointer] (jari / peluncuran / [position]
+ * pager; dibaca di fase gambar -> tanpa rekomposisi per frame) dan melar di antara dua tab. Menyentuh = kapsul
  * membesar [NAV_PRESS_SCALE]; geser jari di kapsul = indikator mengikuti jari waktu-nyata, halaman tujuan baru
  * muncul setelah jari dilepas ([lagNavPointer], [NavPointer]). Semantik tab sama seperti
  * sebelumnya (`selectable` + `Role.Tab` + `selectableGroup`). [onSelect] menerima indeks tab (0 Utama, 1 Pengaturan,
@@ -396,6 +411,7 @@ internal fun Modifier.lagNavPointer(
 internal fun LagNavBar(
     selectedTab: Int,
     updateAvailable: Boolean,
+    position: () -> Float,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -433,11 +449,16 @@ internal fun LagNavBar(
     )
     val latestSelect = rememberUpdatedState(onSelect)
     // Batch 1.4.42: penunjuk waktu-nyata (lihat [NavPointer]); `shown` dibaca di fase gambar -> tanpa rekomposisi.
-    val pointer = remember { NavPointer(selectedTab) }
+    val pointer = remember { NavPointer() }
     val scope = rememberCoroutineScope()
-    val shown: () -> Float = remember { pointer::shown }
-    // Tab berganti (ketukan / dari luar): indikator meluncur; setelah lepas-jari peluncurannya sudah jalan sendiri.
-    LaunchedEffect(selectedTab) { if (!pointer.releasing) pointer.glideTo(selectedTab) }
+    val pagerPosition = rememberUpdatedState(position)
+    val shown: () -> Float = remember { { pointer.shown(pagerPosition.value()) } }
+    // Ketukan item: indikator meluncur dari posisi sekarang seketika (halaman berganti dgn fade, pager meloncat di
+    // tengah); jari lepas setelah menggeser: lihat `onRelease` di bawah.
+    val select: (Int) -> Unit = { tab ->
+        pointer.glide(pagerPosition.value(), tab, scope)
+        latestSelect.value(tab)
+    }
     val navIcon = Modifier.size(NAV_ICON_SIZE)
     Box(
         modifier
@@ -467,16 +488,16 @@ internal fun LagNavBar(
         ) {
             NavIndicator(position = shown, modifier = indicator)
             Row(Modifier.fillMaxSize()) {
-                LagNavItem(0, selectedTab == 0, { onSelect(0) }, "Utama", shown, accent) {
+                LagNavItem(0, selectedTab == 0, { select(0) }, "Utama", shown, accent) {
                     Icon(painterResource(R.drawable.ic_nav_home), contentDescription = null, modifier = navIcon)
                 }
-                LagNavItem(1, selectedTab == 1, { onSelect(1) }, "Pengaturan", shown, accent) {
+                LagNavItem(1, selectedTab == 1, { select(1) }, "Pengaturan", shown, accent) {
                     Icon(painterResource(R.drawable.ic_nav_settings), contentDescription = null, modifier = navIcon)
                 }
                 LagNavItem(
                     index = TAB_UPDATE,
                     selected = selectedTab == TAB_UPDATE,
-                    onClick = { onSelect(TAB_UPDATE) },
+                    onClick = { select(TAB_UPDATE) },
                     label = "Pembaruan",
                     position = shown,
                     accent = accent,
@@ -494,7 +515,7 @@ internal fun LagNavBar(
                 LagNavItem(
                     index = TAB_PERMISSION,
                     selected = selectedTab == TAB_PERMISSION,
-                    onClick = { onSelect(TAB_PERMISSION) },
+                    onClick = { select(TAB_PERMISSION) },
                     label = "Izin",
                     position = shown,
                     accent = accent

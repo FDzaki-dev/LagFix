@@ -1,5 +1,10 @@
 # Changelog
 
+## Batch 1.4.44
+- Dua jalur pindah tab: lewat navbar = fade in-out (halaman lama memudar keluar, tujuan memudar masuk); geser jari di isi tab = animasi geser bawaan seperti semula. Indikator navbar mengikuti jari, peluncuran, atau geseran halaman sesuai jalurnya.
+- Berkas: `TabChrome.kt`, `MainActivity.kt`.
+- Batch 1.4.43 (fade saja) digantikan.
+
 ## Batch 1.4.43
 - Pergantian tab kini fade in-out, bukan geser: halaman lama memudar keluar, halaman tujuan memudar masuk. Indikator navbar tetap meluncur seketika; geser jari di isi tab tidak lagi memindah tab.
 - Perbaikan detekt dari CI run 104 (`MagicNumber` di `TabChrome.kt`).
