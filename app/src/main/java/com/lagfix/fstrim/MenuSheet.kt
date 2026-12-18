@@ -408,14 +408,15 @@ private fun PageCounter(state: PagerState, count: Int) {
     )
 }
 
+// Batch 1.4.66: pengganti `rememberModalBottomSheetState(skipPartiallyExpanded = true)` (ReplaceWith resmi Material3).
+@OptIn(ExperimentalMaterial3Api::class)
+private val SHEET_ENABLED_VALUES = setOf(SheetValue.Hidden, SheetValue.Expanded)
+
 /**
  * Sheet bawah untuk SATU kelompok menu, dibagi per halaman ([pages]). Tinggi TETAP ([SHEET_HEIGHT_FRACTION]) jadi tak
  * melompat. Susunan: handle, judul + penanda halaman, garis tipis, isi halaman ([FitPage], tanpa menggulir), titik
  * halaman. Pindah halaman: geser isi, geser handle, atau ketuk titik. [onDismiss] = geser turun / ketuk luar.
  */
-// Batch 1.4.66: pengganti `rememberModalBottomSheetState(skipPartiallyExpanded = true)` (ReplaceWith resmi Material3).
-private val SHEET_ENABLED_VALUES = setOf(SheetValue.Hidden, SheetValue.Expanded)
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun MenuSheet(title: String, onDismiss: () -> Unit, pages: List<MenuPage>) {

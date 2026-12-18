@@ -1,5 +1,9 @@
 # Changelog
 
+## Batch 1.4.67
+- Perbaikan gagal kompilasi 1.4.66: konstanta nilai sheet memakai `SheetValue` (API eksperimental) di luar lingkup opt-in; ditambah `@OptIn(ExperimentalMaterial3Api::class)`. Perilaku tidak berubah.
+- Berkas: `MenuSheet.kt`. Dasar: log CI gagal 249 (5 galat satu baris). Belum diuji CI.
+
 ## Batch 1.4.66
 - Menghapus peringatan deprecated di sheet Menu: `rememberModalBottomSheetState` diganti `rememberBottomSheetState` (awal Hidden; hanya Hidden dan Expanded, perilaku sama seperti sebelumnya: sheet langsung penuh).
 - Berkas: `MenuSheet.kt`. Dasar: CI run 127 (1.4.65) hijau penuh (compose-bom 2026.12.00 + compileSdk 37.1 terverifikasi). Belum diuji CI/perangkat.
