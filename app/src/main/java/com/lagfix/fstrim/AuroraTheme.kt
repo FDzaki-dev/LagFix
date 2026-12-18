@@ -2,6 +2,9 @@
 
 package com.lagfix.fstrim
 
+import android.content.Context
+import android.os.PowerManager
+import android.provider.Settings
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Column
@@ -14,8 +17,15 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableIntState
+import androidx.compose.runtime.State
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
@@ -32,6 +42,8 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -40,6 +52,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 
 // Batch 1.4.56: tema ke-8 "Aurora Borealis" (DARK ONLY), adopsi penuh `aurora-borealis-dark-theme-config.txt` dalam
 // SATU fase. Token bagian 2 dipakai PERSIS di `AuroraPalette` (dijaga AuroraThemeTest.auroraTokens_matchSpecExactly);
@@ -48,7 +62,12 @@ import kotlin.math.sqrt
 // Batch 1.4.58 (upgrade bertahap, FASE 1 dari `aurora-borealis-dark-theme-config-v3.txt` = ornamen STATIS bagian 3):
 // kanvas ditambah bintang mikro 22 dp + bintang sian 58 dp + kisi topografi 44 dp (3A; dibake sekali bersama latar),
 // kartu ditambah siku HUD 10 dp kiri-atas/kanan-bawah (3C) dan strip aksen 2 dp di puncak (3D). Siklus 4 fase warna
-// berkala (bagian 2B/4B) BELUM ada: fase 2. Warna gelombang tetap emerald -> cyan -> violet sampai fase itu.
+// berkala (bagian 2B/4B) = FASE 2 (Batch 1.4.59): `AuroraPhases` (4 fase, token persis) + jam di `rememberAuroraPhase`
+// (SATU `LaunchedEffect` di penyedia tema; tiap 20 dtk menukar SATU `IntState`, jalan hanya saat jendela fokus,
+// terkunci fase 0 bila hemat baterai / skala animasi sistem 0). Hanya ORNAMEN (strip, siku HUD, tirai, tepi bilah) yang
+// memakai warna fase, dibaca di fase gambar (`drawWithCache`/`drawWithContent`): TANPA rekomposisi dan tanpa mengubah
+// `colorScheme` (teks aman kontras: magenta/violet fase 2-3 < 4,5 sebagai teks). Tanpa transisi 0,7 dtk spesifikasi
+// (pilar: dilarang animasi tema): tukar warna seketika. Latar (bake) tetap emerald + violet.
 //
 // Pemetaan spesifikasi -> Compose:
 // - tangga permukaan bg-void < bg-primary < bg-secondary < bg-elevated (< bg-hover) = tangga luminansi 4 tingkat mesin
@@ -101,6 +120,70 @@ internal object AuroraPalette {
     val EmeraldLit = Color(0xFF00DE90) // ujung terang tombol utama: emerald sedikit gelap agar bevel terbaca (>= 1,1)
     val VioletText = Color(0xFFA78BFA) // violet utk peran tersier berteks (5,88 di pelat)
     val DangerText = Color(0xFFFB7185) // danger utk peran error berteks (5,94 di pelat)
+}
+
+/** Satu fase siklus aurora (bagian 2B): warna aktif utama/kedua/ketiga. HANYA untuk ornamen, bukan teks. */
+internal class AuroraPhase(val primary: Color, val secondary: Color, val tertiary: Color)
+
+/**
+ * Empat fase siklus warna berkala (Boreal Emerald -> Glacial Cyan -> Cosmic Violet -> Solar Magenta); nilai = token
+ * spesifikasi bagian 2B (dijaga `auroraPhases_matchSpecExactly`). Murni kecuali [motionLocked] dan [cycle].
+ */
+internal object AuroraPhases {
+    const val COUNT = 4
+    const val CYCLE_MS = 20_000L
+
+    private val Boreal = AuroraPhase(AuroraPalette.Emerald, AuroraPalette.Cyan, AuroraPalette.Teal)
+    private val Glacial = AuroraPhase(AuroraPalette.Cyan, Color(0xFF38BDF8), Color(0xFF818CF8))
+    private val Cosmic = AuroraPhase(Color(0xFFA855F7), AuroraPalette.Cyan, AuroraPalette.Magenta)
+    private val Solar = AuroraPhase(Color(0xFFF472B6), AuroraPalette.Emerald, AuroraPalette.Violet)
+
+    /** Fase ke-[index] (dibulatkan ke 0 until [COUNT], juga untuk indeks negatif). */
+    fun at(index: Int): AuroraPhase = when (index.mod(COUNT)) {
+        0 -> Boreal
+        1 -> Glacial
+        2 -> Cosmic
+        else -> Solar
+    }
+
+    /** Indeks fase berikutnya; [locked] (animasi dimatikan) = selalu fase 0. */
+    fun next(current: Int, locked: Boolean): Int = if (locked) 0 else (current + 1).mod(COUNT)
+
+    /** Hemat baterai atau skala animasi sistem 0 = siklus terkunci di fase 0 (spesifikasi 1.4). */
+    fun motionLocked(context: Context): Boolean {
+        val scale = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        return scale <= 0f || context.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true
+    }
+
+    /** Menukar [phase] tiap [CYCLE_MS] sampai dibatalkan (jendela kehilangan fokus / tema diganti). */
+    suspend fun cycle(context: Context, phase: MutableIntState) {
+        while (true) {
+            delay(CYCLE_MS)
+            phase.intValue = next(phase.intValue, motionLocked(context))
+        }
+    }
+}
+
+/** Indeks fase aktif (null = tak ada penyedia: fase 0). Dibaca HANYA di fase gambar, jangan di komposisi. */
+internal val LocalAuroraPhase = compositionLocalOf<State<Int>?> { null }
+
+/**
+ * Jam siklus: satu `IntState` yang berganti tiap [AuroraPhases.CYCLE_MS] selama [active] dan jendela berfokus
+ * (layar mati / app di latar = fokus hilang = coroutine berhenti, 0 kerja). Dipasang SEKALI di penyedia tema.
+ */
+@Composable
+internal fun rememberAuroraPhase(active: Boolean): State<Int> {
+    val phase = remember { mutableIntStateOf(0) }
+    val context = LocalContext.current
+    val windowInfo = LocalWindowInfo.current
+    LaunchedEffect(active, windowInfo, context) {
+        if (active) {
+            snapshotFlow { windowInfo.isWindowFocused }.collectLatest { focused ->
+                if (focused) AuroraPhases.cycle(context, phase)
+            }
+        }
+    }
+    return phase
 }
 
 internal val auroraScheme = darkColorScheme(
@@ -433,34 +516,39 @@ internal fun Modifier.auroraBackdrop(): Modifier = this.drawWithCache {
     onDrawBehind { drawImage(bitmap, dstSize = target, blendMode = BlendMode.Src) }
 }
 
-/** Gelombang aurora (emerald -> cyan -> violet) pada [alpha]: satu-satunya sumber gradien utama (bagian 3). */
-private fun auroraWave(alpha: Float): Brush = Brush.horizontalGradient(
+/** Gelombang aurora (utama -> kedua -> ketiga fase) pada [alpha]: satu-satunya sumber gradien utama (bagian 3). */
+private fun auroraWave(phase: AuroraPhase, alpha: Float): Brush = Brush.horizontalGradient(
     listOf(
-        AuroraPalette.Emerald.copy(alpha = alpha),
-        AuroraPalette.Cyan.copy(alpha = alpha),
-        AuroraPalette.Violet.copy(alpha = alpha)
+        phase.primary.copy(alpha = alpha),
+        phase.secondary.copy(alpha = alpha),
+        phase.tertiary.copy(alpha = alpha)
     )
 )
 
-/** Garis tepi atas bilah bawah: gelombang aurora 2 px (garis pembatas bilah navigasi). */
-internal fun Modifier.auroraTopEdge(): Modifier = this.drawWithContent {
-    drawContent()
-    drawLine(
-        brush = auroraWave(AuroraGeometry.EDGE_ALPHA),
-        start = Offset.Zero,
-        end = Offset(size.width, 0f),
-        strokeWidth = 2f
-    )
+/** Garis tepi atas bilah bawah: gelombang aurora 2 px berwarna fase (indeks dibaca di fase gambar). */
+internal fun Modifier.auroraTopEdge(): Modifier = composed {
+    val clock = LocalAuroraPhase.current
+    Modifier.drawWithContent {
+        drawContent()
+        drawLine(
+            brush = auroraWave(AuroraPhases.at(clock?.value ?: 0), AuroraGeometry.EDGE_ALPHA),
+            start = Offset.Zero,
+            end = Offset(size.width, 0f),
+            strokeWidth = 2f
+        )
+    }
 }
 
 /**
- * Ornamen kartu di atas pelat timbul, semuanya statis dan di BELAKANG isi: tirai emerald (alpha 0,10) di tepi atas,
- * border-subtle 1 dp, strip aksen gelombang aurora 2 dp di puncak, dan siku HUD cyan di sudut kiri-atas/kanan-bawah
+ * Ornamen kartu di atas pelat timbul, semuanya statis dan di BELAKANG isi: tirai warna utama fase (alpha 0,10) di tepi
+ * atas, border-subtle 1 dp, strip aksen gelombang aurora 2 dp di puncak, dan siku HUD warna kedua fase di sudut
+ * kiri-atas/kanan-bawah
  * (di dalam padding 16 dp, jadi tak pernah di bawah teks). Dipasang SESUDAH `clip` bentuk kartu. Anggaran: 1 gradien +
  * 1 bingkai + 1 garis + 1 path.
  */
-private fun Modifier.auroraOrnaments(): Modifier = this.drawWithCache {
+private fun Modifier.auroraOrnaments(clock: State<Int>?): Modifier = this.drawWithCache {
     val g = AuroraGeometry
+    val phase = AuroraPhases.at(clock?.value ?: 0) // dibaca di cache: ganti fase = bangun ulang 1x/20 dtk
     val w = size.width
     val h = size.height
     val radius = AuroraRadius.toPx()
@@ -470,14 +558,14 @@ private fun Modifier.auroraOrnaments(): Modifier = this.drawWithCache {
     val depth = g.curtainDepth(h, g.CURTAIN_MAX_DP.dp.toPx())
     val curtain = Brush.verticalGradient(
         colors = listOf(
-            AuroraPalette.Emerald.copy(alpha = g.CURTAIN_ALPHA),
-            AuroraPalette.Emerald.copy(alpha = 0f)
+            phase.primary.copy(alpha = g.CURTAIN_ALPHA),
+            phase.primary.copy(alpha = 0f)
         ),
         startY = 0f,
         endY = depth
     )
     val stripWidth = g.STRIP_DP.dp.toPx()
-    val strip = auroraWave(g.STRIP_ALPHA)
+    val strip = auroraWave(phase, g.STRIP_ALPHA)
     val bracketStroke = g.BRACKET_STROKE_DP.dp.toPx()
     val edge = g.BRACKET_INSET_DP.dp.toPx() + bracketStroke / 2f
     val length = (g.BRACKET_INSET_DP + g.BRACKET_ARM_DP).dp.toPx() - edge
@@ -490,7 +578,7 @@ private fun Modifier.auroraOrnaments(): Modifier = this.drawWithCache {
         }
     }
     val bracketStyle = Stroke(width = bracketStroke, cap = StrokeCap.Butt, join = StrokeJoin.Miter)
-    val bracketColor = AuroraPalette.Cyan.copy(alpha = g.BRACKET_ALPHA)
+    val bracketColor = phase.secondary.copy(alpha = g.BRACKET_ALPHA)
     onDrawBehind {
         drawRect(curtain, size = Size(w, depth))
         drawRoundRect(
@@ -521,12 +609,14 @@ internal fun AuroraCard(
             .graphicsLayer { clip = false }
             .neoSurface(AuroraRadius, NeoLevel.CARD, AuroraPlate, AuroraPlate) { 0f }
     }
+    val clock = LocalAuroraPhase.current
+    val ornaments = remember(clock) { Modifier.auroraOrnaments(clock) } // instans stabil: cache gambar tak dibuang
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
         Column(
             modifier = modifier
                 .then(decoration)
                 .clip(RoundedCornerShape(AuroraRadius))
-                .auroraOrnaments()
+                .then(ornaments)
                 .then(
                     if (animateSize) {
                         Modifier.animateContentSize(animationSpec = tween(durationMillis = LagMotion.CONTENT_MS))

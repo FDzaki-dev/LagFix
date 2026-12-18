@@ -1,5 +1,9 @@
 # Changelog
 
+## Batch 1.4.59
+- Tema Aurora Borealis fase 2: warna ornamen (strip puncak kartu, siku HUD, tirai atas, garis tepi bilah) kini berganti tiap 20 detik melalui 4 fase (Emerald, Cyan, Violet, Magenta). Berhenti saat layar mati/app di latar; tetap di fase 1 bila hemat baterai atau animasi sistem dimatikan. Tukar warna seketika, tanpa animasi; warna teks dan tombol tidak berubah.
+- Berkas: `AuroraTheme.kt`, `Design.kt` (1 baris), `AuroraThemeTest.kt` (+3 tes). Dasar: CI run 120 (1.4.58) hijau penuh.
+
 ## Batch 1.4.58
 - Tema Aurora Borealis, upgrade bertahap fase 1 (ornamen statis dari berkas konfigurasi v3): latar kini bertabur bintang mikro dan bintang sian halus dengan kisi topografi samar; tiap kartu mendapat siku HUD cyan di sudut kiri-atas/kanan-bawah dan strip aksen gelombang aurora 2 dp di puncak. Tanpa blur, tanpa animasi, tanpa font tambahan; tema lain tidak berubah.
 - Berkas: `AuroraTheme.kt`, `AuroraThemeTest.kt` (+5 tes). Belum dijalankan di CI dan belum dilihat di perangkat; sandbox tanpa pustaka Compose (hanya pemeriksaan sintaks `kotlinc` dan hitung ulang kontras).

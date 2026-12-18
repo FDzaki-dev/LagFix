@@ -516,6 +516,7 @@ internal fun LagFixTheme(content: @Composable () -> Unit) {
         LocalAbyssSprites provides rememberAbyssSprites(theme == AppTheme.ABYSS),
         LocalEmberSprites provides rememberEmberSprites(theme == AppTheme.EMBER),
         LocalReliefSprites provides rememberReliefSprites(theme),
+        LocalAuroraPhase provides rememberAuroraPhase(theme == AppTheme.AURORA),
         LocalNeoSkin provides when (theme) {
             AppTheme.FOREST -> ForestSkin
             AppTheme.DESERT -> DesertSkin

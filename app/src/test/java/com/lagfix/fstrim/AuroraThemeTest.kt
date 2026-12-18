@@ -8,6 +8,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.TextUnitType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.pow
@@ -303,5 +304,41 @@ class AuroraThemeTest {
         assertTrue(g.STRIP_DP <= 4f)
         // Siku dan strip tak pernah di bawah teks, jadi tak terikat alpha 0,20; tetap di bawah penuh.
         assertTrue(g.BRACKET_ALPHA in 0f..1f && g.STRIP_ALPHA in 0f..1f)
+    }
+
+    @Test
+    fun auroraPhases_matchSpecExactly() {
+        val expected = listOf(
+            listOf(Color(0xFF00F5A0), Color(0xFF00D9F5), Color(0xFF0ABFBC)),
+            listOf(Color(0xFF00D9F5), Color(0xFF38BDF8), Color(0xFF818CF8)),
+            listOf(Color(0xFFA855F7), Color(0xFF00D9F5), Color(0xFFEC4899)),
+            listOf(Color(0xFFF472B6), Color(0xFF00F5A0), Color(0xFF8B5CF6))
+        )
+        assertEquals(expected.size, AuroraPhases.COUNT)
+        expected.forEachIndexed { i, colors ->
+            val phase = AuroraPhases.at(i)
+            assertEquals(colors, listOf(phase.primary, phase.secondary, phase.tertiary))
+        }
+        assertEquals(20_000L, AuroraPhases.CYCLE_MS)
+    }
+
+    @Test
+    fun auroraPhases_cycleWrapsAndLocksToFirstPhase() {
+        assertEquals(1, AuroraPhases.next(0, false))
+        assertEquals(0, AuroraPhases.next(3, false))
+        assertEquals(0, AuroraPhases.next(2, true))
+        assertEquals(0, AuroraPhases.next(0, true))
+        assertSame(AuroraPhases.at(0), AuroraPhases.at(4))
+        assertSame(AuroraPhases.at(3), AuroraPhases.at(-1))
+    }
+
+    @Test
+    fun phaseCurtain_keepsTextReadableInEveryPhase() {
+        for (i in 0 until AuroraPhases.COUNT) {
+            val tint = AuroraPhases.at(i).primary.copy(alpha = AuroraGeometry.CURTAIN_ALPHA)
+            val plate = tint.compositeOver(AuroraPalette.Elevated)
+            assertTrue(contrast(AuroraPalette.TextPrimary, plate) >= 4.5)
+            assertTrue(contrast(AuroraPalette.TextSecondary, plate) >= 4.5)
+        }
     }
 }
