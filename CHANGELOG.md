@@ -1,5 +1,9 @@
 # Changelog
 
+## Batch 1.4.71
+- Ghosting/tarikan pasca geser halaman sheet diperbaiki lanjutan: dari rekaman layar user, sesudah jari lepas halaman masih merayap 2-16 px per frame selama ~0,25 dtk (ekor pegas). Pegas pengunci halaman diganti animasi berdurasi tetap 180 ms yang berhenti tegas (geser isi, geser handle, dan ketuk titik halaman). Isi sheet tidak berubah.
+- Berkas: `MenuSheet.kt`. Belum diuji CI/perangkat; sandbox tanpa kompilator.
+
 ## Batch 1.4.70
 - Perbaikan efek tarikan/ghosting sesudah menggeser halaman di sheet (Riwayat, Info & diagnostik, dll.): halaman tetangga kini disusun dan diukur lebih dulu (tak lagi baru dibuat saat masuk layar) dan pegas pengunci halaman dipercepat (sisa tarikan di akhir geser memendek). Isi sheet tidak berubah.
 - Perbaikan 2 temuan detekt MaxLineLength dari CI run 131 (1.4.69): komentar `MainActivity.kt` dan baris tes `SettingsCopyTest.kt` dipecah. Dasar: laporan CI run 131 (ArchUnit/SpotBugs/lint/515 tes/assembleDebug hijau) + rekaman layar user.
