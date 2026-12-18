@@ -1,5 +1,10 @@
 # Changelog
 
+## Batch 1.4.51
+- Bersih-bersih kode mati: pudar tepi gulir (`lagEdgeFade`, `edgeFadeTopPx`, `edgeFadeBottomPx`, `EDGE_FADE`) dihapus dari `TabChrome.kt` beserta 3 tesnya di `TabChromeTest.kt`; tak ada pemanggil, tak ada perubahan perilaku/tampilan. Menghapus satu lapisan `Offscreen` layar-penuh yang tak pernah terpasang.
+- Berkas: `TabChrome.kt`, `TabChromeTest.kt`. Belum dijalankan di CI; sandbox tanpa `kotlinc`.
+- Dasar: "Lanjut"; antrian lama nomor 4 di `PROJECT_STATE.md`.
+
 ## Batch 1.4.50
 - Perbaikan tes CI run 232 (Batch 1.4.49): `fitTextScale_fitsWidthInOneStepWithMargin` mengharapkan 0,49 dan 0,588, padahal lantai `FIT_TEXT_MIN` 0,6; nilai tes diganti (0,784 dan 0,6615). Kode produksi tidak berubah.
 - Berkas: `FitScaleTest.kt`. Kompilasi terbukti CI run 232 (491 tes, 1 gagal).

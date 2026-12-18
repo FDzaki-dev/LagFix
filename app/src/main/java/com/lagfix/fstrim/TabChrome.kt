@@ -4,7 +4,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -45,13 +44,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -61,7 +54,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -103,9 +95,6 @@ internal fun tabTitle(index: Int): String = TAB_TITLE_LIST[index]
  * halaman yang tak ada. Murni.
  */
 internal fun restoredTab(raw: Int, count: Int = TAB_COUNT): Int = if (raw in 0 until count) raw else 0
-
-/** Lebar maksimum pudar tepi gulir. */
-internal val EDGE_FADE = 28.dp
 
 // Batch 1.3.8 (laporan user: "navigation bar terlalu fat, tidak slim kebawah. begitupun dengan header sama aja!!"):
 // rekaman layar 720x1624 (1 dp = 2 px) menunjukkan bilah navigasi 80 dp (NavigationBar standar M3, belum termasuk
@@ -155,53 +144,6 @@ internal val NAV_ICON_SIZE = 20.dp
 
 /** Batas tinggi baris label `labelSmall` (sp = dp pada skala font 1,0): ikon + label HARUS muat di indikator. */
 internal const val NAV_LABEL_LINE_DP = 16f
-
-/** Tinggi pudar tepi ATAS (px): 0 di puncak gulir, naik sejajar gulir sampai [fadePx]. Murni (diuji unit). */
-internal fun edgeFadeTopPx(scrollValue: Int, fadePx: Float): Float =
-    scrollValue.coerceAtLeast(0).toFloat().coerceAtMost(fadePx)
-
-/**
- * Tinggi pudar tepi BAWAH (px): sisa gulir ke dasar, dibatasi [fadePx]. 0 di dasar atau bila isi muat (maks 0).
- * `ScrollState.maxValue` = `Int.MAX_VALUE` sebelum diukur -> dianggap 0 (tak ada pudar). Murni (diuji unit).
- */
-internal fun edgeFadeBottomPx(scrollValue: Int, scrollMax: Int, fadePx: Float): Float =
-    if (scrollMax == Int.MAX_VALUE) {
-        0f
-    } else {
-        (scrollMax - scrollValue).coerceAtLeast(0).toFloat().coerceAtMost(fadePx)
-    }
-
-/**
- * Pudarkan tepi atas/bawah area gulir ke transparan (menyamarkan potongan di bawah bilah judul & di atas bilah
- * navigasi). Dipasang SEBELUM `verticalScroll` pada kolom yg sama dan memakai [scroll] yg sama. Lapisan luar
- * `Offscreen` WAJIB: mode `DstIn` menghapus piksel di bawahnya, jadi tanpa lapisan sendiri latar jendela ikut
- * terhapus. Nilai gulir dibaca di fase gambar (tanpa rekomposisi). Biaya: satu lapisan layar-penuh per halaman (saat
- * geseran 2 halaman tampil) + dua gradien sempit; belum diukur di perangkat (lihat `FrameJank`).
- */
-internal fun Modifier.lagEdgeFade(scroll: ScrollState, fade: Dp = EDGE_FADE): Modifier = this
-    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-    .drawWithContent {
-        drawContent()
-        val limit = fade.toPx().coerceAtMost(size.height / 2f)
-        val top = edgeFadeTopPx(scroll.value, limit)
-        val bottom = edgeFadeBottomPx(scroll.value, scroll.maxValue, limit)
-        if (top > 0f) {
-            drawRect(
-                brush = Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = 0f, endY = top),
-                size = Size(size.width, top),
-                blendMode = BlendMode.DstIn
-            )
-        }
-        if (bottom > 0f) {
-            val y = size.height - bottom
-            drawRect(
-                brush = Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = y, endY = size.height),
-                topLeft = Offset(0f, y),
-                size = Size(size.width, bottom),
-                blendMode = BlendMode.DstIn
-            )
-        }
-    }
 
 /** Lama memudar KELUAR halaman lama / MASUK halaman tujuan (aturan animasi app: <= 300 ms, tween, bukan pegas). */
 internal const val TAB_FADE_OUT_MS = 110

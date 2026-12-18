@@ -5,7 +5,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Batch 1.3.7: kerangka 3 tab (pudar tepi, konstanta); 1.3.8-1.3.9: tinggi bilah, slider; 1.4.0: kapsul. Murni. */
+/** Batch 1.3.7: kerangka 3 tab (konstanta); 1.3.8-1.3.9: tinggi bilah, slider; 1.4.0: kapsul. Murni. */
 class TabChromeTest {
     @Test
     fun tabConstants_areConsistent() {
@@ -132,28 +132,5 @@ class TabChromeTest {
     fun tabSlide_staysWithinMotionBudget() {
         // Aturan animasi app (Design.kt): tween berdurasi tetap, <= 300 ms per animasi.
         assertTrue(LagMotion.TAB_SLIDE_MS in 1..300)
-    }
-
-    @Test
-    fun edgeFadeTop_growsWithScroll_andIsCapped() {
-        assertEquals(0f, edgeFadeTopPx(0, 60f), 0f) // di puncak: tak ada pudar
-        assertEquals(25f, edgeFadeTopPx(25, 60f), 0f)
-        assertEquals(60f, edgeFadeTopPx(500, 60f), 0f)
-        assertEquals(0f, edgeFadeTopPx(-5, 60f), 0f) // overscroll negatif tak membalik tanda
-    }
-
-    @Test
-    fun edgeFadeBottom_shrinksToZeroAtEnd_andIsCapped() {
-        assertEquals(60f, edgeFadeBottomPx(0, 1000, 60f), 0f)
-        assertEquals(40f, edgeFadeBottomPx(960, 1000, 60f), 0f)
-        assertEquals(0f, edgeFadeBottomPx(1000, 1000, 60f), 0f) // di dasar: tak ada pudar
-        assertEquals(0f, edgeFadeBottomPx(1010, 1000, 60f), 0f)
-    }
-
-    @Test
-    fun edgeFade_isOff_whenContentFits_orNotMeasuredYet() {
-        assertEquals(0f, edgeFadeTopPx(0, 60f), 0f)
-        assertEquals(0f, edgeFadeBottomPx(0, 0, 60f), 0f) // isi muat: maxValue 0
-        assertEquals(0f, edgeFadeBottomPx(0, Int.MAX_VALUE, 60f), 0f) // belum diukur
     }
 }
