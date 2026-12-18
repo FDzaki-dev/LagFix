@@ -1,5 +1,9 @@
 # Changelog
 
+## Batch 1.4.75
+- R8 (minify + shrink kode) dan `shrinkResources` kini AKTIF pada build rilis: APK lebih kecil dan terpangkas dari kode/resource tak terpakai. Aturan keep minimum dan datar di `app/proguard-rules.pro` (Shizuku `newProcess` lewat refleksi, konstruktor `TrimWorker`); obfuscation dimatikan agar jejak tumpukan di log tetap terbaca. Kode aplikasi tidak diubah.
+- Berkas: `app/build.gradle.kts`, `app/proguard-rules.pro` (baru). Belum diuji CI release/perangkat; sandbox tanpa kompilator.
+
 ## Batch 1.4.74
 - Perbaikan temuan CI run 134 (1.4.73): SpotBugs `OBL_UNSATISFIED_OBLIGATION` dan detekt typed `ImplicitDefaultLocale` pada penghitung hash APK; kini memakai `okio.HashingSource` (tanpa `String.format`, tanpa `inputStream().use`). Perilaku sama (SHA-256 heksa huruf kecil).
 - Berkas: `UpdateChecker.kt`. Dasar: CI run 134: detekt 0, lint 0, 519 tes lulus, ArchUnit 0, assembleDebug OK. Belum diuji CI untuk perbaikan ini.

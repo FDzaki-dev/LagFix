@@ -50,7 +50,11 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false // reflection Shizuku: aman tanpa R8
+            // Batch 1.4.75: R8 + shrinkResources AKTIF di rilis. Aturan keep DATAR di app/proguard-rules.pro (Shizuku.newProcess
+            // via refleksi + TrimWorker); tanpa obfuscation (-dontobfuscate) agar jejak tumpukan di log tetap terbaca.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             val cfg = signingConfigs.getByName("release")
             if (cfg.storeFile != null) signingConfig = cfg
         }
@@ -96,7 +100,7 @@ dependencies {
     // v180 (perintah user: "terapkan OkHttp+Okio"): jaringan alur pembaruan (cek rilis, changelog, jalur web
     // cadangan, unduh APK) lewat OkHttp (rilis stabil terbaru 5.5.1, 22 Okt 2026); tubuh respons dialirkan lewat
     // Okio. Okio dideklarasikan eksplisit karena paket okio diimpor langsung; versinya = yang ditarik OkHttp 5.5.x
-    // (Okio 3.18.1). Tanpa aturan R8: `isMinifyEnabled = false`.
+    // (Okio 3.18.1). Aturan R8: OkHttp/Okio membawa consumer rules sendiri (Batch 1.4.75: R8 aktif di rilis).
     // v181 (laporan CI run 32, lint NewerVersionAvailable): okio 3.18.1 -> 3.18.2 (patch terbaru; nilai dari lint).
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
     implementation("com.squareup.okio:okio:3.18.2")
