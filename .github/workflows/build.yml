@@ -13,6 +13,16 @@ jobs:
     # `ubuntu-latest` ke Ubuntu 26.04 bertahap 19 Okt - 19 Nov 2026 (runner-images#14748); image 26.04 membawa JDK/SDK/tool
     # berbeda dari image yang menghasilkan run hijau. Pindah ke `ubuntu-26.04` = batch terpisah, diuji dulu.
     runs-on: ubuntu-24.04
+    # Batch 1.4.62: tanpa batas ini langkah yang menggantung menahan runner sampai 6 jam (default GitHub).
+    timeout-minutes: 30
+    env:
+      # Batch 1.4.62: jaringan Gradle gagal-cepat lalu ulang: timeout sambung/baca 20 dtk (default 30), 5 ulangan dgn
+      # jeda awal 1 dtk (default 3 ulangan), supaya satu koneksi macet tak menghabiskan menit & tak menjatuhkan build.
+      GRADLE_NET: >-
+        -Dorg.gradle.internal.http.connectionTimeout=20000
+        -Dorg.gradle.internal.http.socketTimeout=20000
+        -Dorg.gradle.internal.repository.max.retries=5
+        -Dorg.gradle.internal.repository.initial.backoff=1000
     steps:
       # v148: actions dinaikkan ke major yang sudah berjalan hijau di CI Boomly (checkout@v7, setup-java@v6,
       # upload-artifact@v7, action-gh-release@v3; runtime Node baru). Tag/nama rilis & nama artifact TIDAK berubah.
@@ -23,17 +33,13 @@ jobs:
       # rilis duluan, run PERTAMA lanjut & membuat rilis `build-N` baru berisi kode LAMA (updater in-app membaca `latest`).
       # `git ls-remote` (bukan `origin/main` lokal: checkout default SHALLOW) bertanya langsung ke server. Ditaruh PALING AWAL
       # supaya run usang berhenti secepat mungkin. Gagal ambil SHA remote = guard dilewati (peringatan), bukan gagal.
+      # Batch 1.4.62: guard kini BERBATAS WAKTU (`.github/scripts/stale-guard.sh`: 3 percobaan x 10 dtk, lalu fail-open).
+      # Run 136151170773: `git ls-remote` tanpa batas menunggu SSL timeout 301 dtk dari 481 dtk run (63%) sebelum satu
+      # baris pun dikompilasi. Cek yang SAMA diulang tepat sebelum rilis (lihat "Cek usang sebelum rilis"): commit baru
+      # yang masuk saat kompilasi berjalan tetap tak membuat rilis berisi kode lama.
       - name: Stale Run Guard
-        run: |
-          REMOTE_MAIN_SHA=$(git ls-remote origin refs/heads/main | cut -f1)
-          if [ -z "$REMOTE_MAIN_SHA" ]; then
-            echo "::warning::Tidak bisa ambil SHA remote main (network/repo issue?) - guard dilewati, lanjut build."
-          elif [ "$GITHUB_SHA" != "$REMOTE_MAIN_SHA" ]; then
-            echo "::error::Stale run terdeteksi - GITHUB_SHA ($GITHUB_SHA) sudah bukan HEAD main lagi (HEAD sekarang: $REMOTE_MAIN_SHA). Run ini dibatalkan supaya tidak publish rilis untuk commit yang sudah usang."
-            exit 1
-          else
-            echo "OK - GITHUB_SHA sama dengan HEAD main ($GITHUB_SHA)."
-          fi
+        timeout-minutes: 2
+        run: bash .github/scripts/stale-guard.sh
 
       - uses: actions/setup-java@v6
         with:
@@ -44,11 +50,14 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: "9.6.0"
+      # Batch 1.4.62: `--build-cache` di tiga invocation Gradle: hasil kompilasi/tes tersimpan di cache setup-gradle (mode
+      # tulis di main). Run ULANG commit yang sama (mis. setelah gangguan jaringan di langkah publish) memakai ulang hasil
+      # itu (FROM-CACHE) alih-alih mengompilasi dari nol -> waktu compile tidak sia-sia.
       - name: Unit test
         id: unit_test
         run: |
           set -o pipefail
-          gradle --no-daemon --stacktrace testDebugUnitTest 2>&1 | tee build_output.log
+          gradle --no-daemon --build-cache $GRADLE_NET --stacktrace testDebugUnitTest 2>&1 | tee build_output.log
 
       # v151 (perintah user: "pindahkan total lintdebug/detekt ke workflow artifact for Claude biar simple"): step Lint,
       # Detekt, pengumpul laporan, dan gerbang BLOCKING lint+detekt (v88) DIHAPUS dari workflow ini. lintDebug + detekt +
@@ -68,7 +77,7 @@ jobs:
         run: |
           set -o pipefail
           if [ -f release.keystore ]; then TASK=assembleRelease; else TASK=assembleDebug; fi
-          gradle --no-daemon --stacktrace "$TASK" 2>&1 | tee build_output.log
+          gradle --no-daemon --build-cache $GRADLE_NET --stacktrace "$TASK" 2>&1 | tee build_output.log
 
       # Pathway log_fail: nama file WAJIB diakhiri run_number dari workflow ini.
       - name: Simpan log kegagalan
@@ -91,12 +100,24 @@ jobs:
           path: logs/
           retention-days: 14
 
+      # Batch 1.4.62: unggah artifact = langkah jaringan; gagal sesaat TIDAK boleh menjatuhkan run yang sudah selesai
+      # dikompilasi. Percobaan 1 `continue-on-error`; bila gagal, percobaan ke-2 (overwrite) mengunggah ulang. Bila ke-2
+      # pun gagal, run merah (tidak disembunyikan). Nama artifact TIDAK berubah.
       - name: Unggah APK (artifact)
+        id: upload_apk
         if: success()
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: LagFix-apk
           path: app/build/outputs/apk/**/*.apk
+      - name: Unggah APK (artifact) - percobaan ulang
+        if: success() && steps.upload_apk.outcome == 'failure'
+        uses: actions/upload-artifact@v7
+        with:
+          name: LagFix-apk
+          path: app/build/outputs/apk/**/*.apk
+          overwrite: true
 
       # Asset rilis WAJIB nama unik per build (bukan "app-release.apk"/"app-debug.apk" generik dari Gradle):
       # nama generik yg sama di tiap rilis bikin browser nabrak nama saat unduh berkali-kali
@@ -108,6 +129,13 @@ jobs:
           APK_SRC=$(find app/build/outputs/apk -name '*.apk' | head -n 1)
           APK_KIND=$([ -f release.keystore ] && echo release || echo debug)
           cp "$APK_SRC" "dist/LagFix_build-${{ github.run_number }}_${APK_KIND}.apk"
+
+      # Batch 1.4.62: cek usang ULANG tepat sebelum rilis (berbatas waktu, fail-open). Artifact APK sudah terunggah di atas;
+      # bila gagal di sini hanya rilis (updater in-app) yang dilewati, supaya `latest` tak pernah menunjuk kode lama.
+      - name: Cek usang sebelum rilis
+        if: success()
+        timeout-minutes: 2
+        run: bash .github/scripts/stale-guard.sh
 
       # Pathway GitHub Release: tag & nama rilis dari run_number yang sama dengan log_fail agar mudah ditelusuri.
       # v148 (adaptasi Boomly Batch 236): satu-satunya jalur publish dulu = action; galat sisi GitHub (mis. `GitHub release
@@ -169,7 +197,7 @@ jobs:
         continue-on-error: true
         run: |
           set -o pipefail
-          gradle --no-daemon --stacktrace assembleDebug 2>&1 | tee debug_build_output.log
+          gradle --no-daemon --build-cache $GRADLE_NET --stacktrace assembleDebug 2>&1 | tee debug_build_output.log
       # Kalau release.keystore ada, APK debug ditandatangani ULANG dgn kunci yg sama dgn rilis
       # (apksigner) supaya bisa di-install menimpa app rilis TANPA uninstall (uninstall = hapus
       # pengaturan & izin Shizuku). Kunci debug bawaan Gradle dibuat baru di tiap runner -> tak
@@ -195,12 +223,22 @@ jobs:
             cp "$SRC" "$OUT"
           fi
       - name: Unggah APK debug (artifact)
+        id: upload_debug
         if: steps.debug_pack.outcome == 'success'
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: LagFix-debug-apk-${{ github.run_number }}
           path: dist_debug/LagFix_build-${{ github.run_number }}_debug.apk
           if-no-files-found: error
+      - name: Unggah APK debug (artifact) - percobaan ulang
+        if: steps.upload_debug.outcome == 'failure'
+        uses: actions/upload-artifact@v7
+        with:
+          name: LagFix-debug-apk-${{ github.run_number }}
+          path: dist_debug/LagFix_build-${{ github.run_number }}_debug.apk
+          if-no-files-found: error
+          overwrite: true
       - name: Unggah log gagal build debug
         if: steps.debug_build.outcome == 'failure'
         uses: actions/upload-artifact@v7

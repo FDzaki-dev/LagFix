@@ -1,5 +1,9 @@
 # Changelog
 
+## Batch 1.4.62
+- Workflow Build APK: langkah cek commit usang kini dibatasi waktu (maks ~36 detik; sebelumnya bisa menunggu 5 menit saat jaringan macet, 63% dari satu run) dan diulang sebelum rilis; unggah APK diulang otomatis bila gagal; hasil kompilasi dipakai ulang lewat build cache; batas waktu job 30 menit.
+- Berkas: `.github/workflows/build.yml`, `.github/scripts/stale-guard.sh` (baru). Tanpa perubahan kode aplikasi.
+
 ## Batch 1.4.61
 - SpotBugs: perbaikan pengecualian untuk 4 temuan noise kode jam siklus Aurora (blok 1.4.60 tidak cocok). Berkas: `config/spotbugs/exclude.xml`. Tanpa perubahan kode aplikasi.
 
