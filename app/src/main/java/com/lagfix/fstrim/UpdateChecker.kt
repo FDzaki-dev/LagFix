@@ -5,16 +5,18 @@ import android.os.SystemClock
 import android.util.Log
 import okhttp3.ResponseBody
 import okio.BufferedSink
+import okio.HashingSource
 import okio.Source
+import okio.blackholeSink
 import okio.buffer
 import okio.sink
+import okio.source
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 import java.net.ConnectException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
-import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 
 /** Info rilis terbaru dari GitHub, untuk pembanding versi before/after + changelog di dalam app. */
@@ -214,7 +216,6 @@ object UpdateChecker {
     internal object Digest {
         private const val SHA256_PREFIX = "sha256:"
         private const val SHA256_HEX_LENGTH = 64
-        private const val BUFFER = 8192
         private val HEX = Regex("^[0-9a-f]{$SHA256_HEX_LENGTH}$")
 
         /** URL APK -> hash SHA-256 (heksa huruf kecil) yang dijanjikan rilis; diisi saat cek rilis. */
@@ -225,17 +226,10 @@ object UpdateChecker {
             raw.trim().lowercase().takeIf { it.startsWith(SHA256_PREFIX) }
                 ?.removePrefix(SHA256_PREFIX)?.takeIf { HEX.matches(it) }
 
-        internal fun sha256Hex(file: File): String {
-            val md = MessageDigest.getInstance("SHA-256")
-            file.inputStream().use { input ->
-                val buf = ByteArray(BUFFER)
-                var n = input.read(buf)
-                while (n >= 0) {
-                    md.update(buf, 0, n)
-                    n = input.read(buf)
-                }
-            }
-            return md.digest().joinToString("") { "%02x".format(it) }
+        /** SHA-256 berkas (heksa huruf kecil), dialirkan lewat Okio (buffer tetap, tanpa memuat APK ke memori). */
+        internal fun sha256Hex(file: File): String = HashingSource.sha256(file.source()).use { hashing ->
+            hashing.buffer().readAll(blackholeSink())
+            hashing.hash.hex()
         }
 
         /** Melempar [IOException] bila [apk] punya hash janji ([expectedHex]) yang tak cocok; null = tak diperiksa. */

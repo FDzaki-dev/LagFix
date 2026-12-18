@@ -1,5 +1,9 @@
 # Changelog
 
+## Batch 1.4.74
+- Perbaikan temuan CI run 134 (1.4.73): SpotBugs `OBL_UNSATISFIED_OBLIGATION` dan detekt typed `ImplicitDefaultLocale` pada penghitung hash APK; kini memakai `okio.HashingSource` (tanpa `String.format`, tanpa `inputStream().use`). Perilaku sama (SHA-256 heksa huruf kecil).
+- Berkas: `UpdateChecker.kt`. Dasar: CI run 134: detekt 0, lint 0, 519 tes lulus, ArchUnit 0, assembleDebug OK. Belum diuji CI untuk perbaikan ini.
+
 ## Batch 1.4.73
 - Tindak lanjut audit statis (bagian murah): (1) APK pembaruan kini dicocokkan hash SHA-256-nya dengan `digest` rilis GitHub sebelum dipasang (tak cocok = unduhan dihapus + pesan galat); tanpa `digest` (jalur web cadangan) perilaku lama. (2) `BootReceiver` tidak lagi diekspor. (3) Aksi `WIDGET_RUN_NOW` dicabut dari filter manifest widget (tombol widget memakai PendingIntent eksplisit).
 - Berkas: `UpdateChecker.kt` (`UpdateChecker.Digest`), `AndroidManifest.xml`; tes baru `UpdateDigestTest`. Belum diuji CI/perangkat; sandbox tanpa kompilator.
