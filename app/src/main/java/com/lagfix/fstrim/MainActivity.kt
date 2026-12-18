@@ -1171,7 +1171,7 @@ private fun DiagActionsPage(
     }
     when {
         loadError != null -> Text(
-            "Error: ${loadError.orEmpty()}",
+            "Error: $loadError",
             color = MaterialTheme.colorScheme.error,
             style = MaterialTheme.typography.bodySmall
         )

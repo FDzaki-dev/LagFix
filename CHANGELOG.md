@@ -1,5 +1,11 @@
 # Changelog
 
+## Batch 1.4.38
+- Tema Phosphor CRT fase 2 dari 4: kartu kini berbentuk panel tabung CRT, yaitu timbul 3D di luar dan cekung di dalam, dengan tepi kaca menggelap (vinyet) dan garis scanline halus di belakang teks.
+- Perbaikan temuan detekt: pesan galat daftar log tidak lagi memakai pemanggilan `orEmpty` yang berlebihan.
+- Berkas: `PhosphorTheme.kt`, `MainActivity.kt`.
+- Membawa Batch 1.4.37 (terbukti CI run 99). Belum dijalankan di CI dan belum dilihat di perangkat; sandbox tanpa `kotlinc`.
+
 ## Batch 1.4.37
 - Tema baru ke-7 "Phosphor CRT" (fase 1 dari 4, mengadopsi sistem desain fosfor CRT): warna persis spesifikasi, relief 3D (ekstrusi + bevel + garis kunci) pada kartu, tombol, chip, switch, dan bilah navigasi, judul bergaya mono, latar gelap dengan pendar fosfor lembut, kartu berbingkai tipis. Dipilih di Pengaturan > Tampilan. Fase berikutnya: panel tabung cekung + scanline, layar/lencana, tombol mekanis/LED/slider.
 - Berkas: `PhosphorTheme.kt` (baru), `Design.kt`, `ReliefOrnament.kt`, `ArchitectureTest.kt`, `NeoThemeTest.kt`.

@@ -25,8 +25,10 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -47,9 +49,10 @@ import kotlin.math.roundToInt
 // bevel fosfor kiri-atas + garis kunci rim, 0 blur/shader. Dinding ekstrusi lebih gelap dari kanvas, jadi siluet pelat
 // terbaca walau kontras isi pelat-kanvas rendah.
 //
-// Peta fase (1 fase per giliran): [1] token + skema + relief 3D + latar + kartu berbingkai (berkas ini);
-// [2] primitif panel: .crt-panel (tabung cekung, vinyet, scanline), .crt-bar, .crt-display, .crt-badge;
-// [3] .crt-btn mekanis (.is-active), .crt-led, .crt-slider fader, .crt-list; [4] tes kontras ornamen + penyetelan.
+// Peta fase (1 fase per giliran): [1] token + skema + relief 3D + latar + kartu berbingkai (SELESAI, CI run 99);
+// [2] .crt-panel pada kartu: tabung cekung (sumur dalam), vinyet tepi kaca, scanline (Batch 1.4.38, berkas ini);
+// [3] .crt-btn mekanis (.is-active), .crt-led, .crt-display/.crt-badge/.crt-slider/.crt-list diterapkan ke layar app;
+// [4] tes ornamen (`PhosphorGeometry`) + penyetelan GPU/jank.
 //
 // KONSEKUENSI TERUKUR (bukan tebakan): kontras pelat-kanvas = 1,19 (Elevated vs Canvas) dan pelat bawah-langit bawah =
 // 1,12 (Surface vs Recessed), di bawah target 1,7 "pelajaran Desert" karena tangga spesifikasi sengaja low-glare.
@@ -236,15 +239,76 @@ internal fun Modifier.phosphorTopEdge(): Modifier = this.drawWithContent {
     )
 }
 
+/**
+ * Geometri panel CRT: fungsi murni (tanpa Compose) supaya bisa diuji unit. Semua ornamen panel GELAP (tinta bayangan)
+ * dan digambar DI BELAKANG isi, jadi hanya menaikkan kontras teks terang; tak ada ornamen terang di bawah teks.
+ */
+internal object PhosphorGeometry {
+    /** Jarak scanline (dp): cukup rapat untuk kesan CRT, cukup renggang agar tak jadi moire di layar padat. */
+    const val SCAN_SPACING_DP = 3f
+    const val SCAN_ALPHA = 0.16f
+
+    /** Vinyet tepi kaca: gelap [VIGNETTE_ALPHA] di tepi, memudar ke 0 sedalam maks [VIGNETTE_MAX_DP]. */
+    const val VIGNETTE_ALPHA = 0.40f
+    const val VIGNETTE_MAX_DP = 20f
+    const val VIGNETTE_FRACTION = 0.35f
+
+    /** Sumur tabung cekung: pita gelap [WELL_DEPTH_DP] kiri+atas, digeser [BEZEL_DP] ke dalam (bevel tak tertutup). */
+    const val WELL_DEPTH_DP = 3f
+    const val WELL_ALPHA = 0.55f
+    const val BEZEL_DP = 2f
+
+    /** Posisi y (px) tiap scanline untuk tinggi [height]: tengah tiap jalur [spacing]; semuanya di [0, height). */
+    fun scanlineYs(height: Float, spacing: Float): FloatArray {
+        if (spacing <= 0f || height <= 0f) return FloatArray(0)
+        return FloatArray((height / spacing).toInt()) { (it + 0.5f) * spacing }
+    }
+
+    /** Kedalaman vinyet (px): [maxPx], tapi tak lebih dari [VIGNETTE_FRACTION] sisi terpendek (kartu kecil). */
+    fun vignetteDepth(width: Float, height: Float, maxPx: Float): Float =
+        minOf(maxPx, minOf(width, height) * VIGNETTE_FRACTION)
+}
+
 private val PhosphorRadius = 4.dp
 private val PhosphorFrameWidth = 1.dp
 private const val FRAME_ALPHA = 0.60f
 private const val SHEEN_ALPHA = 0.14f
 
+/** Vinyet tepi kaca: empat pita gradien gelap ke dalam (sudut menumpuk = lebih gelap, seperti tabung sungguhan). */
+private fun DrawScope.drawVignette(depth: Float) {
+    val dark = PhosphorInk.shadow.copy(alpha = PhosphorGeometry.VIGNETTE_ALPHA)
+    val clear = PhosphorInk.shadow.copy(alpha = 0f)
+    val w = size.width
+    val h = size.height
+    drawRect(Brush.verticalGradient(listOf(dark, clear), startY = 0f, endY = depth), size = Size(w, depth))
+    drawRect(
+        Brush.verticalGradient(listOf(clear, dark), startY = h - depth, endY = h),
+        topLeft = Offset(0f, h - depth),
+        size = Size(w, depth)
+    )
+    drawRect(Brush.horizontalGradient(listOf(dark, clear), startX = 0f, endX = depth), size = Size(depth, h))
+    drawRect(
+        Brush.horizontalGradient(listOf(clear, dark), startX = w - depth, endX = w),
+        topLeft = Offset(w - depth, 0f),
+        size = Size(depth, h)
+    )
+}
+
+/** Semua scanline dalam SATU operasi gambar (`drawPoints`, pasangan titik = satu garis). */
+private fun DrawScope.drawScanlines(lines: List<Offset>, strokePx: Float) {
+    drawPoints(
+        points = lines,
+        pointMode = PointMode.Lines,
+        color = PhosphorInk.shadow.copy(alpha = PhosphorGeometry.SCAN_ALPHA),
+        strokeWidth = strokePx
+    )
+}
+
 /**
- * Ornamen kartu fase 1 di atas pelat timbul: bingkai hairline `BorderStrong` dan kilau fosfor sisi atas (2 operasi
- * gambar per kartu di luar pelat). Dipasang SESUDAH `clip` bentuk kartu. Statis. Tabung cekung, vinyet, dan scanline
- * `.crt-panel` menyusul di fase 2.
+ * Ornamen kartu di atas pelat timbul, semuanya statis dan di BELAKANG isi: (fase 2) vinyet tepi kaca, scanline, dan
+ * sumur tabung cekung (pita gelap kiri+atas digeser [PhosphorGeometry.BEZEL_DP] ke dalam supaya bevel pelat tetap
+ * terlihat: timbul di luar, cekung di dalam); (fase 1) bingkai hairline `BorderStrong` dan kilau fosfor sisi atas.
+ * Dipasang SESUDAH `clip` bentuk kartu. Anggaran: 4 gradien + 1 `drawPoints` + 1 sumur + bingkai + kilau.
  */
 private fun Modifier.phosphorOrnaments(): Modifier = this.drawWithCache {
     val w = size.width
@@ -260,7 +324,16 @@ private fun Modifier.phosphorOrnaments(): Modifier = this.drawWithCache {
             PhosphorPalette.InkBright.copy(alpha = 0f)
         )
     )
+    val vignette = PhosphorGeometry.vignetteDepth(w, h, PhosphorGeometry.VIGNETTE_MAX_DP.dp.toPx())
+    val scanlines = PhosphorGeometry.scanlineYs(h, PhosphorGeometry.SCAN_SPACING_DP.dp.toPx())
+        .flatMap { y -> listOf(Offset(0f, y), Offset(w, y)) }
+    val scanStroke = 0.5.dp.toPx().coerceAtLeast(1f)
+    val bezel = PhosphorGeometry.BEZEL_DP.dp.toPx()
+    val wellColor = PhosphorInk.inset.copy(alpha = PhosphorGeometry.WELL_ALPHA)
     onDrawBehind {
+        drawVignette(vignette)
+        drawScanlines(scanlines, scanStroke)
+        inset(bezel) { drawWellInset((radius - bezel).coerceAtLeast(0f), PhosphorGeometry.WELL_DEPTH_DP, wellColor) }
         drawRoundRect(
             color = frameColor,
             topLeft = Offset(half, half),
