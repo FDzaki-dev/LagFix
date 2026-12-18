@@ -1,5 +1,10 @@
 # Changelog
 
+## Batch 1.4.48
+- Perbaikan galat kompilasi CI run 230 (Batch 1.4.47): `MenuSheet.kt` memakai `constrainWidth`/`constrainHeight` tanpa impor `androidx.compose.ui.unit`; dua impor ditambahkan. Tanpa perubahan perilaku/tampilan.
+- Berkas: `MenuSheet.kt`. Belum dijalankan ulang di CI; sandbox tanpa `kotlinc`.
+- Dasar: `LagFix_build_fail_log_230.txt` (`:app:compileDebugKotlin`, 2 galat `Unresolved reference`).
+
 ## Batch 1.4.47
 - Anti-jank sheet berhalaman: penanda "n / N" dan titik halaman tidak lagi merekomposisi seluruh sheet/baris di tengah geser halaman (hanya pil penanda dan dua titik yang berubah), dan animasi lebar titik tidak lagi merekomposisi tiap frame. Tampilan dan perilaku tidak berubah.
 - Berkas: `MenuSheet.kt`. Belum dijalankan di CI dan belum diukur di perangkat; sandbox tanpa `kotlinc`.

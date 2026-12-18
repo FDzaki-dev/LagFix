@@ -1,0 +1,12 @@
+[BRANDING_NAME: LagFix]
+[TERMUX_ROOT: LagFix]
+
+# PROJECT_STATE arsip Batch 1.4.47
+
+## [RESUME POINT] Batch 1.4.47
+- FITUR/BUG: lanjutan anti-jank (user: "Lanjut"). `MenuSheet.kt` (sheet berhalaman): (1) `PageCounter(state, count)` kini membaca `state.currentPage` DI DALAMNYA (dulu dibaca di slot konten `ModalBottomSheet` -> judul + pager direkomposisi di tengah tiap geseran); (2) `PageDot(index, count, state, onSelect)`: aktif = `derivedStateOf { state.currentPage == index }` (hanya dua titik yang berubah, bukan seluruh baris `PageDots`); lebar animasi `animateDpAsState` dibaca di `Modifier.layout` (fase tata letak), bukan komposisi -> tak ada rekomposisi per frame saat titik memanjang. Tampilan/perilaku tak berubah. Batch 1.4.46 (navbar `selectedTab`/`swipeEnabled` lambda): lihat `docs/archive/PROJECT_STATE_batch-1.4.46.md`.
+- STATUS 1.4.47: PASS (statis): baris <= 120 (per karakter), kurung seimbang, impor `width` tak terpakai dibuang, `derivedStateOf`/`layout` diimpor; `PageDot`/`PageCounter` private, tanpa pemanggil/tes lain; tak ada fungsi top-level baru. NOT VERIFIED: kompilasi, detekt, lint, tes (tunggu CI; belum ada laporan CI untuk 1.4.45/1.4.46); jank di perangkat (tak diukur).
+- KANDIDAT JANK BERIKUTNYA (1 berkas per sesi; urut dampak): (1) `MenuSheet.kt` `FitPage`: saat skala < 1 slot `Probe` TETAP terkomposisi di samping `Body` (isi dikomposisi dua kali) -> JANGAN ubah algoritme tanpa kompilator/CI; usul: cache tinggi alami per (lebar, tinggi) agar `Probe` dibuang saat stabil; JANGAN mengukur satu `Measurable` dua kali dalam satu pass; (2) `FitText` mengatur ulang skala ke 1 tiap `text` berubah lalu mengecil bertahap lewat `onTextLayout`; (3) `GlassCard(animateSize = true)` di dalam `FitPage` = ukur ulang seluruh halaman (2 slot) tiap frame animasi tinggi.
+- ANTRIAN LAMA (ditunda; lanjut bila user minta): (1) `MainActivity.kt` dialog isi log -> sheet berhalaman via `pageSlices`; (2) penataan isi per halaman sheet; (3) teks Button/ToggleRow lain -> `FitText`; (4) hapus `lagEdgeFade` + tesnya.
+- LANGKAH BERIKUTNYA: (a) DAILY UPDATE (ZIP `LagFix_v1.4.47.zip`); (b) CI: kompilasi + detekt 0 + 488 tes; (c) perangkat: geser halaman sheet (Info/diagnostik, Riwayat) = penanda "n / N" dan titik halaman berganti mulus; titik aktif tetap memanjang jadi pil, ketuk titik pindah halaman, TalkBack membaca "Halaman n dari N"; (d) bila masih jank: kandidat (1).
+- MUNDUR: kembalikan `MenuSheet.kt` ke `LagFix_v1.4.46.zip`; RESUME POINT 1.4.46: `docs/archive/PROJECT_STATE_batch-1.4.46.md`.
