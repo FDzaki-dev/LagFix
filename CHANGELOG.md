@@ -1,5 +1,9 @@
 # Changelog
 
+## Batch 1.4.64
+- Dependensi: `compose-bom` 2026.09.00 -> 2026.12.00 (hint lint GradleDependency terakhir; batch terpisah karena versi Compose memengaruhi tampilan).
+- Berkas: `app/build.gradle.kts`. Dasar: CI run 125 (1.4.63) hijau penuh (core-ktx 1.20.0 + activity-compose 1.13.1 terverifikasi). Belum diuji CI dgn BOM baru.
+
 ## Batch 1.4.63
 - Dependensi: `core-ktx` 1.19.1 -> 1.20.0 dan `activity-compose` 1.13.0 -> 1.13.1 (hint lint GradleDependency). `compose-bom` sengaja di batch terpisah.
 - Berkas: `app/build.gradle.kts`. Dasar: CI run 124 (1.4.62) hijau penuh. Belum diuji CI dgn versi baru.

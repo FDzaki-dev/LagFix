@@ -76,11 +76,11 @@ dependencies {
     // v157 (Tahap C): versi = rilis stabil terbaru yang disarankan lint GradleDependency (laporan CI run 9).
     // Compose 1.12 (BOM 2026.09.00) mewajibkan compileSdk 37 + AGP >= 9.2.0 (AGP proyek 9.5.0);
     // lifecycle 2.11 & activity 1.13 ikut compileSdk 37.
-    implementation(platform("androidx.compose:compose-bom:2026.09.00"))
+    implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")
     // Batch 1.4.63 (laporan CI run 120-124, lint GradleDependency): core-ktx 1.19.1 -> 1.20.0, activity-compose
-    // 1.13.0 -> 1.13.1 (nilai dari lint). compose-bom 2026.12.00 SENGAJA tetap batch sendiri (versi Compose = perilaku UI).
+    // 1.13.0 -> 1.13.1 (nilai dari lint; CI run 125 hijau). Batch 1.4.64: compose-bom 2026.09.00 -> 2026.12.00 (batch sendiri; nilai dari lint).
     implementation("androidx.core:core-ktx:1.20.0")
     implementation("androidx.activity:activity-compose:1.13.1")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.11.1")

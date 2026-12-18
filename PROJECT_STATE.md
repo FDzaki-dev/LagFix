@@ -3,13 +3,13 @@
 
 # PROJECT_STATE — snapshot kondisi TERKINI (bukan changelog/arsip; riwayat: CHANGELOG.md dan docs/archive/)
 
-## [RESUME POINT] Batch 1.4.63
-- FITUR/BUG: naikkan dependensi sesuai hint lint `GradleDependency` (pilihan user "1" dari daftar kandidat): `androidx.core:core-ktx` 1.19.1 -> 1.20.0 dan `androidx.activity:activity-compose` 1.13.0 -> 1.13.1 (nilai dari lint; hanya `app/build.gradle.kts`, tanpa kode Kotlin). `compose-bom` 2026.09.00 -> 2026.12.00 SENGAJA ditunda ke batch sendiri (versi Compose = perilaku UI; kebijakan lama "batch sendiri" sejak 1.3.x).
-- BUKTI: CI run 124 (1.4.62) hijau penuh: detekt 0, detektDebug 0, lintDebug 0 error/0 warning (3 hint GradleDependency = tiga versi di atas), ArchUnit 7/0, SpotBugs 0, 514 tes lulus, assembleDebug lulus. Tema Aurora (fase 1-3), pengecualian SpotBugs, dan refactor workflow Build APK terverifikasi.
-- STATUS 1.4.63: NOT VERIFIED: kompilasi/lint/tes dgn versi baru (tunggu CI; sandbox tanpa Maven Google). Kode Kotlin tak berubah.
-- LANGKAH BERIKUTNYA: (a) DAILY UPDATE (ZIP `LagFix_v1.4.63.zip`); (b) CI: lint tinggal hint compose-bom (2 -> 1 hint) dan 514 tes tetap lulus; bila gagal kompilasi, kembalikan versi yg menyebabkannya; (c) batch BERIKUTNYA: `compose-bom` 2026.12.00 (lalu uji tampilan Aurora/Neo di perangkat).
-- MUNDUR: kembalikan `app/build.gradle.kts` ke `LagFix_v1.4.62.zip`.
-- [RESUME POINT] dependensi core-ktx + activity-compose -> dinaikkan, menunggu CI -> batch sendiri compose-bom 2026.12.00
+## [RESUME POINT] Batch 1.4.64
+- FITUR/BUG: naikkan `androidx.compose:compose-bom` 2026.09.00 -> 2026.12.00 (hint lint `GradleDependency` terakhir; batch sendiri karena versi Compose = perilaku UI). Hanya `app/build.gradle.kts`, tanpa kode Kotlin.
+- BUKTI: CI run 125 (1.4.63) hijau penuh: detekt 0, detektDebug 0, lintDebug 0 error/0 warning (tinggal 1 hint = compose-bom), ArchUnit 7/0, SpotBugs 0, 514 tes lulus, 0 peringatan kompilator, assembleDebug lulus. `core-ktx` 1.20.0 + `activity-compose` 1.13.1 TERVERIFIKASI.
+- STATUS 1.4.64: NOT VERIFIED: kompilasi/lint/tes dgn BOM baru (tunggu CI; sandbox tanpa Maven Google). Perilaku visual Aurora/Neo/Phosphor/tema lain di perangkat NOT VERIFIED.
+- LANGKAH BERIKUTNYA: (a) DAILY UPDATE (ZIP `LagFix_v1.4.64.zip`); (b) CI: lint 0 hint, 514 tes lulus, 0 peringatan kompilator; bila gagal kompilasi/tes/peringatan, perbaiki 1 akar per batch atau kembalikan BOM; (c) uji tampilan tema di perangkat (Aurora, Neo, Phosphor: teks tak terpotong, animasi kartu, navbar); (d) bila hint baru muncul, lanjut bertahap 1 dependensi/batch.
+- MUNDUR: kembalikan `app/build.gradle.kts` ke `LagFix_v1.4.63.zip`.
+- [RESUME POINT] compose-bom 2026.12.00 -> dinaikkan, menunggu CI -> uji tema di perangkat -> hint baru bila ada
 
 
 ## Risiko terbuka
@@ -93,6 +93,7 @@
 - ATURAN BATCH TETAP (perintah user 18 Nov 2026: "dilarang keras mengekspor file berisi docs only. Wajib ada perbaikan nyata yang diselingi debugging, jika dirasa belum sempurna!!"; BERLAKU SELAMANYA, JANGAN dihapus/diringkas saat RESUME POINT diganti): (1) DILARANG KERAS mengekspor berkas/ZIP yang hanya berisi docs (`PROJECT_STATE.md`, `CHANGELOG.md`, `README.md`, `PENDING_*`, `docs/**`); v137 & v139 (docs-only) = riwayat, TIDAK BOLEH diulang. (2) Tiap ZIP keluaran WAJIB memuat >= 1 perubahan source/tes NYATA di `app/src/**` hasil perbaikan yang DISELINGI debugging (baca bukti mentah -> temukan akar -> perbaiki -> tambah pencatatan mentah yg membuktikan/membantah di perangkat), selama dirasa belum sempurna. (3) Tak ada bukti baru -> tetap audit kode (debugging statis) & perbaiki cacat nyata yg ditemukan; JANGAN mengarang bukti. (4) GERBANG sebelum mengemas: `diff` vs ZIP basis WAJIB menunjukkan >= 1 berkas di `app/src/**`; 0 berkas -> BATAL kemas, kerjakan perbaikan nyata dulu. (5) Tetap tunduk P0 (stabilitas, zero-regression, DO-NOT-TOUCH, aturan detekt/lint): "perbaikan nyata" BUKAN izin menyentuh DO-NOT-TOUCH tanpa perintah user.
 
 ## Arsip
+- `docs/archive/PROJECT_STATE_batch-1.4.63.md`: RESUME POINT Batch 1.4.63 lengkap (byte-identik; core-ktx 1.20.0 + activity-compose 1.13.1; CI run 125 hijau).
 - `docs/archive/PROJECT_STATE_batch-1.4.62.md`: RESUME POINT Batch 1.4.62 lengkap (byte-identik; refactor workflow Build APK anti-reconnect).
 - `docs/archive/PROJECT_STATE_batch-1.4.61.md`: RESUME POINT Batch 1.4.61 lengkap (byte-identik; perbaikan pengecualian SpotBugs Aurora).
 - `docs/archive/PROJECT_STATE_batch-1.4.60.md`: RESUME POINT Batch 1.4.60 lengkap (byte-identik; Aurora fase 3 sekat berornamen).
