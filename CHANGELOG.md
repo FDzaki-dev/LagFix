@@ -1,5 +1,9 @@
 # Changelog
 
+## Batch 1.4.66
+- Menghapus peringatan deprecated di sheet Menu: `rememberModalBottomSheetState` diganti `rememberBottomSheetState` (awal Hidden; hanya Hidden dan Expanded, perilaku sama seperti sebelumnya: sheet langsung penuh).
+- Berkas: `MenuSheet.kt`. Dasar: CI run 127 (1.4.65) hijau penuh (compose-bom 2026.12.00 + compileSdk 37.1 terverifikasi). Belum diuji CI/perangkat.
+
 ## Batch 1.4.65
 - Perbaikan build gagal 1.4.64: Compose 1.13.1 (BOM 2026.12.00) mewajibkan compileSdk 37.1; compileSdk dinaikkan 37.0 -> 37.1 (targetSdk tetap 37).
 - Berkas: `app/build.gradle.kts`. Dasar: log CI gagal 247 (`checkDebugAarMetadata`, 4 isu). Belum diuji CI. Peringatan `rememberModalBottomSheetState` deprecated dicatat untuk batch berikutnya.

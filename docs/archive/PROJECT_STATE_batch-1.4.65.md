@@ -1,0 +1,7 @@
+## [RESUME POINT] Batch 1.4.65
+- FITUR/BUG: build gagal di Batch 1.4.64 (log CI 247): `checkDebugAarMetadata` menolak Compose 1.13.1 (BOM 2026.12.00) karena butuh compileSdk >= 37.1, proyek memakai 37.0. Perbaikan: `compileSdk { version = release(37) { minorApiLevel = 1 } }` di `app/build.gradle.kts` (targetSdk TETAP 37; tanpa kode Kotlin).
+- BUKTI: log 247 = 4 isu AAR (`animation-android`, `foundation-layout-android`, `foundation-android`, `ui-android` 1.13.1 semuanya minta 37.1+); runner CI memuat `android-37.1` (SDK_PLATFORMS laporan run 125). Juga muncul peringatan `w:` `MenuSheet.kt:422` `rememberModalBottomSheetState` deprecated (pakai `rememberBottomSheetState`) - BELUM diperbaiki (API baru belum terverifikasi).
+- STATUS 1.4.65: NOT VERIFIED: sintaks DSL `compileSdk { version = release(37) { minorApiLevel = 1 } }`, kompilasi/lint/tes dgn BOM baru (tunggu CI; sandbox tanpa Maven Google).
+- LANGKAH BERIKUTNYA: (a) DAILY UPDATE (ZIP `LagFix_v1.4.65.zip`); (b) CI: `checkDebugAarMetadata` lolos, 514 tes lulus, lint 0 hint; bila DSL ditolak AGP, ganti ke bentuk yg diterima atau MUNDUR; (c) batch BERIKUTNYA: ganti `rememberModalBottomSheetState` di `MenuSheet.kt:422` (peringatan kompilator harus kembali 0); (d) uji tampilan tema di perangkat.
+- MUNDUR: kembalikan `app/build.gradle.kts` ke `LagFix_v1.4.63.zip` (BOM 2026.09.00 + compileSdk 37; CI run 125 hijau).
+- [RESUME POINT] compileSdk 37.1 -> dinaikkan utk BOM 2026.12.00, menunggu CI -> ganti `rememberModalBottomSheetState` (MenuSheet.kt) -> uji tema di perangkat

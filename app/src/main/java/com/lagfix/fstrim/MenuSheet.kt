@@ -24,8 +24,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
@@ -412,6 +413,9 @@ private fun PageCounter(state: PagerState, count: Int) {
  * melompat. Susunan: handle, judul + penanda halaman, garis tipis, isi halaman ([FitPage], tanpa menggulir), titik
  * halaman. Pindah halaman: geser isi, geser handle, atau ketuk titik. [onDismiss] = geser turun / ketuk luar.
  */
+// Batch 1.4.66: pengganti `rememberModalBottomSheetState(skipPartiallyExpanded = true)` (ReplaceWith resmi Material3).
+private val SHEET_ENABLED_VALUES = setOf(SheetValue.Hidden, SheetValue.Expanded)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun MenuSheet(title: String, onDismiss: () -> Unit, pages: List<MenuPage>) {
@@ -419,7 +423,7 @@ internal fun MenuSheet(title: String, onDismiss: () -> Unit, pages: List<MenuPag
     val sheetHeight = windowHeightDp().dp * SHEET_HEIGHT_FRACTION
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = SHEET_ENABLED_VALUES),
         containerColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
         dragHandle = { PagerHandle(pager, pages.size) }
