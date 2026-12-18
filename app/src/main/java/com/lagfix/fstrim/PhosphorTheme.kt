@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PointMode
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.inset
@@ -202,6 +203,7 @@ internal object PhosphorPainter {
                 listOf(PhosphorPalette.Canvas, PhosphorPalette.Canvas, PhosphorPalette.Recessed)
             )
         )
+        drawGraticule()
         drawRect(
             brush = Brush.radialGradient(
                 colors = listOf(
@@ -213,6 +215,30 @@ internal object PhosphorPainter {
             )
         )
     }
+}
+
+/** Kisi graticule layar osiloskop: SATU `drawPoints`; terlihat di sela kartu, bilah judul, dan bilah navigasi. */
+private fun DrawScope.drawGraticule() {
+    val step = size.width / PhosphorGeometry.GRATICULE_COLUMNS
+    val lines = ArrayList<Offset>()
+    var x = step
+    while (x < size.width) {
+        lines += Offset(x, 0f)
+        lines += Offset(x, size.height)
+        x += step
+    }
+    var y = step
+    while (y < size.height) {
+        lines += Offset(0f, y)
+        lines += Offset(size.width, y)
+        y += step
+    }
+    drawPoints(
+        points = lines,
+        pointMode = PointMode.Lines,
+        color = PhosphorPalette.InkPrimary.copy(alpha = PhosphorGeometry.GRATICULE_ALPHA),
+        strokeWidth = 1f
+    )
 }
 
 /**
@@ -267,6 +293,85 @@ internal object PhosphorGeometry {
     /** Sumur kotak `.crt-display`: lebih tipis dari panel (teks dekat tepi); halo LED = glow spesifikasi (0,22). */
     const val DISPLAY_WELL_DP = 2f
     const val LED_HALO_ALPHA = 0.22f
+
+    // Batch 1.4.41 (laporan user: "dekorasi masih kosong melompong"): ornamen 1.4.38-1.4.40 SEMUA gelap di atas pelat
+    // yang sudah gelap = tak terlihat. Kini ada ornamen BERCAHAYA (fosfor/amber) yang HANYA di bingkai tepi kartu
+    // (di dalam padding isi 16 dp, jadi tak pernah di bawah teks): siku sudut, penggaris tepi, lampu indikator, celah
+    // ventilasi; plus garis scan bercahaya di antara garis gelap. Semua ukuran dalam dp (dikali kerapatan layar).
+    const val SCAN_GLOW_ALPHA = 0.04f // 0,04 = batas aman: teks sekunder di pelat terterang tetap 4,68 (>= 4,5)
+    const val BRACKET_INSET_DP = 5f
+    const val BRACKET_ARM_DP = 12f
+    const val BRACKET_STROKE_DP = 1.5f
+    const val BRACKET_ALPHA = 0.65f
+    const val TICK_SPACING_DP = 8f
+    const val TICK_INSET_DP = 3f
+    const val TICK_LEN_DP = 3f
+    const val TICK_MAJOR_LEN_DP = 6f
+    const val TICK_MAJOR_EVERY = 5
+    const val TICK_ALPHA = 0.35f
+    const val VENT_COUNT = 7
+    const val VENT_SLOT_DP = 6f
+    const val VENT_GAP_DP = 4f
+    const val VENT_INSET_DP = 5f
+    const val VENT_ALPHA = 0.45f
+    const val INDICATOR_COUNT = 3
+    const val INDICATOR_INSET_X_DP = 12f
+    const val INDICATOR_GAP_DP = 9f
+    const val INDICATOR_Y_DP = 6f
+    const val INDICATOR_RADIUS_DP = 2f
+    const val GRATICULE_COLUMNS = 10
+    const val GRATICULE_ALPHA = 0.07f
+
+    /** Siku sudut `.crt-bracket`: 4 sudut x 2 lengan (pasangan titik), [BRACKET_INSET_DP] dari tepi kartu w x h. */
+    fun bracketLines(w: Float, h: Float, density: Float): List<Offset> {
+        val inset = BRACKET_INSET_DP * density
+        val arm = BRACKET_ARM_DP * density
+        val r = w - inset
+        val b = h - inset
+        return listOf(
+            Offset(inset, inset), Offset(inset + arm, inset), Offset(inset, inset), Offset(inset, inset + arm),
+            Offset(r, inset), Offset(r - arm, inset), Offset(r, inset), Offset(r, inset + arm),
+            Offset(inset, b), Offset(inset + arm, b), Offset(inset, b), Offset(inset, b - arm),
+            Offset(r, b), Offset(r - arm, b), Offset(r, b), Offset(r, b - arm)
+        )
+    }
+
+    /** Penggaris tepi kiri + kanan: garis pendek tiap [TICK_SPACING_DP], tiap ke-[TICK_MAJOR_EVERY] lebih panjang. */
+    fun tickLines(w: Float, h: Float, density: Float): List<Offset> {
+        val spacing = TICK_SPACING_DP * density
+        if (spacing <= 0f || h <= 0f) return emptyList()
+        val clear = (BRACKET_INSET_DP + BRACKET_ARM_DP + 2f) * density // jangan menabrak siku sudut
+        val inset = TICK_INSET_DP * density
+        val out = ArrayList<Offset>()
+        for (i in 0 until (h / spacing).toInt()) {
+            val y = (i + 0.5f) * spacing
+            if (y < clear || y > h - clear) continue
+            val len = (if (i % TICK_MAJOR_EVERY == 0) TICK_MAJOR_LEN_DP else TICK_LEN_DP) * density
+            out += Offset(inset, y)
+            out += Offset(inset + len, y)
+            out += Offset(w - inset, y)
+            out += Offset(w - inset - len, y)
+        }
+        return out
+    }
+
+    /** Celah ventilasi: [VENT_COUNT] garis pendek rata di tengah dasar kartu; kartu terlalu sempit = kosong. */
+    fun ventLines(w: Float, h: Float, density: Float): List<Offset> {
+        val slot = VENT_SLOT_DP * density
+        val gap = VENT_GAP_DP * density
+        val x0 = (w - (VENT_COUNT * slot + (VENT_COUNT - 1) * gap)) / 2f
+        if (x0 < 0f) return emptyList()
+        val y = h - VENT_INSET_DP * density
+        return (0 until VENT_COUNT).flatMap { i ->
+            val x = x0 + i * (slot + gap)
+            listOf(Offset(x, y), Offset(x + slot, y))
+        }
+    }
+
+    /** Pusat lampu indikator di pojok kanan-atas (indeks 0 = paling kanan), baris tunggal. */
+    fun indicatorCenters(w: Float, density: Float): List<Offset> = (0 until INDICATOR_COUNT).map { i ->
+        Offset(w - (INDICATOR_INSET_X_DP + i * INDICATOR_GAP_DP) * density, INDICATOR_Y_DP * density)
+    }
 
     /** Posisi y (px) tiap scanline untuk tinggi [height]: tengah tiap jalur [spacing]; semuanya di [0, height). */
     fun scanlineYs(height: Float, spacing: Float): FloatArray {
@@ -361,6 +466,57 @@ private fun DrawScope.drawScanlines(lines: List<Offset>, strokePx: Float) {
     )
 }
 
+/** Garis scan BERCAHAYA (fosfor, alpha 0,04) di sela garis gelap: terlihat sbg alur terang halus di pelat gelap. */
+private fun DrawScope.drawGlowScanlines(lines: List<Offset>, strokePx: Float) {
+    drawPoints(
+        points = lines,
+        pointMode = PointMode.Lines,
+        color = PhosphorPalette.InkPrimary.copy(alpha = PhosphorGeometry.SCAN_GLOW_ALPHA),
+        strokeWidth = strokePx
+    )
+}
+
+/** Geometri ornamen bingkai hasil [PhosphorGeometry] (dihitung sekali per ukuran kartu, dipakai tiap frame). */
+private class BezelOrnament(
+    val brackets: List<Offset>,
+    val ticks: List<Offset>,
+    val vents: List<Offset>,
+    val lamps: List<Offset>,
+    val density: Float
+)
+
+/**
+ * Ornamen BERCAHAYA di bingkai tepi kartu (selalu di dalam padding isi, tak pernah di bawah teks): siku sudut fosfor,
+ * penggaris tepi, celah ventilasi amber, dan tiga lampu indikator (fosfor, amber, padam). Empat operasi `drawPoints`
+ * + tiga lingkaran, tanpa blur/shader.
+ */
+private fun DrawScope.drawBezel(o: BezelOrnament) {
+    drawPoints(
+        points = o.brackets,
+        pointMode = PointMode.Lines,
+        color = PhosphorPalette.InkPrimary.copy(alpha = PhosphorGeometry.BRACKET_ALPHA),
+        strokeWidth = PhosphorGeometry.BRACKET_STROKE_DP * o.density,
+        cap = StrokeCap.Square
+    )
+    drawPoints(
+        points = o.ticks,
+        pointMode = PointMode.Lines,
+        color = PhosphorPalette.InkPrimary.copy(alpha = PhosphorGeometry.TICK_ALPHA),
+        strokeWidth = o.density.coerceAtLeast(1f)
+    )
+    drawPoints(
+        points = o.vents,
+        pointMode = PointMode.Lines,
+        color = PhosphorPalette.Amber.copy(alpha = PhosphorGeometry.VENT_ALPHA),
+        strokeWidth = PhosphorGeometry.BRACKET_STROKE_DP * o.density,
+        cap = StrokeCap.Round
+    )
+    val lampColors = listOf(PhosphorPalette.InkPrimary, PhosphorPalette.Amber, PhosphorPalette.InkMuted)
+    o.lamps.forEachIndexed { i, c ->
+        drawCircle(lampColors[i % lampColors.size], PhosphorGeometry.INDICATOR_RADIUS_DP * o.density, c)
+    }
+}
+
 /**
  * Ornamen kartu di atas pelat timbul, semuanya statis dan di BELAKANG isi: (fase 2) vinyet tepi kaca, scanline, dan
  * sumur tabung cekung (pita gelap kiri+atas digeser [PhosphorGeometry.BEZEL_DP] ke dalam supaya bevel pelat tetap
@@ -382,14 +538,26 @@ private fun Modifier.phosphorOrnaments(): Modifier = this.drawWithCache {
         )
     )
     val vignette = PhosphorGeometry.vignetteDepth(w, h, PhosphorGeometry.VIGNETTE_MAX_DP.dp.toPx())
-    val scanlines = PhosphorGeometry.scanlineYs(h, PhosphorGeometry.SCAN_SPACING_DP.dp.toPx())
+    val scanSpacing = PhosphorGeometry.SCAN_SPACING_DP.dp.toPx()
+    val scanlines = PhosphorGeometry.scanlineYs(h, scanSpacing)
         .flatMap { y -> listOf(Offset(0f, y), Offset(w, y)) }
     val scanStroke = 0.5.dp.toPx().coerceAtLeast(1f)
     val bezel = PhosphorGeometry.BEZEL_DP.dp.toPx()
+    val density = 1.dp.toPx()
+    val glowLines = PhosphorGeometry.scanlineYs(h - scanSpacing / 2f, scanSpacing)
+        .flatMap { y -> listOf(Offset(0f, y + scanSpacing / 2f), Offset(w, y + scanSpacing / 2f)) }
+    val ornament = BezelOrnament(
+        brackets = PhosphorGeometry.bracketLines(w, h, density),
+        ticks = PhosphorGeometry.tickLines(w, h, density),
+        vents = PhosphorGeometry.ventLines(w, h, density),
+        lamps = PhosphorGeometry.indicatorCenters(w, density),
+        density = density
+    )
     val wellColor = PhosphorInk.inset.copy(alpha = PhosphorGeometry.WELL_ALPHA)
     onDrawBehind {
         drawVignette(vignette)
         drawScanlines(scanlines, scanStroke)
+        drawGlowScanlines(glowLines, scanStroke)
         inset(bezel) { drawWellInset((radius - bezel).coerceAtLeast(0f), PhosphorGeometry.WELL_DEPTH_DP, wellColor) }
         drawRoundRect(
             color = frameColor,
@@ -399,6 +567,7 @@ private fun Modifier.phosphorOrnaments(): Modifier = this.drawWithCache {
             style = stroke
         )
         drawLine(brush = sheen, start = Offset(radius, 0.5f), end = Offset(w - radius, 0.5f), strokeWidth = 1f)
+        drawBezel(ornament)
     }
 }
 

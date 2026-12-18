@@ -9,14 +9,16 @@ import org.junit.Test
 class TabChromeTest {
     @Test
     fun tabConstants_areConsistent() {
-        assertEquals(3, TAB_COUNT)
-        assertEquals(TAB_COUNT - 1, TAB_UPDATE)
+        assertEquals(4, TAB_COUNT)
+        assertEquals(TAB_COUNT - 1, TAB_PERMISSION) // Batch 1.4.41: tab baru selalu di belakang
+        assertEquals(2, TAB_UPDATE) // indeks lama tak bergeser
         assertEquals("Pembaruan", tabTitle(TAB_UPDATE))
+        assertEquals("Pemantau izin", tabTitle(TAB_PERMISSION))
         // indeks 0/1 tetap = halaman pager yg tersimpan (dulu nilai `rememberSaveable`): Utama, Pengaturan
         assertEquals("LagFix (fstrim)", tabTitle(0))
         assertEquals("Pengaturan", tabTitle(1))
         // Batch 1.4.1: `TAB_TITLES.size == TAB_COUNT` (daftar kini privat) dijaga dua arah: indeks terakhir ada
-        // (`tabTitle(TAB_UPDATE)` di atas), indeks `TAB_COUNT` = galat -> jumlah judul tak bisa lebih dari `TAB_COUNT`.
+        // (`tabTitle(TAB_PERMISSION)` di atas), indeks `TAB_COUNT` = galat -> judul tak bisa lebih dari `TAB_COUNT`.
         assertThrows(IndexOutOfBoundsException::class.java) { tabTitle(TAB_COUNT) }
     }
 
@@ -24,7 +26,8 @@ class TabChromeTest {
     fun restoredTab_keepsValidIndex_andFallsBackToMainOtherwise() {
         assertEquals(0, restoredTab(0))
         assertEquals(1, restoredTab(1))
-        assertEquals(TAB_UPDATE, restoredTab(TAB_UPDATE)) // tab terakhir tetap sah
+        assertEquals(TAB_PERMISSION, restoredTab(TAB_PERMISSION)) // tab terakhir tetap sah
+        assertEquals(TAB_UPDATE, restoredTab(TAB_UPDATE))
         assertEquals(0, restoredTab(TAB_COUNT)) // di luar rentang (jumlah tab pernah berubah): tab Utama
         assertEquals(0, restoredTab(-1)) // data rusak
         assertEquals(0, restoredTab(Int.MAX_VALUE))

@@ -242,7 +242,7 @@ private fun HomeScreen(vm: MainViewModel) {
                     onFeedback = onFeedback,
                     onAboutClick = { showAbout = true }
                 )
-                else -> UpdateTab(
+                TAB_UPDATE -> UpdateTab(
                     ui = ui,
                     ctx = ctx,
                     versionName = versionName,
@@ -250,6 +250,18 @@ private fun HomeScreen(vm: MainViewModel) {
                     installing = { vm.installing }, // v179
                     onCheckUpdate = vm::checkUpdate,
                     onInstallUpdate = vm::installUpdate
+                )
+                // Batch 1.4.41: dashboard pemantauan izin; baris Shizuku = aksi yang sama dgn hero tab Utama.
+                else -> PermissionTab(
+                    ui = ui,
+                    ctx = ctx,
+                    onShizukuAction = {
+                        if (ui.shizuku == ShizukuState.NEED_PERMISSION) {
+                            requestShizukuPermission()
+                        } else {
+                            openShizuku(ctx, ui.shizuku)
+                        }
+                    }
                 )
             }
         }

@@ -68,18 +68,22 @@ import kotlin.math.floor
 // ada isi tersembunyi di sisi tsb (di puncak gulir tak ada pudar atas; di dasar tak ada pudar bawah).
 
 /**
- * Jumlah tab: 0 = Utama, 1 = Pengaturan, 2 = Pembaruan. Indeks TETAP: tersimpan sbg halaman pager (`rememberSaveable`)
- * dan di `Prefs.lastTab` (Batch 1.4.13); mengubah urutan = membuka tab yang salah bagi user lama.
+ * Jumlah tab: 0 = Utama, 1 = Pengaturan, 2 = Pembaruan, 3 = Izin (Batch 1.4.41). Indeks TETAP: tersimpan sbg halaman
+ * pager (`rememberSaveable`) dan di `Prefs.lastTab` (Batch 1.4.13); mengubah urutan = membuka tab yang salah bagi user
+ * lama, jadi tab baru SELALU ditambahkan di belakang.
  */
-internal const val TAB_COUNT = 3
+internal const val TAB_COUNT = 4
 
 /** Indeks tab Pembaruan. */
 internal const val TAB_UPDATE = 2
 
+/** Indeks tab Izin (dashboard pemantauan perizinan, Batch 1.4.41). */
+internal const val TAB_PERMISSION = 3
+
 // Batch 1.4.1 (SpotBugs `MS_EXPOSE_REP`: `internal val TAB_TITLES` di MainActivity.kt = getter statis publik yang
 // mengembalikan `List` yang bisa diubah): daftar judul kini PRIVAT (tanpa getter) dan hanya dibaca lewat `tabTitle`.
 // Judul bilah atas per tab; ukuran = `TAB_COUNT` (dijaga `TabChromeTest`).
-private val TAB_TITLE_LIST = listOf("LagFix (fstrim)", "Pengaturan", "Pembaruan")
+private val TAB_TITLE_LIST = listOf("LagFix (fstrim)", "Pengaturan", "Pembaruan", "Pemantau izin")
 
 /** Judul bilah atas tab [index] (0 Utama, 1 Pengaturan, [TAB_UPDATE] Pembaruan); indeks di luar rentang = galat. */
 internal fun tabTitle(index: Int): String = TAB_TITLE_LIST[index]
@@ -368,6 +372,16 @@ internal fun LagNavBar(
                     BadgedBox(badge = { if (updateAvailable) Badge() }) {
                         Icon(painterResource(R.drawable.ic_nav_update), contentDescription = null, modifier = navIcon)
                     }
+                }
+                LagNavItem(
+                    index = TAB_PERMISSION,
+                    selected = selectedTab == TAB_PERMISSION,
+                    onClick = { onSelect(TAB_PERMISSION) },
+                    label = "Izin",
+                    position = position,
+                    accent = accent
+                ) {
+                    Icon(painterResource(R.drawable.ic_nav_permission), contentDescription = null, modifier = navIcon)
                 }
             }
         }

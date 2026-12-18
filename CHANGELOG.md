@@ -1,5 +1,11 @@
 # Changelog
 
+## Batch 1.4.41
+- Tab baru "Izin" di bilah navigasi: dashboard pemantauan izin LagFix (Shizuku, notifikasi, bebas hemat baterai, alarm tepat waktu, pasang pembaruan) dengan ringkasan "N dari 5 izin aktif", lampu status, dan tombol Atur yang membuka pengaturan sistem; status diperbarui sendiri saat kembali ke aplikasi.
+- Tema Phosphor CRT: dekorasi kini benar-benar terlihat. Kartu punya siku sudut fosfor, penggaris tepi, tiga lampu indikator, celah ventilasi amber, dan garis scan bercahaya; latar punya kisi graticule. Semua di tepi kartu, tidak di bawah teks.
+- Berkas: `PhosphorTheme.kt`, `PermissionTab.kt` (baru), `TabChrome.kt`, `MainActivity.kt`, `ic_nav_permission.xml` (baru), tes.
+- Membawa Batch 1.4.38, 1.4.39, dan 1.4.40. Belum dijalankan di CI dan belum dilihat di perangkat; sandbox tanpa `kotlinc`.
+
 ## Batch 1.4.40
 - Tema Phosphor CRT fase 4 dari 4 (terakhir): sembilan tes baru untuk geometri panel (garis scanline, vinyet tepi) dan kontras teks di atas layar cekung, vinyet, dan sumur; tampilan aplikasi tidak berubah.
 - Berkas: `PhosphorGeometryTest.kt` (baru, tes saja).

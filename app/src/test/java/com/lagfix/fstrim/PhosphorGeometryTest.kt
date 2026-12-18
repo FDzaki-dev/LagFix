@@ -104,4 +104,78 @@ class PhosphorGeometryTest {
             assertTrue("bingkai lencana $tint < 3:1", contrast(edge, PhosphorPalette.Recessed) >= 3.0)
         }
     }
+
+    @Test
+    fun bracketLines_formFourCornersInsideTheCard() {
+        val lines = PhosphorGeometry.bracketLines(300f, 120f, 1f)
+        assertEquals(16, lines.size) // 4 sudut x 2 lengan x 2 titik
+        lines.forEach { assertTrue("$it di luar kartu", it.x in 0f..300f && it.y in 0f..120f) }
+        assertEquals(5f, lines.minOf { it.x }, 1e-4f)
+        assertEquals(295f, lines.maxOf { it.x }, 1e-4f)
+        assertEquals(115f, lines.maxOf { it.y }, 1e-4f)
+    }
+
+    @Test
+    fun bracketLines_scaleWithDensity() {
+        val one = PhosphorGeometry.bracketLines(300f, 120f, 1f)
+        val two = PhosphorGeometry.bracketLines(600f, 240f, 2f)
+        one.zip(two).forEach { (a, b) ->
+            assertEquals(a.x * 2f, b.x, 1e-3f)
+            assertEquals(a.y * 2f, b.y, 1e-3f)
+        }
+    }
+
+    @Test
+    fun tickLines_skipCornerZones_andMirrorBothEdges() {
+        val ticks = PhosphorGeometry.tickLines(300f, 200f, 1f)
+        assertTrue(ticks.isNotEmpty() && ticks.size % 4 == 0)
+        val clear = PhosphorGeometry.BRACKET_INSET_DP + PhosphorGeometry.BRACKET_ARM_DP + 2f
+        ticks.forEach { assertTrue("tick ${it.y} di zona siku", it.y >= clear && it.y <= 200f - clear) }
+        assertTrue(ticks.any { it.x < 20f } && ticks.any { it.x > 280f })
+        assertEquals(0, PhosphorGeometry.tickLines(300f, 0f, 1f).size)
+    }
+
+    @Test
+    fun ventLines_areCenteredAndEmptyOnNarrowCards() {
+        val vents = PhosphorGeometry.ventLines(300f, 120f, 1f)
+        assertEquals(PhosphorGeometry.VENT_COUNT * 2, vents.size)
+        assertEquals(300f - vents.last().x, vents.first().x, 1e-3f) // simetris kiri-kanan
+        assertEquals(0, PhosphorGeometry.ventLines(40f, 120f, 1f).size)
+    }
+
+    @Test
+    fun indicatorCenters_runRightToLeftAtTheTopEdge() {
+        val c = PhosphorGeometry.indicatorCenters(300f, 1f)
+        assertEquals(PhosphorGeometry.INDICATOR_COUNT, c.size)
+        assertTrue(c[0].x > c[1].x && c[1].x > c[2].x)
+        c.forEach { assertEquals(PhosphorGeometry.INDICATOR_Y_DP, it.y, 1e-4f) }
+    }
+
+    @Test
+    fun brightOrnaments_stayInsideCardPadding() {
+        // Ornamen bercahaya tak boleh masuk zona isi (padding kartu terkecil = LagSpacing.lg): jarak terjauh dari tepi.
+        val pad = LagSpacing.lg.value
+        val g = PhosphorGeometry
+        assertTrue(g.BRACKET_INSET_DP + g.BRACKET_STROKE_DP <= pad)
+        assertTrue(g.TICK_INSET_DP + g.TICK_MAJOR_LEN_DP <= pad)
+        assertTrue(g.VENT_INSET_DP + g.BRACKET_STROKE_DP <= pad)
+        assertTrue(g.INDICATOR_Y_DP + g.INDICATOR_RADIUS_DP <= pad)
+    }
+
+    @Test
+    fun glowScanlines_keepSecondaryTextReadableOnBrightestPlate() {
+        val plate = PhosphorPlate.top
+        val lit = PhosphorPalette.InkPrimary.copy(alpha = PhosphorGeometry.SCAN_GLOW_ALPHA).compositeOver(plate)
+        assertTrue(PhosphorGeometry.SCAN_GLOW_ALPHA <= 0.05f)
+        textInks.forEach { fg -> assertTrue("kontras $fg di atas garis terang < 4.5", contrast(fg, lit) >= 4.5) }
+    }
+
+    @Test
+    fun brightOrnaments_areVisibleAgainstThePlate() {
+        val plate = PhosphorPlate.top
+        val bracket = PhosphorPalette.InkPrimary.copy(alpha = PhosphorGeometry.BRACKET_ALPHA).compositeOver(plate)
+        val vent = PhosphorPalette.Amber.copy(alpha = PhosphorGeometry.VENT_ALPHA).compositeOver(plate)
+        assertTrue("siku terlalu samar", contrast(bracket, plate) >= 3.0)
+        assertTrue("ventilasi terlalu samar", contrast(vent, plate) >= 2.0)
+    }
 }
