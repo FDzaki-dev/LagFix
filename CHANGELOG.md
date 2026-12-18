@@ -1,5 +1,13 @@
 # Changelog
 
+## Batch 1.4.73
+- Tindak lanjut audit statis (bagian murah): (1) APK pembaruan kini dicocokkan hash SHA-256-nya dengan `digest` rilis GitHub sebelum dipasang (tak cocok = unduhan dihapus + pesan galat); tanpa `digest` (jalur web cadangan) perilaku lama. (2) `BootReceiver` tidak lagi diekspor. (3) Aksi `WIDGET_RUN_NOW` dicabut dari filter manifest widget (tombol widget memakai PendingIntent eksplisit).
+- Berkas: `UpdateChecker.kt` (`UpdateChecker.Digest`), `AndroidManifest.xml`; tes baru `UpdateDigestTest`. Belum diuji CI/perangkat; sandbox tanpa kompilator.
+
+## Batch 1.4.72
+- Percobaan perbaikan tarikan/ghosting geser halaman sheet (1.4.70 pra-susun halaman + pegas lebih cepat; 1.4.71 `tween` 180 ms) DIBATALKAN atas laporan user (1.4.71 terasa lebih mengganggu): `MenuSheet.kt` dikembalikan persis ke 1.4.69. Perbaikan 2 temuan detekt (1.4.70) tetap.
+- Berkas: `MenuSheet.kt` (dikembalikan). Belum diuji CI.
+
 ## Batch 1.4.71
 - Ghosting/tarikan pasca geser halaman sheet diperbaiki lanjutan: dari rekaman layar user, sesudah jari lepas halaman masih merayap 2-16 px per frame selama ~0,25 dtk (ekor pegas). Pegas pengunci halaman diganti animasi berdurasi tetap 180 ms yang berhenti tegas (geser isi, geser handle, dan ketuk titik halaman). Isi sheet tidak berubah.
 - Berkas: `MenuSheet.kt`. Belum diuji CI/perangkat; sandbox tanpa kompilator.

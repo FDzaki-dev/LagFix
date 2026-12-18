@@ -1,8 +1,6 @@
 package com.lagfix.fstrim
 
-import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,7 +19,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -346,10 +343,6 @@ private const val LOG_ROW_DP = 46f
 private const val MIN_ROWS_PER_PAGE = 3
 private const val MAX_ROWS_PER_PAGE = 12
 private val SWIPE_THRESHOLD = 48.dp
-
-/** Pengunci halaman sesudah jari lepas / pindah lewat handle & titik: durasi tetap, melambat lalu berhenti tegas. */
-private const val PAGE_SNAP_MS = 180
-private val PAGE_SNAP_SPEC = tween<Float>(durationMillis = PAGE_SNAP_MS, easing = LinearOutSlowInEasing)
 private val DOT_TOUCH = 24.dp
 private val DOT_SIZE = 7.dp
 private val DOT_WIDTH_ACTIVE = 20.dp
@@ -475,9 +468,7 @@ private fun PagerHandle(state: PagerState, count: Int) {
                     onHorizontalDrag = { _, dx -> drag += dx },
                     onDragEnd = {
                         val target = swipeTarget(state.currentPage, count, drag, thresholdPx)
-                        if (target != state.currentPage) {
-                            scope.launch { state.animateScrollToPage(target, animationSpec = PAGE_SNAP_SPEC) }
-                        }
+                        if (target != state.currentPage) scope.launch { state.animateScrollToPage(target) }
                     }
                 )
             },
@@ -498,7 +489,7 @@ private fun PageDots(state: PagerState, count: Int) {
     ) {
         repeat(count) { index ->
             PageDot(index, count, state) {
-                scope.launch { state.animateScrollToPage(index, animationSpec = PAGE_SNAP_SPEC) }
+                scope.launch { state.animateScrollToPage(index) }
             }
         }
     }
@@ -589,17 +580,7 @@ internal fun MenuSheet(title: String, onDismiss: () -> Unit, pages: List<MenuPag
                     .height(1.dp)
                     .background(MaterialTheme.colorScheme.outlineVariant)
             )
-            // Batch 1.4.70: halaman tetangga disusun & diukur lebih dulu (`beyondViewportPageCount` 1; `FitPage` 2
-            // fase + `FitText` menyusut butuh beberapa frame, dulu terjadi SAAT halaman masuk).
-            // Batch 1.4.71 (laporan user: "masih ketarik sedikit padahal jari diam"): rekaman menunjukkan ekor
-            // pegas ~0,25 dtk berupa rayapan 2-16 px per frame sesudah jari lepas; pegas pengunci diganti `tween`
-            // berdurasi tetap ([PAGE_SNAP_SPEC]) = berhenti TEPAT di akhir durasi, tanpa ekor.
-            HorizontalPager(
-                state = pager,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                beyondViewportPageCount = 1,
-                flingBehavior = PagerDefaults.flingBehavior(state = pager, snapAnimationSpec = PAGE_SNAP_SPEC)
-            ) { index ->
+            HorizontalPager(state = pager, modifier = Modifier.weight(1f).fillMaxWidth()) { index ->
                 FitPage(
                     Modifier
                         .fillMaxSize()

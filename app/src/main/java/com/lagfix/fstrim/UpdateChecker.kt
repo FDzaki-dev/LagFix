@@ -14,6 +14,8 @@ import java.io.IOException
 import java.net.ConnectException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
+import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
 
 /** Info rilis terbaru dari GitHub, untuk pembanding versi before/after + changelog di dalam app. */
 data class UpdateInfo(
@@ -199,7 +201,50 @@ object UpdateChecker {
             .asSequence()
             .mapNotNull { assets.optJSONObject(it) }
             .firstOrNull { it.optString("name").endsWith(".apk", ignoreCase = true) }
-        return apk?.optString("browser_download_url", fallback) ?: fallback
+        val url = apk?.optString("browser_download_url", fallback) ?: fallback
+        if (apk != null) Digest.parse(apk.optString("digest", ""))?.let { Digest.expected[url] = it }
+        return url
+    }
+
+    /**
+     * Batch 1.4.73 (audit statis: APK pembaruan hanya dicocokkan nama paketnya): GitHub menyertakan `digest`
+     * ("sha256:<hex>") per aset rilis. Bila ada, hash unduhan WAJIB sama sebelum dipasang; tak ada (jalur web tanpa
+     * API) = tak diperiksa (perilaku lama; OS tetap menolak tanda tangan berbeda saat `pm install -r`).
+     */
+    internal object Digest {
+        private const val SHA256_PREFIX = "sha256:"
+        private const val SHA256_HEX_LENGTH = 64
+        private const val BUFFER = 8192
+        private val HEX = Regex("^[0-9a-f]{$SHA256_HEX_LENGTH}$")
+
+        /** URL APK -> hash SHA-256 (heksa huruf kecil) yang dijanjikan rilis; diisi saat cek rilis. */
+        internal val expected = ConcurrentHashMap<String, String>()
+
+        /** "sha256:<64 heksa>" -> heksa huruf kecil; format lain/rusak -> null (tak diperiksa). Murni. */
+        internal fun parse(raw: String): String? =
+            raw.trim().lowercase().takeIf { it.startsWith(SHA256_PREFIX) }
+                ?.removePrefix(SHA256_PREFIX)?.takeIf { HEX.matches(it) }
+
+        internal fun sha256Hex(file: File): String {
+            val md = MessageDigest.getInstance("SHA-256")
+            file.inputStream().use { input ->
+                val buf = ByteArray(BUFFER)
+                var n = input.read(buf)
+                while (n >= 0) {
+                    md.update(buf, 0, n)
+                    n = input.read(buf)
+                }
+            }
+            return md.digest().joinToString("") { "%02x".format(it) }
+        }
+
+        /** Melempar [IOException] bila [apk] punya hash janji ([expectedHex]) yang tak cocok; null = tak diperiksa. */
+        internal fun verify(apk: File, expectedHex: String?) {
+            if (expectedHex == null) return
+            if (!sha256Hex(apk).equals(expectedHex, ignoreCase = true)) {
+                throw IOException("Hash APK tidak cocok dengan rilis (unduhan rusak/diubah); pemasangan dibatalkan.")
+            }
+        }
     }
 
     /**
@@ -224,6 +269,7 @@ object UpdateChecker {
                 // v174: waktu sampai header diterima = fase "Menghubungkan ke GitHub…" di UI (termasuk redirect).
                 Log.i(TAG, "download: terhubung ${SystemClock.elapsedRealtime() - start}ms total=$total")
                 saveBody(response.body, dest, onProgress)
+                Digest.verify(dest, Digest.expected[url]) // gagal = IOException -> catch di bawah menghapus APK
                 Log.i(TAG, "download: selesai ${SystemClock.elapsedRealtime() - start}ms")
             }
         } catch (e: Exception) {
