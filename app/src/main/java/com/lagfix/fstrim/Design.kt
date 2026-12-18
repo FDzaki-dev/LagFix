@@ -47,6 +47,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -300,6 +301,11 @@ internal object LagChart {
 // `animateSize = true` -> tinggi kartu berubah halus saat isinya berubah (mis. baris Riwayat baru,
 // status pembaruan). animateContentSize diletakkan PALING DALAM (setelah border) supaya latar kaca &
 // tepi ikut tumbuh bersama isi, bukan terpotong. Default false = semua pemanggil lama identik.
+// Batch 1.4.55: `LocalCardSizeAnimation` = false mematikan animasi itu untuk satu subpohon. Hanya `FitPage` yang
+// memakainya (slot `Probe` yang tak terlihat saat isi diperkecil: tinggi alaminya harus langsung final, bukan
+// merayap per frame yang memaksa ukur ulang seluruh halaman); default true = perilaku lama.
+internal val LocalCardSizeAnimation = compositionLocalOf { true }
+
 @Composable
 internal fun GlassCard(
     modifier: Modifier = Modifier,
@@ -308,14 +314,15 @@ internal fun GlassCard(
 ) {
     // Batch 1.3.7: satu `when` tanpa `return` (detekt ReturnCount maks 2; 1.3.5 menambah cabang ke-3). Kompilator tetap
     // memaksa cabang eksplisit tiap tema (tanpa `else`); isi Glass dipindah ke `GlassPlate` apa adanya.
+    val animate = animateSize && LocalCardSizeAnimation.current
     when (LocalAppTheme.current) {
-        AppTheme.NEO -> NeoCard(modifier, animateSize, content) // v142: kartu pelat timbul
-        AppTheme.FOREST -> ForestCard(modifier, animateSize, content) // Batch 1.2.0: kartu pelat daun berornamen
-        AppTheme.DESERT -> DesertCard(modifier, animateSize, content) // Batch 1.3.5: kartu pelat titanium berornamen
-        AppTheme.ABYSS -> AbyssCard(modifier, animateSize, content) // Batch 1.4.2: kartu pelat laut dalam berornamen
-        AppTheme.EMBER -> EmberCard(modifier, animateSize, content) // Batch 1.4.3: kartu pelat basalt berornamen
-        AppTheme.PHOSPHOR -> PhosphorCard(modifier, animateSize, content) // Batch 1.4.37: pelat CRT 3D berbingkai
-        AppTheme.GLASS -> GlassPlate(modifier, animateSize, content)
+        AppTheme.NEO -> NeoCard(modifier, animate, content) // v142: kartu pelat timbul
+        AppTheme.FOREST -> ForestCard(modifier, animate, content) // Batch 1.2.0: kartu pelat daun berornamen
+        AppTheme.DESERT -> DesertCard(modifier, animate, content) // Batch 1.3.5: kartu pelat titanium berornamen
+        AppTheme.ABYSS -> AbyssCard(modifier, animate, content) // Batch 1.4.2: kartu pelat laut dalam berornamen
+        AppTheme.EMBER -> EmberCard(modifier, animate, content) // Batch 1.4.3: kartu pelat basalt berornamen
+        AppTheme.PHOSPHOR -> PhosphorCard(modifier, animate, content) // Batch 1.4.37: pelat CRT 3D berbingkai
+        AppTheme.GLASS -> GlassPlate(modifier, animate, content)
     }
 }
 

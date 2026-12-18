@@ -1,5 +1,10 @@
 # Changelog
 
+## Batch 1.4.55
+- Anti-jank halaman yang diperkecil (`FitPage`): animasi tinggi kartu tetap ada, tetapi tidak lagi berjalan di salinan halaman tak terlihat (`Probe`) saat isi diperkecil; dulu salinan itu memaksa ukur ulang halaman dan skala tiap frame. Kartu di halaman yang terlihat tetap beranimasi halus.
+- Berkas: `Design.kt` (`LocalCardSizeAnimation`, `GlassCard`), `MenuSheet.kt` (`FitPage`, `ProbeColumn`). Belum dijalankan di CI dan belum diukur di perangkat; sandbox tanpa `kotlinc`.
+- Dasar: izin user memakai alternatif lebih murah dari "matikan animasi tinggi kartu".
+
 ## Batch 1.4.54
 - Anti-jank kartu hero (`HomeHero.kt`): fade indikator progres tidak lagi merekomposisi seluruh kartu tiap frame; alpha dibaca di fase gambar (`graphicsLayer`), komposisi hanya berubah saat indikator muncul/hilang. Tampilan dan perilaku tidak berubah.
 - Berkas: `HomeHero.kt`. Belum dijalankan di CI dan belum diukur di perangkat; sandbox tanpa `kotlinc`.

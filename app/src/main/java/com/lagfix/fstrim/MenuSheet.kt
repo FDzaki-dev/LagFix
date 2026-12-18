@@ -27,9 +27,12 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -264,6 +267,17 @@ private fun PageColumn(content: MenuPage) {
 }
 
 /**
+ * Batch 1.4.55 (anti-jank, pengganti "matikan animasi tinggi kartu"): slot `Probe` yang TAK TERLIHAT ([hidden] = isi
+ * sedang diperkecil, yang digambar slot `Body`) memakai kartu tanpa animasi tinggi ([LocalCardSizeAnimation] false):
+ * tinggi alaminya langsung final, jadi skala tak berubah tiap frame dan `Probe` tak ikut diukur ulang per frame.
+ * Animasi tinggi kartu di `Body` (yang terlihat) dan di `Probe` saat isi muat (skala 1) tetap hidup.
+ */
+@Composable
+private fun ProbeColumn(content: MenuPage, hidden: State<Boolean>) {
+    CompositionLocalProvider(LocalCardSizeAnimation provides !hidden.value) { PageColumn(content) }
+}
+
+/**
  * Batch 1.4.34 (perintah user: bebas dari scrolling; 1.4.35: juga halaman tab, `LagTabPager`): isi satu halaman
  * SELALU muat tinggi halaman tanpa `verticalScroll`.
  * Isi diukur dulu (slot `Probe`, tinggi bebas); bila lebih tinggi dari ruang yang ada, isi digambar lagi pada lebar
@@ -272,11 +286,15 @@ private fun PageColumn(content: MenuPage) {
  */
 @Composable
 internal fun FitPage(modifier: Modifier = Modifier, content: MenuPage) {
+    val probeHidden = remember { mutableStateOf(false) }
     SubcomposeLayout(modifier.clipToBounds()) { constraints ->
         val maxW = constraints.maxWidth
         val maxH = constraints.maxHeight
-        val probe = subcompose(FitSlot.Probe) { PageColumn(content) }.map { it.measure(Constraints(maxWidth = maxW)) }
+        val probe = subcompose(FitSlot.Probe) { ProbeColumn(content, probeHidden) }
+            .map { it.measure(Constraints(maxWidth = maxW)) }
         val scale = fitScale(probe.maxOfOrNull { it.height } ?: 0, maxH)
+        val scaled = scale < 1f
+        if (probeHidden.value != scaled) probeHidden.value = scaled // hanya saat berubah; komposisi `Probe` menyusul
         val placeables = if (scale >= 1f) {
             probe
         } else {

@@ -1,0 +1,14 @@
+[BRANDING_NAME: LagFix]
+[TERMUX_ROOT: LagFix]
+
+# PROJECT_STATE arsip Batch 1.4.54
+
+## [RESUME POINT] Batch 1.4.54
+- FITUR/BUG: anti-jank `HomeHero.kt` (`HeroStatusCard`): `progressAlpha` (fade indikator progres 150 ms) dulu dibaca di slot konten `GlassCard` (delegasi `by`, `.alpha(progressAlpha)`) -> seluruh isi kartu hero (badge, judul, `SetupSteps`, tombol) direkomposisi tiap frame fade. Kini `progressAlpha` = `State` (tanpa delegasi) dibaca di fase gambar lewat `graphicsLayer { alpha = progressAlpha.value }`; komposisi hanya mengamati `showProgress` (`derivedStateOf { progressAlpha.value > 0f }`, berubah 2x per siklus). Impor: `-draw.alpha`, `+derivedStateOf`, `+remember`, `+graphicsLayer`. Tampilan/perilaku tak berubah (indikator tetap keluar dari komposisi setelah fade-out).
+- BUKTI CI run 115 (Batch 1.4.53, commit ad76d7a): SEMUA HIJAU: kompilasi, 488 tes, detekt 0, detekt typed 0, ArchUnit 7 aturan 0, SpotBugs 0, lint 0 error/0 warning (2 hint `GradleDependency`: compose-bom 2026.09.00 -> 2026.12.00, core-ktx 1.19.1 -> 1.20.0; TIDAK dikerjakan, risiko regresi), peringatan kompilator 0, assembleDebug OK. Berarti 1.4.50-1.4.53 TERBUKTI CI. Arsip 1.4.53: `docs/archive/PROJECT_STATE_batch-1.4.53.md`.
+- STATUS 1.4.54: PASS (statis): impor `alpha` tak terpakai dibuang (pemakaian lain `alpha =` = parameter bernama); `getValue` tetap dipakai `showProgress`; fungsi @Composable dikecualikan detekt LongMethod; baris <= 120. NOT VERIFIED: kompilasi, detekt, lint, tes (tunggu CI); fade progres di perangkat.
+- KANDIDAT JANK BERIKUTNYA (1 berkas per sesi; urut dampak): (1) `MenuSheet.kt` `FitPage`: saat skala < 1 slot `Probe` TETAP terkomposisi di samping `Body` -> JANGAN ubah algoritme; cache tinggi alami basi bila isi berubah dari dalam; JANGAN mengukur satu `Measurable` dua kali dalam satu pass; (2) `GlassCard(animateSize = true)` di dalam `FitPage` = ukur ulang tiap frame; mematikannya menghilangkan animasi tinggi kartu v71 (7 berkas tema + `Design.kt`) -> tunggu keputusan user; (3) cari sisa pembacaan state animasi di komposisi (`UpdateProgressBar`/Neo sudah di fase gambar/tata letak: tak perlu).
+- ANTRIAN LAMA (ditunda): (1) `MainActivity.kt` dialog isi log -> sheet berhalaman: DITOLAK sementara (risiko baris log panjang terpotong karena perkiraan tinggi, jumlah halaman besar membuat titik halaman meluber; dialog bergulir dipertahankan); (2) penataan isi per halaman sheet.
+- LANGKAH BERIKUTNYA: (a) DAILY UPDATE (ZIP `LagFix_v1.4.54.zip`); (b) CI: tes + detekt 0 + lint (kirim laporan); (c) perangkat: kartu hero tak tersendat saat tombol "Rapikan sekarang" ditekan (fade indikator); (d) lanjut kandidat bila user setuju.
+- MUNDUR: kembalikan `HomeHero.kt` ke `LagFix_v1.4.53.zip`.
+- [RESUME POINT] anti-jank progres hero -> graphicsLayer, menunggu CI -> kirim laporan CI / keputusan kandidat (2)
