@@ -1,5 +1,10 @@
 # Changelog
 
+## Batch 1.4.40
+- Tema Phosphor CRT fase 4 dari 4 (terakhir): sembilan tes baru untuk geometri panel (garis scanline, vinyet tepi) dan kontras teks di atas layar cekung, vinyet, dan sumur; tampilan aplikasi tidak berubah.
+- Berkas: `PhosphorGeometryTest.kt` (baru, tes saja).
+- Membawa Batch 1.4.38 dan 1.4.39. Belum dijalankan di CI dan belum dilihat di perangkat; sandbox tanpa `kotlinc`.
+
 ## Batch 1.4.39
 - Tema Phosphor CRT fase 3 dari 4: lencana status di tab Utama kini kotak cekung berbingkai warna status; baris hasil terakhir dan baris jadwal tampil sebagai layar cekung, hasil terakhir dengan lampu LED fosfor/amber; penanda langkah persiapan 1-2-3 ikut berbentuk layar kecil. Tema lain tidak berubah.
 - Tombol mekanis sudah ada dari mesin relief (tekan = tenggelam), jadi tidak ditulis ulang; slider dan daftar tidak dibuat karena app tak memakainya.
