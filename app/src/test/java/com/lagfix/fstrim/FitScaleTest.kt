@@ -41,6 +41,27 @@ class FitScaleTest {
         assertEquals(FIT_TEXT_MIN, s, 1e-6f)
         assertTrue(nextFitScale(1f) < 1f)
     }
+
+    @Test
+    fun fitTextScale_fitsWidthInOneStepWithMargin() {
+        // teks 200 px di lebar 100 px pada skala 1 -> 0,5 x 0,98
+        assertEquals(0.49f, fitTextScale(1f, 100f, 200f), 1e-5f)
+        // skala dasar 0,8 dan lebar 150 px untuk teks 200 px -> 0,8 x 0,75 x 0,98
+        assertEquals(0.588f, fitTextScale(0.8f, 150f, 200f), 1e-5f)
+    }
+
+    @Test
+    fun fitTextScale_alwaysShrinksAndStopsAtMinimum() {
+        assertTrue(fitTextScale(1f, 100f, 100f) < 1f)
+        assertTrue(fitTextScale(1f, 200f, 100f) < 1f)
+        assertEquals(FIT_TEXT_MIN, fitTextScale(1f, 10f, 1000f), 1e-6f)
+    }
+
+    @Test
+    fun fitTextScale_invalidMeasurementFallsBackToStep() {
+        assertEquals(nextFitScale(1f), fitTextScale(1f, 0f, 100f), 1e-6f)
+        assertEquals(nextFitScale(0.9f), fitTextScale(0.9f, 100f, 0f), 1e-6f)
+    }
 }
 
 class MenuSheetPagingTest {

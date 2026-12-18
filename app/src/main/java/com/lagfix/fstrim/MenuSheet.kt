@@ -72,6 +72,22 @@ internal const val FIT_TEXT_MIN = 0.6f
 /** Skala berikutnya sesudah teks masih melebar: 8% lebih kecil, tak lebih kecil dari [FIT_TEXT_MIN]. Murni. */
 internal fun nextFitScale(current: Float): Float = (current * FIT_STEP).coerceAtLeast(FIT_TEXT_MIN)
 
+/** Sisa ruang 2% di tepi saat [fitTextScale] mencocokkan lebar, supaya tata letak berikutnya pasti muat. */
+private const val FIT_TEXT_MARGIN = 0.98f
+
+/**
+ * Batch 1.4.48 (anti-jank): skala berikutnya untuk teks yang melebar, dihitung SEKALI dari lebar nyata ([needed] px
+ * pada skala [current]) terhadap lebar tersedia ([available] px), bukan merayap 8% per rekomposisi. Selalu mengecil
+ * (paling tidak [FIT_TEXT_MARGIN] x [current]) dan tak lebih kecil dari [FIT_TEXT_MIN]; ukuran tak valid ->
+ * [nextFitScale]. Murni.
+ */
+internal fun fitTextScale(current: Float, available: Float, needed: Float): Float =
+    if (available <= 0f || needed <= 0f) {
+        nextFitScale(current)
+    } else {
+        (minOf(current * available / needed, current) * FIT_TEXT_MARGIN).coerceAtLeast(FIT_TEXT_MIN)
+    }
+
 /** Lebar jendela app (dp) dari `WindowInfo.containerSize` (bukan `Configuration.screenWidthDp`, lint run 90). */
 @Composable
 internal fun windowWidthDp(): Int =
@@ -107,7 +123,15 @@ internal fun FitText(
         maxLines = 1,
         softWrap = false,
         overflow = TextOverflow.Visible,
-        onTextLayout = { if (it.didOverflowWidth && scale > FIT_TEXT_MIN) scale = nextFitScale(scale) }
+        onTextLayout = {
+            if (it.didOverflowWidth && scale > FIT_TEXT_MIN) {
+                scale = fitTextScale(
+                    scale,
+                    it.layoutInput.constraints.maxWidth.toFloat(),
+                    it.multiParagraph.maxIntrinsicWidth
+                )
+            }
+        }
     )
 }
 

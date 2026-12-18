@@ -1,5 +1,10 @@
 # Changelog
 
+## Batch 1.4.49
+- Anti-jank `FitText` (label navbar, baris menu, judul): teks yang melebar tidak lagi mengecil 8% per rekomposisi (hingga ~6 putaran ukur-ulang); skala kini dihitung sekali dari lebar teks nyata dengan sisa 2%. Teks yang melebar kini pas lebar, sedikit lebih besar dari sebelumnya; tak ada elipsis/klip.
+- Berkas: `MenuSheet.kt`, `FitScaleTest.kt` (3 tes `fitTextScale`). Belum dijalankan di CI dan belum diukur di perangkat; sandbox tanpa `kotlinc`.
+- Dasar: lanjutan permintaan anti-jank ("Lanjut"); kandidat (2) di `PROJECT_STATE.md` Batch 1.4.47.
+
 ## Batch 1.4.48
 - Perbaikan galat kompilasi CI run 230 (Batch 1.4.47): `MenuSheet.kt` memakai `constrainWidth`/`constrainHeight` tanpa impor `androidx.compose.ui.unit`; dua impor ditambahkan. Tanpa perubahan perilaku/tampilan.
 - Berkas: `MenuSheet.kt`. Belum dijalankan ulang di CI; sandbox tanpa `kotlinc`.
