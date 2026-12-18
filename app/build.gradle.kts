@@ -79,8 +79,10 @@ dependencies {
     implementation(platform("androidx.compose:compose-bom:2026.09.00"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")
-    implementation("androidx.core:core-ktx:1.19.1")
-    implementation("androidx.activity:activity-compose:1.13.0")
+    // Batch 1.4.63 (laporan CI run 120-124, lint GradleDependency): core-ktx 1.19.1 -> 1.20.0, activity-compose
+    // 1.13.0 -> 1.13.1 (nilai dari lint). compose-bom 2026.12.00 SENGAJA tetap batch sendiri (versi Compose = perilaku UI).
+    implementation("androidx.core:core-ktx:1.20.0")
+    implementation("androidx.activity:activity-compose:1.13.1")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.11.1")
     implementation("androidx.work:work-runtime-ktx:2.12.0")
     implementation("dev.rikka.shizuku:api:13.1.5")
