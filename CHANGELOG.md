@@ -1,5 +1,9 @@
 # Changelog
 
+## Batch 1.4.45
+- Perbaikan detekt dari CI run 106: dua baris komentar terlalu panjang di `MainActivity.kt`. Tanpa perubahan perilaku.
+- Dasar: CI run 106 (Batch 1.4.44): 488 tes lulus, SpotBugs 0, lint 0 error. Transisi tab (navbar = fade, isi tab = geser) dikonfirmasi user di perangkat.
+
 ## Batch 1.4.44
 - Dua jalur pindah tab: lewat navbar = fade in-out (halaman lama memudar keluar, tujuan memudar masuk); geser jari di isi tab = animasi geser bawaan seperti semula. Indikator navbar mengikuti jari, peluncuran, atau geseran halaman sesuai jalurnya.
 - Berkas: `TabChrome.kt`, `MainActivity.kt`.

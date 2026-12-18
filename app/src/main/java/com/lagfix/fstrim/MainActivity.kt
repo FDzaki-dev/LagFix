@@ -178,8 +178,8 @@ private fun HomeScreen(vm: MainViewModel) {
         }
     }
     // Batch 1.4.43 (pindah tab LEWAT NAVBAR = fade in-out, bukan geser): `TabFade` memudarkan halaman lama,
-    // melompatkan pager, lalu memudarkan halaman tujuan. `targetTab` = tab yang diketuk/dilepas jari (langsung); dipakai
-    // navbar hanya selama fade. Batch 1.4.44: geser jari di ISI tab tetap animasi pager bawaan.
+    // melompatkan pager, lalu memudarkan halaman tujuan. `targetTab` = tab yang diketuk/dilepas jari (langsung);
+    // dipakai navbar hanya selama fade. Batch 1.4.44: geser jari di ISI tab tetap animasi pager bawaan.
     val fade = remember(pagerState) { TabFade(pagerState) }
     var targetTab by remember { mutableIntStateOf(pagerState.currentPage) }
     var showRunConfirm by rememberSaveable { mutableStateOf(false) } // v11: konfirmasi sebelum jalankan manual
@@ -234,7 +234,7 @@ private fun HomeScreen(vm: MainViewModel) {
             )
         }
     ) { pad ->
-        // Batch 1.4.44: `LagTabPager` (TabChrome.kt): geser isi = pager bawaan; pindah via navbar = alpha dari `TabFade`.
+        // Batch 1.4.44: `LagTabPager` (TabChrome.kt): geser isi = pager bawaan; pindah via navbar = `TabFade`.
         // Callback/state/argumen tab identik 1.3.8.
         LagTabPager(
             state = pagerState,
