@@ -99,7 +99,8 @@ class SettingsCopyTest {
     @Test
     fun historySummary_countsRecordedRunsAndShowsRetentionLimit() {
         assertEquals("Belum ada \u00B7 maks 30", historySummary(0))
-        assertEquals("Belum ada \u00B7 maks 30", historySummary(-1)) // jumlah tak masuk akal tak pernah tampil "-1 proses"
+        // jumlah tak masuk akal tak pernah tampil "-1 proses"
+        assertEquals("Belum ada \u00B7 maks 30", historySummary(-1))
         assertEquals("1 proses \u00B7 maks 30", historySummary(1))
         assertEquals("30 proses \u00B7 maks 30", historySummary(30)) // batas Riwayat (Prefs)
     }

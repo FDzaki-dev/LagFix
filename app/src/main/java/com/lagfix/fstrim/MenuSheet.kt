@@ -1,6 +1,8 @@
 package com.lagfix.fstrim
 
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,6 +21,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -580,7 +583,19 @@ internal fun MenuSheet(title: String, onDismiss: () -> Unit, pages: List<MenuPag
                     .height(1.dp)
                     .background(MaterialTheme.colorScheme.outlineVariant)
             )
-            HorizontalPager(state = pager, modifier = Modifier.weight(1f).fillMaxWidth()) { index ->
+            // Batch 1.4.70 (laporan user: efek tarikan/ghosting pasca geser halaman): (1) halaman tetangga disusun &
+            // diukur lebih dulu (`beyondViewportPageCount` 1; `FitPage` 2 fase + `FitText` menyusut butuh beberapa
+            // frame, dulu terjadi SAAT halaman masuk -> jeda/loncat kecil di tepi); (2) pegas pengunci halaman
+            // dipercepat (bawaan `StiffnessMediumLow` = ekor ~0,3 dtk yang terlihat sebagai sisa tarikan).
+            HorizontalPager(
+                state = pager,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                beyondViewportPageCount = 1,
+                flingBehavior = PagerDefaults.flingBehavior(
+                    state = pager,
+                    snapAnimationSpec = spring(stiffness = Spring.StiffnessMedium)
+                )
+            ) { index ->
                 FitPage(
                     Modifier
                         .fillMaxSize()

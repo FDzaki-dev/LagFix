@@ -1,5 +1,10 @@
 # Changelog
 
+## Batch 1.4.70
+- Perbaikan efek tarikan/ghosting sesudah menggeser halaman di sheet (Riwayat, Info & diagnostik, dll.): halaman tetangga kini disusun dan diukur lebih dulu (tak lagi baru dibuat saat masuk layar) dan pegas pengunci halaman dipercepat (sisa tarikan di akhir geser memendek). Isi sheet tidak berubah.
+- Perbaikan 2 temuan detekt MaxLineLength dari CI run 131 (1.4.69): komentar `MainActivity.kt` dan baris tes `SettingsCopyTest.kt` dipecah. Dasar: laporan CI run 131 (ArchUnit/SpotBugs/lint/515 tes/assembleDebug hijau) + rekaman layar user.
+- Berkas: `MenuSheet.kt` (`MenuSheet`), `MainActivity.kt` (komentar), `SettingsCopyTest.kt`. Belum diuji CI/perangkat; sandbox tanpa kompilator.
+
 ## Batch 1.4.69
 - Menu Riwayat (kartu di tab Utama) disesuaikan dengan standar menu terbaru: kini tile segmen ber-LED status (hijau = proses terakhir berhasil, amber = gagal + pil "Lihat", redup = belum ada/dilewati). Ringkasannya sekarang menampilkan batas retensi: "N proses · maks 30" (30 proses terbaru disimpan, yang terlama otomatis diganti). Sheet Riwayat dan isinya tidak berubah.
 - Berkas: `MainActivity.kt` (`HistoryCard`), `SettingsCopy.kt` (`HISTORY_RETENTION_MAX`, `historySummary`); tes `SettingsCopyTest` diperbarui + tes penjaga batas retensi = `Prefs.LOG_MAX_LINES`. Belum dijalankan di CI dan belum dilihat di perangkat; sandbox tanpa kompilator.

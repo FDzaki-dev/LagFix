@@ -358,8 +358,9 @@ private const val HISTORY_FIRST_MIN_ROWS = 2
 private fun HistoryCard(ui: UiState) {
     var open by rememberSaveable { mutableStateOf(false) }
     val hasStats = remember(ui.log) { parseRunStats(ui.log).isNotEmpty() }
-    // Batch 1.4.69 (perintah user: menu retensi Riwayat disesuaikan standar menu terbaru): Riwayat = tile segmen 1.4.68
-    // (LED status + ringkasan jumlah/batas retensi + pil "Lihat" bila proses terakhir GAGAL). Sheet dan isinya tak berubah.
+    // Batch 1.4.69 (perintah user: menu retensi Riwayat disesuaikan standar menu terbaru): Riwayat = tile segmen
+    // 1.4.68 (LED status + ringkasan jumlah/batas retensi + pil "Lihat" bila proses terakhir GAGAL).
+    // Sheet dan isinya tak berubah.
     val skipped = ui.log.firstOrNull()?.contains("dilewati") == true
     val historyTone = when {
         ui.lastRunMs == 0L || skipped -> SegmentTone.NEUTRAL
