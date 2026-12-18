@@ -4,8 +4,10 @@ package com.lagfix.fstrim
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -17,6 +19,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
@@ -33,6 +36,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -51,7 +55,9 @@ import kotlin.math.roundToInt
 //
 // Peta fase (1 fase per giliran): [1] token + skema + relief 3D + latar + kartu berbingkai (SELESAI, CI run 99);
 // [2] .crt-panel pada kartu: tabung cekung (sumur dalam), vinyet tepi kaca, scanline (Batch 1.4.38, berkas ini);
-// [3] .crt-btn mekanis (.is-active), .crt-led, .crt-display/.crt-badge/.crt-slider/.crt-list diterapkan ke layar app;
+// [3] .crt-display/.crt-badge/.crt-led diterapkan ke hero Utama (Batch 1.4.39, berkas ini + HomeHero.kt); .crt-btn
+// mekanis (.is-active = sumur) SUDAH dari mesin Neo (tekan/terpilih = `sunk`); .crt-slider/.crt-list tak punya pemakai
+// (app tanpa Slider/daftar bergulir) jadi sengaja tak dibuat;
 // [4] tes ornamen (`PhosphorGeometry`) + penyetelan GPU/jank.
 //
 // KONSEKUENSI TERUKUR (bukan tebakan): kontras pelat-kanvas = 1,19 (Elevated vs Canvas) dan pelat bawah-langit bawah =
@@ -258,6 +264,10 @@ internal object PhosphorGeometry {
     const val WELL_ALPHA = 0.55f
     const val BEZEL_DP = 2f
 
+    /** Sumur kotak `.crt-display`: lebih tipis dari panel (teks dekat tepi); halo LED = glow spesifikasi (0,22). */
+    const val DISPLAY_WELL_DP = 2f
+    const val LED_HALO_ALPHA = 0.22f
+
     /** Posisi y (px) tiap scanline untuk tinggi [height]: tengah tiap jalur [spacing]; semuanya di [0, height). */
     fun scanlineYs(height: Float, spacing: Float): FloatArray {
         if (spacing <= 0f || height <= 0f) return FloatArray(0)
@@ -273,6 +283,53 @@ private val PhosphorRadius = 4.dp
 private val PhosphorFrameWidth = 1.dp
 private const val FRAME_ALPHA = 0.60f
 private const val SHEEN_ALPHA = 0.14f
+
+private val LedBox = 14.dp
+private const val LED_CORE_FRACTION = 0.57f // inti lampu = 8 dp dari kotak 14 dp
+private const val LED_OFF_ALPHA = 0.5f
+
+/**
+ * `.crt-display` (kotak cekung teks): isi `Recessed` + sumur tabung (pita gelap kiri+atas) + bingkai hairline [edge].
+ * Seluruhnya digambar DI BELAKANG isi dan GELAP, jadi teks terang/tinta fosfor di atasnya justru lebih kontras dari
+ * di pelat kartu. Satu `drawWithCache`, tanpa blur/shader. Dipakai juga sbg `.crt-badge` (bingkai berwarna status).
+ */
+internal fun Modifier.phosphorDisplay(edge: Color = PhosphorPalette.BorderStrong): Modifier = this.drawWithCache {
+    val radius = PhosphorRadius.toPx()
+    val half = PhosphorFrameWidth.toPx() / 2f
+    val stroke = Stroke(width = PhosphorFrameWidth.toPx())
+    val well = PhosphorInk.inset.copy(alpha = PhosphorGeometry.WELL_ALPHA)
+    onDrawBehind {
+        drawRoundRect(color = PhosphorPalette.Recessed, cornerRadius = CornerRadius(radius))
+        drawWellInset(radius, PhosphorGeometry.DISPLAY_WELL_DP, well)
+        drawRoundRect(
+            color = edge,
+            topLeft = Offset(half, half),
+            size = Size(size.width - 2f * half, size.height - 2f * half),
+            cornerRadius = CornerRadius((radius - half).coerceAtLeast(0f)),
+            style = stroke
+        )
+    }
+}
+
+/**
+ * `.crt-led`: titik lampu [tint] (fosfor = sukses, amber = peringatan) dengan halo glow-spesifikasi (alpha 0,22) bila
+ * [lit]; padam = inti redup `InkMuted`. Dua lingkaran terisi, tanpa blur. Dekoratif: arti status selalu ada di teks
+ * sebelahnya, jadi tak masuk semantik TalkBack.
+ */
+@Composable
+internal fun PhosphorLed(tint: Color, modifier: Modifier = Modifier, lit: Boolean = true, diameter: Dp = LedBox) {
+    Box(
+        modifier
+            .size(diameter)
+            .drawBehind {
+                if (lit) drawCircle(tint.copy(alpha = PhosphorGeometry.LED_HALO_ALPHA))
+                drawCircle(
+                    color = if (lit) tint else PhosphorPalette.InkMuted.copy(alpha = LED_OFF_ALPHA),
+                    radius = this.size.minDimension * LED_CORE_FRACTION / 2f
+                )
+            }
+    )
+}
 
 /** Vinyet tepi kaca: empat pita gradien gelap ke dalam (sudut menumpuk = lebih gelap, seperti tabung sungguhan). */
 private fun DrawScope.drawVignette(depth: Float) {

@@ -11,8 +11,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import com.lagfix.fstrim.LagButton as Button // v142: pembungkus tema (Glass = Material3 identik)
 import androidx.compose.material3.Icon
@@ -24,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -135,10 +138,17 @@ internal fun HeroStatusCard(
         ) {
             // Batch 1.4.14: halo tipis (satu lingkaran terisi alpha 7%, tanpa blur/bayangan) di sekeliling lencana;
             // tema Neo sudah punya relief cekung sendiri, jadi tanpa halo.
+            // Batch 1.4.39: Phosphor CRT = `.crt-badge` (kotak cekung bingkai warna status, tanpa halo bulat).
             val neo = LocalAppTheme.current == AppTheme.NEO
-            val halo = if (neo) Modifier else Modifier.background(tint.copy(alpha = 0.07f), CircleShape)
+            val phosphor = LocalAppTheme.current == AppTheme.PHOSPHOR
+            val halo = if (neo || phosphor) Modifier else Modifier.background(tint.copy(alpha = 0.07f), CircleShape)
+            val badge = if (phosphor) {
+                Modifier.phosphorDisplay(tint.copy(alpha = 0.6f))
+            } else {
+                Modifier.lagBadge(tint, neo)
+            }
             Box(Modifier.size(92.dp).then(halo), contentAlignment = Alignment.Center) {
-                Box(Modifier.size(72.dp).lagBadge(tint, neo = neo), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(72.dp).then(badge), contentAlignment = Alignment.Center) {
                     Icon(
                         painter = painterResource(if (ready) R.drawable.ic_status_ok else R.drawable.ic_status_warning),
                         contentDescription = stringResource(
@@ -185,23 +195,57 @@ internal fun HeroStatusCard(
                         RunVerdict.SKIPPED -> "Terakhir dilewati (Shizuku belum siap)" to statusColors.warning
                         RunVerdict.FAILED -> "Terakhir gagal" to MaterialTheme.colorScheme.error
                     }
-                    Text(
-                        "$verdictLabel \u00B7 $lastRunAgo",
-                        style = MaterialTheme.typography.bodySmall,
+                    ReadoutLine(
+                        text = "$verdictLabel \u00B7 $lastRunAgo",
                         color = verdictColor,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth()
+                        phosphor = phosphor,
+                        led = true
                     )
                 }
-                Text(
-                    scheduleLine,
-                    style = MaterialTheme.typography.bodySmall,
+                ReadoutLine(
+                    text = scheduleLine,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
+                    phosphor = phosphor,
+                    led = false
                 )
             }
         }
+    }
+}
+
+/**
+ * Batch 1.4.39: satu baris keterangan kecil di hero (hasil run terakhir, ringkasan jadwal). Tema lain = teks biasa
+ * (identik 1.4.38). Phosphor CRT = `.crt-display` (kotak cekung) dan, bila [led], lampu `.crt-led` sewarna [color]
+ * di kirinya; arti status tetap ada di teks, lampu hanya penegas.
+ */
+@Composable
+private fun ReadoutLine(text: String, color: Color, phosphor: Boolean, led: Boolean) {
+    if (!phosphor) {
+        Text(
+            text,
+            style = MaterialTheme.typography.bodySmall,
+            color = color,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
+        return
+    }
+    Row(
+        Modifier.fillMaxWidth().phosphorDisplay().padding(horizontal = LagSpacing.md, vertical = LagSpacing.sm),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (led) {
+            PhosphorLed(color)
+            Spacer(Modifier.width(LagSpacing.sm))
+        }
+        Text(
+            text,
+            style = MaterialTheme.typography.bodySmall,
+            color = color,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.weight(1f, fill = false)
+        )
     }
 }
 
@@ -214,6 +258,7 @@ internal fun HeroStatusCard(
 @Composable
 private fun SetupSteps(done: Int) {
     val statusColors = LocalStatusColors.current
+    val phosphor = LocalAppTheme.current == AppTheme.PHOSPHOR // Batch 1.4.39: penanda langkah = `.crt-display`
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(LagSpacing.sm)) {
         SETUP_STEP_LABELS.forEachIndexed { index, label ->
             val finished = index < done
@@ -233,12 +278,13 @@ private fun SetupSteps(done: Int) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(LagSpacing.xs)
             ) {
-                Box(
-                    Modifier
-                        .size(28.dp)
-                        .background(tint.copy(alpha = if (finished || current) 0.18f else 0.08f), CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
+                val lit = finished || current
+                val marker = if (phosphor) {
+                    Modifier.phosphorDisplay(tint.copy(alpha = if (lit) 0.7f else 0.3f))
+                } else {
+                    Modifier.background(tint.copy(alpha = if (lit) 0.18f else 0.08f), CircleShape)
+                }
+                Box(Modifier.size(28.dp).then(marker), contentAlignment = Alignment.Center) {
                     Text(
                         if (finished) "\u2713" else "${index + 1}",
                         style = MaterialTheme.typography.labelMedium,
