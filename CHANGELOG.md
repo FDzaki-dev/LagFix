@@ -1,5 +1,10 @@
 # Changelog
 
+## Batch 1.4.50
+- Perbaikan tes CI run 232 (Batch 1.4.49): `fitTextScale_fitsWidthInOneStepWithMargin` mengharapkan 0,49 dan 0,588, padahal lantai `FIT_TEXT_MIN` 0,6; nilai tes diganti (0,784 dan 0,6615). Kode produksi tidak berubah.
+- Berkas: `FitScaleTest.kt`. Kompilasi terbukti CI run 232 (491 tes, 1 gagal).
+- Dasar: `LagFix_build_fail_log_232.txt`.
+
 ## Batch 1.4.49
 - Anti-jank `FitText` (label navbar, baris menu, judul): teks yang melebar tidak lagi mengecil 8% per rekomposisi (hingga ~6 putaran ukur-ulang); skala kini dihitung sekali dari lebar teks nyata dengan sisa 2%. Teks yang melebar kini pas lebar, sedikit lebih besar dari sebelumnya; tak ada elipsis/klip.
 - Berkas: `MenuSheet.kt`, `FitScaleTest.kt` (3 tes `fitTextScale`). Belum dijalankan di CI dan belum diukur di perangkat; sandbox tanpa `kotlinc`.
