@@ -1,5 +1,6 @@
 package com.lagfix.fstrim
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -34,9 +35,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -58,8 +61,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.floor
+import kotlin.math.roundToInt
 
 // Batch 1.3.7: kerangka tab (navigasi bawah 3 tab + tepi gulir). Berkas UI (terdaftar `UI_FILES`, ArchitectureTest).
 // Laporan user (rekaman layar Desert Titanium): isi yang digulir terpotong KERAS di tepi bawah bilah judul dan tepi
@@ -241,40 +248,99 @@ internal fun indicatorStretch(position: Float): Float {
     return 1f + NAV_STRETCH * (1f - abs(2f * fraction - 1f))
 }
 
-/** Indeks tab di bawah jari pada [x] px di bilah selebar [width] px dgn [count] tab; dijepit ke 0..count-1. Murni. */
-internal fun tabIndexAt(x: Float, width: Float, count: Int): Int =
-    if (width <= 0f) 0 else (x / width * count).toInt().coerceIn(0, count - 1)
+/**
+ * Hitungan murni penunjuk bilah (Batch 1.4.42; diuji unit). Objek (bukan fungsi tingkat-atas) agar jumlah fungsi
+ * berkas ini tetap di bawah ambang detekt TooManyFunctions.
+ */
+internal object NavPointerMath {
+    /**
+     * Posisi tab kontinu bila PUSAT indikator tepat di bawah jari [x] px pada bilah selebar [width] px dgn [count] tab
+     * (tab ke-i berpusat di i + 0,5 lebar tab); dijepit ke 0..count-1. Belum diukur ([width] <= 0) = 0.
+     */
+    fun position(x: Float, width: Float, count: Int): Float =
+        if (width <= 0f || count <= 0) 0f else (x / width * count - 0.5f).coerceIn(0f, (count - 1).toFloat())
+
+    /** Tab tujuan saat jari dilepas di posisi kontinu [pos]: tab terdekat (0,5 ke atas), dijepit ke 0..count-1. */
+    fun settleTab(pos: Float, count: Int): Int = pos.roundToInt().coerceIn(0, (count - 1).coerceAtLeast(0))
+}
 
 /**
- * Geser jari di atas kapsul bilah (contoh video): menyentuh memanggil [onPress] true, melepas/membatalkan false;
- * setelah melewati `touchSlop` horizontal, gestur DIKONSUMSI (ketukan item batal) dan [onIndex] dipanggil tiap jari
- * pindah ke tab lain ([tabIndexAt]). Ketukan tanpa geser tidak dikonsumsi -> `selectable` item bekerja seperti biasa.
- * Dipasang SESUDAH `graphicsLayer` skala agar koordinat jari = koordinat kapsul tanpa skala.
+ * Penunjuk waktu-nyata bilah (Batch 1.4.42, perintah user: "navbar dibikin real-time pointer, tab yang dituju muncul
+ * belakangan"). Selama jari menggeser di kapsul, indikator MENGIKUTI JARI piksel demi piksel ([scrubPos], posisi tab
+ * kontinu) dan halaman pager TIDAK disentuh; setelah jari dilepas indikator meluncur ke tab terdekat ([release]) dgn
+ * tween yang sama dgn geseran pager ([LagMotion.TAB_SLIDE_MS]) sementara halaman tujuan baru muncul. Di luar itu
+ * indikator mengikuti pager seperti sebelumnya ([shown]).
  */
-internal fun Modifier.lagNavScrub(count: Int, onPress: (Boolean) -> Unit, onIndex: (Int) -> Unit): Modifier =
-    this.pointerInput(count) {
-        awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-            onPress(true)
-            var dragging = false
-            var last = -1
-            do {
-                val event = awaitPointerEvent(PointerEventPass.Initial)
-                val change = event.changes.firstOrNull { it.id == down.id && it.pressed }
-                dragging = dragging ||
-                    (change != null && abs(change.position.x - down.position.x) > viewConfiguration.touchSlop)
-                if (change != null && dragging) {
-                    change.consume()
-                    val index = tabIndexAt(change.position.x, size.width.toFloat(), count)
-                    if (index != last) {
-                        last = index
-                        onIndex(index)
-                    }
-                }
-            } while (event.changes.any { it.pressed })
-            onPress(false)
+@Stable
+private class NavPointer {
+    var scrubPos by mutableStateOf<Float?>(null)
+    var settling by mutableStateOf(false)
+    private val settle = Animatable(0f)
+    private var job: Job? = null
+
+    /** Posisi indikator yang digambar: jari > peluncuran lepas-jari > posisi pager [pager]. */
+    fun shown(pager: Float): Float = scrubPos ?: if (settling) settle.value else pager
+
+    /** Sentuhan baru membatalkan peluncuran yang masih jalan (indikator kembali mengikuti pager). */
+    fun cancelSettle() {
+        job?.cancel()
+        job = null
+    }
+
+    /** Jari dilepas di posisi [pos]: pilih tab terdekat, panggil [onSelect] (pager bergeser), luncurkan indikator. */
+    fun release(pos: Float, scope: CoroutineScope, onSelect: (Int) -> Unit) {
+        val target = NavPointerMath.settleTab(pos, TAB_COUNT)
+        job?.cancel()
+        job = scope.launch {
+            settle.snapTo(pos)
+            settling = true
+            scrubPos = null
+            onSelect(target)
+            try {
+                settle.animateTo(
+                    targetValue = target.toFloat(),
+                    animationSpec = tween(durationMillis = LagMotion.TAB_SLIDE_MS, easing = FastOutSlowInEasing)
+                )
+            } finally {
+                settling = false
+            }
         }
     }
+}
+
+/**
+ * Geser jari di atas kapsul bilah: menyentuh memanggil [onPress] true, melepas/membatalkan false; setelah melewati
+ * `touchSlop` horizontal, gestur DIKONSUMSI (ketukan item batal) dan [onMove] menerima posisi tab kontinu di bawah jari
+ * ([NavPointerMath.position]) tiap gerakan; saat jari lepas setelah menggeser, [onRelease] menerima posisi terakhir.
+ * Ketukan tanpa geser tidak dikonsumsi -> `selectable` item bekerja seperti biasa. Dipasang SESUDAH `graphicsLayer`
+ * skala agar koordinat jari = koordinat kapsul tanpa skala.
+ */
+internal fun Modifier.lagNavPointer(
+    count: Int,
+    onPress: (Boolean) -> Unit,
+    onMove: (Float) -> Unit,
+    onRelease: (Float) -> Unit
+): Modifier = this.pointerInput(count) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        onPress(true)
+        var dragging = false
+        var pos = 0f
+        do {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            val change = event.changes.firstOrNull { it.id == down.id && it.pressed }
+            dragging = dragging ||
+                (change != null && abs(change.position.x - down.position.x) > viewConfiguration.touchSlop)
+            if (change != null && dragging) {
+                change.consume()
+                pos = NavPointerMath.position(change.position.x, size.width.toFloat(), count)
+                onMove(pos)
+            }
+        } while (event.changes.any { it.pressed })
+        onPress(false)
+        if (dragging) onRelease(pos)
+    }
+}
 
 /**
  * Bilah navigasi bawah KAPSUL MELAYANG (Batch 1.4.0; ramping sejak 1.3.8): tinggi kapsul [NAV_BAR_HEIGHT] + jarak atas
@@ -283,7 +349,8 @@ internal fun Modifier.lagNavScrub(count: Int, onPress: (Boolean) -> Unit, onInde
  * warna aksen `chip.accent`); Glass: kapsul translusen bergaris tepi tipis + indikator tint, aksen `primary`.
  * Indikator satu-satunya ([NavIndicator]) meluncur mengikuti [position] (posisi tab kontinu = halaman pager + pecahan
  * geser; dibaca di fase gambar -> tanpa rekomposisi per frame) dan melar di antara dua tab. Menyentuh = kapsul
- * membesar [NAV_PRESS_SCALE]; geser jari di kapsul memindahkan tab ([lagNavScrub]). Semantik tab sama seperti
+ * membesar [NAV_PRESS_SCALE]; geser jari di kapsul = indikator mengikuti jari waktu-nyata, halaman tujuan baru
+ * muncul setelah jari dilepas ([lagNavPointer], [NavPointer]). Semantik tab sama seperti
  * sebelumnya (`selectable` + `Role.Tab` + `selectableGroup`). [onSelect] menerima indeks tab (0 Utama, 1 Pengaturan,
  * [TAB_UPDATE] Pembaruan); [updateAvailable] menampilkan titik `Badge` pada ikon Pembaruan.
  */
@@ -328,6 +395,11 @@ internal fun LagNavBar(
         label = "lagNavPress"
     )
     val latestSelect = rememberUpdatedState(onSelect)
+    // Batch 1.4.42: penunjuk waktu-nyata (lihat [NavPointer]); `shown` dibaca di fase gambar -> tanpa rekomposisi.
+    val pointer = remember { NavPointer() }
+    val scope = rememberCoroutineScope()
+    val pagerPosition = rememberUpdatedState(position)
+    val shown: () -> Float = remember { { pointer.shown(pagerPosition.value()) } }
     val navIcon = Modifier.size(NAV_ICON_SIZE)
     Box(
         modifier
@@ -344,15 +416,23 @@ internal fun LagNavBar(
                     scaleY = pressScale
                 }
                 .then(capsule)
-                .lagNavScrub(TAB_COUNT, onPress = { pressed = it }, onIndex = { latestSelect.value(it) })
+                .lagNavPointer(
+                    count = TAB_COUNT,
+                    onPress = { down ->
+                        pressed = down
+                        if (down) pointer.cancelSettle()
+                    },
+                    onMove = { pointer.scrubPos = it },
+                    onRelease = { pointer.release(it, scope) { tab -> latestSelect.value(tab) } }
+                )
                 .selectableGroup()
         ) {
-            NavIndicator(position = position, modifier = indicator)
+            NavIndicator(position = shown, modifier = indicator)
             Row(Modifier.fillMaxSize()) {
-                LagNavItem(0, selectedTab == 0, { onSelect(0) }, "Utama", position, accent) {
+                LagNavItem(0, selectedTab == 0, { onSelect(0) }, "Utama", shown, accent) {
                     Icon(painterResource(R.drawable.ic_nav_home), contentDescription = null, modifier = navIcon)
                 }
-                LagNavItem(1, selectedTab == 1, { onSelect(1) }, "Pengaturan", position, accent) {
+                LagNavItem(1, selectedTab == 1, { onSelect(1) }, "Pengaturan", shown, accent) {
                     Icon(painterResource(R.drawable.ic_nav_settings), contentDescription = null, modifier = navIcon)
                 }
                 LagNavItem(
@@ -360,7 +440,7 @@ internal fun LagNavBar(
                     selected = selectedTab == TAB_UPDATE,
                     onClick = { onSelect(TAB_UPDATE) },
                     label = "Pembaruan",
-                    position = position,
+                    position = shown,
                     accent = accent,
                     // Titik penanda bila hasil cek terakhir = rilis tersedia (terlihat di semua tab).
                     modifier = if (updateAvailable) {
@@ -378,7 +458,7 @@ internal fun LagNavBar(
                     selected = selectedTab == TAB_PERMISSION,
                     onClick = { onSelect(TAB_PERMISSION) },
                     label = "Izin",
-                    position = position,
+                    position = shown,
                     accent = accent
                 ) {
                     Icon(painterResource(R.drawable.ic_nav_permission), contentDescription = null, modifier = navIcon)

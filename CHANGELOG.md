@@ -1,5 +1,11 @@
 # Changelog
 
+## Batch 1.4.42
+- Navbar kini penunjuk waktu-nyata: saat jari menggeser di bilah bawah, indikator mengikuti jari piksel demi piksel; halaman tujuan baru muncul setelah jari dilepas (indikator lalu meluncur ke tab terdekat). Ketukan biasa tidak berubah.
+- Filter SpotBugs sempit untuk satu temuan laporan run 103 (`PermissionTab`).
+- Berkas: `TabChrome.kt`, `TabChromeTest.kt`, `config/spotbugs/exclude.xml`.
+- Dasar: CI run 103 (Batch 1.4.41) lulus penuh: 485 tes, detekt 0, lint 0 error.
+
 ## Batch 1.4.41
 - Tab baru "Izin" di bilah navigasi: dashboard pemantauan izin LagFix (Shizuku, notifikasi, bebas hemat baterai, alarm tepat waktu, pasang pembaruan) dengan ringkasan "N dari 5 izin aktif", lampu status, dan tombol Atur yang membuka pengaturan sistem; status diperbarui sendiri saat kembali ke aplikasi.
 - Tema Phosphor CRT: dekorasi kini benar-benar terlihat. Kartu punya siku sudut fosfor, penggaris tepi, tiga lampu indikator, celah ventilasi amber, dan garis scan bercahaya; latar punya kisi graticule. Semua di tepi kartu, tidak di bawah teks.

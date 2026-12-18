@@ -194,4 +194,12 @@
         <Method name="writeRawText"/>
         <Bug pattern="OBL_UNSATISFIED_OBLIGATION"/>
     </Match>
+    <!-- Batch 1.4.42: NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE @ PermissionTab.kt (CI run 103, satu-satunya temuan):
+         lambda baris dashboard memakai `ctx.packageName` (`Context.getPackageName` ditandai "mungkin null" oleh
+         SpotBugs; Android tak pernah mengembalikan null utk paket sendiri). Disaring SEMPIT: pattern + kelas
+         `PermissionTabKt` saja; bila CI berikutnya masih melaporkan, nama kelas lambda perlu disesuaikan. -->
+    <Match>
+        <Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/>
+        <Class name="~com\.lagfix\.fstrim\.PermissionTabKt.*"/>
+    </Match>
 </FindBugsFilter>

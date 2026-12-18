@@ -86,15 +86,37 @@ class TabChromeTest {
     }
 
     @Test
-    fun tabIndexAt_mapsFingerToTab_andClamps() {
-        // lebar 300 px, 3 tab -> 100 px per tab
-        assertEquals(0, tabIndexAt(0f, 300f, 3))
-        assertEquals(0, tabIndexAt(99f, 300f, 3))
-        assertEquals(1, tabIndexAt(100f, 300f, 3))
-        assertEquals(2, tabIndexAt(299f, 300f, 3))
-        assertEquals(0, tabIndexAt(-40f, 300f, 3)) // jari keluar kiri: dijepit
-        assertEquals(2, tabIndexAt(900f, 300f, 3)) // jari keluar kanan: dijepit
-        assertEquals(0, tabIndexAt(50f, 0f, 3)) // belum diukur: aman
+    fun pointerPosition_centersIndicatorUnderFinger_andClamps() {
+        // lebar 400 px, 4 tab -> 100 px per tab; pusat tab ke-i = i*100 + 50
+        assertEquals(0f, NavPointerMath.position(50f, 400f, 4), 1e-4f)
+        assertEquals(1f, NavPointerMath.position(150f, 400f, 4), 1e-4f)
+        assertEquals(1.5f, NavPointerMath.position(200f, 400f, 4), 1e-4f) // tepat di antara tab 1 dan 2
+        assertEquals(3f, NavPointerMath.position(350f, 400f, 4), 1e-4f)
+        assertEquals(0f, NavPointerMath.position(-40f, 400f, 4), 1e-4f) // jari keluar kiri: dijepit
+        assertEquals(3f, NavPointerMath.position(900f, 400f, 4), 1e-4f) // jari keluar kanan: dijepit
+        assertEquals(0f, NavPointerMath.position(50f, 0f, 4), 1e-4f) // belum diukur: aman
+        assertEquals(0f, NavPointerMath.position(50f, 400f, 0), 1e-4f)
+    }
+
+    @Test
+    fun pointerPosition_isContinuous() {
+        var last = NavPointerMath.position(0f, 400f, 4)
+        for (x in 1..400) {
+            val p = NavPointerMath.position(x.toFloat(), 400f, 4)
+            assertTrue("loncatan di x=$x", p - last in 0f..0.011f)
+            last = p
+        }
+    }
+
+    @Test
+    fun settleTab_picksNearestTab() {
+        assertEquals(0, NavPointerMath.settleTab(0f, 4))
+        assertEquals(1, NavPointerMath.settleTab(1.49f, 4))
+        assertEquals(2, NavPointerMath.settleTab(1.5f, 4))
+        assertEquals(3, NavPointerMath.settleTab(2.9f, 4))
+        assertEquals(0, NavPointerMath.settleTab(-0.3f, 4))
+        assertEquals(3, NavPointerMath.settleTab(7f, 4))
+        assertEquals(0, NavPointerMath.settleTab(1f, 0)) // tanpa tab: tetap 0
     }
 
     @Test
