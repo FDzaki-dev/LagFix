@@ -1,5 +1,10 @@
 # Changelog
 
+## Batch 1.4.47
+- Anti-jank sheet berhalaman: penanda "n / N" dan titik halaman tidak lagi merekomposisi seluruh sheet/baris di tengah geser halaman (hanya pil penanda dan dua titik yang berubah), dan animasi lebar titik tidak lagi merekomposisi tiap frame. Tampilan dan perilaku tidak berubah.
+- Berkas: `MenuSheet.kt`. Belum dijalankan di CI dan belum diukur di perangkat; sandbox tanpa `kotlinc`.
+- Dasar: lanjutan permintaan anti-jank (Batch 1.4.46); kandidat berikutnya (`FitPage` komposisi ganda) dicatat di `PROJECT_STATE.md`.
+
 ## Batch 1.4.46
 - Anti-jank navigasi tab: bilah navbar tidak lagi direkomposisi di tengah geser halaman maupun saat fade navbar mulai/selesai (status tab terpilih kini dibaca di fase semantik, bukan komposisi); status kunci geser dibaca di pager, bukan di Scaffold. Tampilan dan perilaku tab tidak berubah.
 - Berkas: `TabChrome.kt`, `MainActivity.kt`. Belum dijalankan di CI dan belum diukur di perangkat; sandbox tanpa `kotlinc`.

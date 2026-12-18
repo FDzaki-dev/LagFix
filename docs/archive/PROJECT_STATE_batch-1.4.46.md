@@ -1,0 +1,14 @@
+[BRANDING_NAME: LagFix]
+[TERMUX_ROOT: LagFix]
+
+# PROJECT_STATE arsip Batch 1.4.46
+
+## [RESUME POINT] Batch 1.4.46
+- FITUR/BUG: perintah user: cegah lagging/stuttering/jank, minimalkan recomposition. Dua titik terbukti di kode: (1) `HomeScreen` membaca `pagerState.currentPage` (tengah geseran) dan `fade.fading` (awal + akhir fade navbar) LANGSUNG sebagai argumen `LagNavBar` -> seluruh bilah (4 item x 2 wajah x `FitText` + semantik) direkomposisi di tengah animasi; (2) `swipeEnabled = !fade.fading` dibaca di slot konten Scaffold. Kini `LagNavBar(selectedTab: () -> Int)` dan `LagTabPager(swipeEnabled: () -> Boolean)` menerima LAMBDA: `selectedTab` dibaca hanya di blok `semantics { selected }` (fase semantik), `swipeEnabled` dibaca di `LagTabPager`. `LagNavItem` memakai `clickable(Role.Tab)` + `semantics { selected }` (setara `selectable`; impor `selectable` dibuang, `selectableGroup` tetap). Perilaku/visual tak berubah.
+- BUKTI CI run 106 (Batch 1.4.44): lihat `docs/archive/PROJECT_STATE_batch-1.4.45.md`. 1.4.45 (detekt MaxLineLength) belum ada laporan CI.
+- STATUS 1.4.46: PASS (statis): baris <= 120 (per karakter) di `TabChrome.kt` + `MainActivity.kt`; tak ada pemanggil lain `LagNavBar`/`LagTabPager`/`LagNavItem`; tak ada tes yang memanggilnya. NOT VERIFIED: kompilasi, detekt, lint, 488 tes (tunggu CI); jank di perangkat (tak diukur; sandbox tanpa `kotlinc`/perangkat).
+- PETA: transisi tab (navbar = fade, isi = geser) dikonfirmasi user (1.4.44). Dekorasi Phosphor 1.4.41 dan tab Izin belum dikomentari user.
+- KANDIDAT JANK BERIKUTNYA (belum disentuh; 1 berkas per sesi; urut dampak): (1) `MenuSheet.kt` `FitPage`: saat skala < 1 slot `Probe` TETAP terkomposisi di samping `Body` (isi dikomposisi dua kali, tiap perubahan state merekomposisi keduanya) -> tanpa kompilator jangan ubah algoritme; usul: cache tinggi alami per (lebar, tinggi) agar `Probe` dibuang saat stabil; (2) `FitText` mengatur ulang skala ke 1 tiap `text` berubah lalu mengecil bertahap via `onTextLayout` (beberapa rekomposisi per teks yang sering berubah); (3) `GlassCard(animateSize = true)` di dalam `FitPage` = ukur ulang seluruh halaman (2 slot) tiap frame animasi tinggi; (4) `PageDot`/`PageCounter` membaca `pager.currentPage` di komposisi (tengah geseran sheet).
+- ANTRIAN LAMA (ditunda; lanjut bila user minta): (1) `MainActivity.kt` dialog isi log -> sheet berhalaman via `pageSlices`; (2) penataan isi per halaman sheet; (3) teks Button/ToggleRow lain -> `FitText`; (4) hapus `lagEdgeFade` + tesnya.
+- LANGKAH BERIKUTNYA: (a) DAILY UPDATE (ZIP `LagFix_v1.4.46.zip`); (b) CI: kompilasi + detekt 0 + 488 tes; (c) perangkat: geser isi tab dan ketuk navbar terasa lebih mulus; titik navbar/Role Tab tetap terbaca TalkBack (tab terpilih diumumkan "dipilih"); (d) bila masih jank: kandidat (1) `FitPage`.
+- MUNDUR: kembalikan `TabChrome.kt` + `MainActivity.kt` ke `LagFix_v1.4.45.zip`; RESUME POINT 1.4.45: `docs/archive/PROJECT_STATE_batch-1.4.45.md`.

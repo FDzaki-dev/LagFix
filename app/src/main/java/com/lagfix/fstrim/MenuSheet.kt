@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
@@ -28,6 +27,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
@@ -307,33 +308,53 @@ private fun PageDots(state: PagerState, count: Int) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         repeat(count) { index ->
-            PageDot(index, count, index == state.currentPage) {
+            PageDot(index, count, state) {
                 scope.launch { state.animateScrollToPage(index) }
             }
         }
     }
 }
 
+/**
+ * Satu titik halaman. Batch 1.4.46 (anti-jank): status aktif dibaca lewat `derivedStateOf` (hanya dua titik yang
+ * berekomposisi saat halaman berganti, bukan seluruh baris) dan lebar animasi dibaca di fase tata letak (`layout`),
+ * bukan di komposisi -> tak ada rekomposisi per frame selama titik memanjang/memendek.
+ */
 @Composable
-private fun PageDot(index: Int, count: Int, active: Boolean, onSelect: () -> Unit) {
+private fun PageDot(index: Int, count: Int, state: PagerState, onSelect: () -> Unit) {
+    val active by remember(state, index) { derivedStateOf { state.currentPage == index } }
     val color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-    val dotWidth by animateDpAsState(if (active) DOT_WIDTH_ACTIVE else DOT_SIZE, label = "pageDot")
+    val dotWidth = animateDpAsState(if (active) DOT_WIDTH_ACTIVE else DOT_SIZE, label = "pageDot")
     Box(
         Modifier
-            .size(width = DOT_TOUCH + (dotWidth - DOT_SIZE), height = DOT_TOUCH)
+            .layout { measurable, constraints ->
+                val w = constraints.constrainWidth((DOT_TOUCH + (dotWidth.value - DOT_SIZE)).roundToPx())
+                val h = constraints.constrainHeight(DOT_TOUCH.roundToPx())
+                val placeable = measurable.measure(Constraints.fixed(w, h))
+                layout(w, h) { placeable.placeRelative(0, 0) }
+            }
             .semantics { contentDescription = "Halaman ${index + 1} dari $count" }
             .clickable(role = Role.Tab, onClick = onSelect),
         contentAlignment = Alignment.Center
     ) {
-        Box(Modifier.width(dotWidth).height(DOT_SIZE).background(color, CircleShape))
+        Box(
+            Modifier
+                .layout { measurable, _ ->
+                    val w = dotWidth.value.roundToPx()
+                    val h = DOT_SIZE.roundToPx()
+                    val placeable = measurable.measure(Constraints.fixed(w, h))
+                    layout(w, h) { placeable.placeRelative(0, 0) }
+                }
+                .background(color, CircleShape)
+        )
     }
 }
 
-/** Penanda "n / N" berbentuk pil tonal di kanan judul. */
+/** Penanda "n / N" berbentuk pil tonal di kanan judul; halaman dibaca DI SINI (rekomposisi hanya pil ini). */
 @Composable
-private fun PageCounter(current: Int, count: Int) {
+private fun PageCounter(state: PagerState, count: Int) {
     Text(
-        "$current / $count",
+        "${state.currentPage + 1} / $count",
         style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.onSecondaryContainer,
         modifier = Modifier
@@ -366,7 +387,7 @@ internal fun MenuSheet(title: String, onDismiss: () -> Unit, pages: List<MenuPag
                 horizontalArrangement = Arrangement.spacedBy(LagSpacing.md)
             ) {
                 FitText(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                if (pages.size > 1) PageCounter(pager.currentPage + 1, pages.size)
+                if (pages.size > 1) PageCounter(pager, pages.size)
             }
             Box(
                 Modifier
