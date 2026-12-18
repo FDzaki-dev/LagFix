@@ -1,5 +1,10 @@
 # Changelog
 
+## Batch 1.4.52
+- Label sakelar (`ToggleRow`) dan judul kartu (`CardTitle`) kini `FitText`: satu baris yang mengecil sampai muat, tanpa terbungkus/elipsis/klip. Keterangan tetap boleh 1-2 baris. TalkBack: judul tetap heading.
+- Berkas: `MainActivity.kt`. Belum dijalankan di CI dan belum dilihat di perangkat; sandbox tanpa `kotlinc`.
+- Dasar: "Lanjut"; antrian lama nomor 3 (perintah 1.4.27: app bebas terbungkus/klip).
+
 ## Batch 1.4.51
 - Bersih-bersih kode mati: pudar tepi gulir (`lagEdgeFade`, `edgeFadeTopPx`, `edgeFadeBottomPx`, `EDGE_FADE`) dihapus dari `TabChrome.kt` beserta 3 tesnya di `TabChromeTest.kt`; tak ada pemanggil, tak ada perubahan perilaku/tampilan. Menghapus satu lapisan `Offscreen` layar-penuh yang tak pernah terpasang.
 - Berkas: `TabChrome.kt`, `TabChromeTest.kt`. Belum dijalankan di CI; sandbox tanpa `kotlinc`.

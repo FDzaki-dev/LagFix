@@ -1668,7 +1668,7 @@ private fun ToggleRow(label: String, checked: Boolean, description: String? = nu
         horizontalArrangement = Arrangement.spacedBy(LagSpacing.md)
     ) {
         Column(Modifier.weight(1f)) {
-            Text(label)
+            FitText(label)
             if (description != null) {
                 Text(
                     description,
@@ -1687,7 +1687,7 @@ private fun ToggleRow(label: String, checked: Boolean, description: String? = nu
 @Composable
 internal fun CardTitle(text: String, subtitle: String? = null) {
     Column {
-        Text(text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+        FitText(text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
         if (subtitle != null) {
             Text(
                 subtitle,
