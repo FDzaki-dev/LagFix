@@ -58,6 +58,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -176,6 +177,11 @@ private fun HomeScreen(vm: MainViewModel) {
             if (page != prefs.lastTab) prefs.lastTab = page // tanpa tulis ulang nilai yang sama saat start
         }
     }
+    // Batch 1.4.43 (perintah user: pergantian tab = fade in-out, bukan geser): `TabFade` memudarkan halaman lama,
+    // melompatkan pager, lalu memudarkan halaman tujuan. `targetTab` = tab yang DIKETUK/dilepas jari (langsung, agar
+    // indikator navbar meluncur seketika); `pagerState.currentPage` baru berganti di tengah fade.
+    val fade = remember(pagerState) { TabFade(pagerState) }
+    var targetTab by remember { mutableIntStateOf(pagerState.currentPage) }
     var showRunConfirm by rememberSaveable { mutableStateOf(false) } // v11: konfirmasi sebelum jalankan manual
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -215,19 +221,25 @@ private fun HomeScreen(vm: MainViewModel) {
         bottomBar = {
             // Batch 1.3.8 (laporan user: bilah navigasi terlalu tebal): `LagNavBar` (TabChrome.kt), dulu
             // `NavigationBar` M3 80 dp; 1.3.9: 48 dp + inset gestur. Semantik tab, titik Badge tak berubah.
-            // Batch 1.4.0: kapsul melayang + indikator meluncur; `position` = halaman + pecahan geser pager (dibaca
-            // di fase gambar, tanpa rekomposisi per frame). Ketuk/geser jari di bilah = `slideToTab`.
+            // Batch 1.4.0: kapsul melayang + indikator meluncur. Batch 1.4.43: indikator punya posisi sendiri (jari /
+            // peluncuran), halaman tujuan berganti dgn fade (`TabFade`) saat tab diketuk atau jari dilepas.
             LagNavBar(
-                selectedTab = pagerState.currentPage,
+                selectedTab = targetTab,
                 updateAvailable = ui.updateResult is UpdateResult.Available,
-                position = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
-                onSelect = { tab -> scope.launch { pagerState.slideToTab(tab) } }
+                onSelect = { tab ->
+                    targetTab = tab
+                    fade.select(tab, scope)
+                }
             )
         }
     ) { pad ->
-        // Batch 1.3.9: slider antar tab (`LagTabPager`, TabChrome.kt): halaman mengikuti jari lalu menempel; kolom
-        // gulir + `imePadding` + pudar tepi per halaman ada di dalam pager. Callback/state/argumen tab identik 1.3.8.
-        LagTabPager(state = pagerState, modifier = Modifier.padding(pad).fillMaxSize()) { tab ->
+        // Batch 1.4.43: `LagTabPager` (TabChrome.kt) = penyimpan halaman tanpa geseran; alpha dari `TabFade`.
+        // Callback/state/argumen tab identik 1.3.8.
+        LagTabPager(
+            state = pagerState,
+            alpha = { fade.alpha.value },
+            modifier = Modifier.padding(pad).fillMaxSize()
+        ) { tab ->
             when (tab) {
                 0 -> MainTab(
                     ui = ui,

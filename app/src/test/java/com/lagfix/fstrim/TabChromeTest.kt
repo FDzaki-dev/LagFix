@@ -109,6 +109,15 @@ class TabChromeTest {
     }
 
     @Test
+    fun tabFade_durationsFollowAnimationRule() {
+        // Batch 1.4.43: aturan animasi app = tween <= 300 ms; keluar + masuk tak lebih dari satu geseran lama (300).
+        assertTrue(TAB_FADE_OUT_MS in 1..300)
+        assertTrue(TAB_FADE_IN_MS in 1..300)
+        assertTrue(TAB_FADE_OUT_MS + TAB_FADE_IN_MS <= 300)
+        assertTrue(TAB_FADE_IN_MS >= TAB_FADE_OUT_MS) // masuk sedikit lebih lembut dari keluar
+    }
+
+    @Test
     fun settleTab_picksNearestTab() {
         assertEquals(0, NavPointerMath.settleTab(0f, 4))
         assertEquals(1, NavPointerMath.settleTab(1.49f, 4))

@@ -1,5 +1,11 @@
 # Changelog
 
+## Batch 1.4.43
+- Pergantian tab kini fade in-out, bukan geser: halaman lama memudar keluar, halaman tujuan memudar masuk. Indikator navbar tetap meluncur seketika; geser jari di isi tab tidak lagi memindah tab.
+- Perbaikan detekt dari CI run 104 (`MagicNumber` di `TabChrome.kt`).
+- Berkas: `TabChrome.kt`, `MainActivity.kt`, `TabChromeTest.kt`.
+- Dasar: CI run 104 (Batch 1.4.42): 487 tes lulus, SpotBugs 0, lint 0 error; detekt 1 temuan (diperbaiki).
+
 ## Batch 1.4.42
 - Navbar kini penunjuk waktu-nyata: saat jari menggeser di bilah bawah, indikator mengikuti jari piksel demi piksel; halaman tujuan baru muncul setelah jari dilepas (indikator lalu meluncur ke tab terdekat). Ketukan biasa tidak berubah.
 - Filter SpotBugs sempit untuk satu temuan laporan run 103 (`PermissionTab`).
