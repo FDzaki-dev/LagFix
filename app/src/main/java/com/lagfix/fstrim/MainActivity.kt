@@ -1200,7 +1200,9 @@ private fun DiagActionsPage(
                                 putExtra(Intent.EXTRA_STREAM, uri.toUri())
                                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                             }
-                            val chooser = Intent.createChooser(send, "Kirim paket log")
+                            // Batch 1.4.77 (audit #5): paket memuat log seluruh perangkat tanpa penyamaran; judul menu
+                            // bagikan mengingatkan tanpa tambahan ketukan.
+                            val chooser = Intent.createChooser(send, "Kirim paket log (berisi log seluruh perangkat)")
                             // Batch 1.4.10: `startExternal` (bukan `startActivity`): app sendiri membuka Activity
                             // lain, jadi `LeaveGuard` tak menghapus task (1.4.7-1.4.9: dihapus = tombol hilang).
                             ctx.startExternal(chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

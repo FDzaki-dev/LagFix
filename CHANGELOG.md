@@ -1,5 +1,10 @@
 # Changelog
 
+## Batch 1.4.77
+- Menu "Bagikan paket" kini berjudul "Kirim paket log (berisi log seluruh perangkat)" sebagai pengingat sebelum paket dikirim (temuan audit #5). Isi paket dan alur tombol tidak berubah.
+- Putusan audit #2: loop siklus warna Aurora (`delay` 20 dtk, berhenti saat jendela tak berfokus) dibiarkan; bukan polling.
+- Berkas: `MainActivity.kt`. Dasar: CI run 137 hijau penuh (519 tes). Belum diuji CI/perangkat; sandbox tanpa kompilator.
+
 ## Batch 1.4.76
 - Keamanan widget (temuan audit #1): tombol "Rapikan/Jalankan" widget kini memakai kode rahasia acak (nonce) di PendingIntent; permintaan jalankan dari app lain tanpa kode itu diabaikan dan widget disegarkan. Perilaku tombol widget milik app tidak berubah.
 - Berkas: `LagFixWidgetProvider.kt`, `Prefs.kt` (`widgetNonce`). Dasar: build 1.4.75 hijau. Belum diuji CI/perangkat; sandbox tanpa kompilator.
