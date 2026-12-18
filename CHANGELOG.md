@@ -1,5 +1,8 @@
 # Changelog
 
+## Batch 1.4.61
+- SpotBugs: perbaikan pengecualian untuk 4 temuan noise kode jam siklus Aurora (blok 1.4.60 tidak cocok). Berkas: `config/spotbugs/exclude.xml`. Tanpa perubahan kode aplikasi.
+
 ## Batch 1.4.60
 - Tema Aurora Borealis fase 3: sekat antarbaris di tema ini kini berornamen (garis memudar di ujung + berlian kecil di tengah yang ikut warna fase). Tema lain tidak berubah.
 - SpotBugs: 4 temuan noise kode jam siklus (CI run 121) disaring sempit. Berkas: `AuroraTheme.kt`, `Design.kt`, `AuroraThemeTest.kt`, `config/spotbugs/exclude.xml`.

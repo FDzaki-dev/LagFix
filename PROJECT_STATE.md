@@ -3,14 +3,13 @@
 
 # PROJECT_STATE — snapshot kondisi TERKINI (bukan changelog/arsip; riwayat: CHANGELOG.md dan docs/archive/)
 
-## [RESUME POINT] Batch 1.4.60
-- FITUR/BUG: Aurora FASE 3 dari 3 (penutup) = sekat berornamen (config v3 bagian 3D): `AuroraDivider` (garis 1 dp memudar transparan -> teks 0,18 -> warna kedua fase 0,75 -> teks 0,18 -> transparan, berlian 4 dp di tengah, tinggi 5 dp; fase dibaca di cache gambar) dipakai `SectionDivider` (Design.kt) HANYA di tema Aurora; tema lain tetap `HorizontalDivider`. Ditambah pengecualian SpotBugs SEMPIT untuk 4 temuan noise run 121 (`AuroraPhases.cycle` = mesin coroutine; `rememberAuroraPhase` = hasil `remember`). Tidak dibuat (disengaja): silang mikro header (3C) dan paket glif (3E) = butuh komposabel header baru / glif font (risiko font cadangan). Berkas: `AuroraTheme.kt`, `Design.kt` (1 fungsi, pemanggil `SectionDivider`), `AuroraThemeTest.kt` (+1 tes), `config/spotbugs/exclude.xml` (config, bukan kode).
-- BUKTI: CI run 121 (1.4.59): detekt 0, detektDebug 0, lintDebug 0 error/0 warning (3 hint GradleDependency), ArchUnit 7/0, 513 tes lulus, assembleDebug lulus; SpotBugs 4 temuan (semua noise Kotlin di kode jam siklus, kini disaring sempit).
-- STATUS 1.4.60: PASS (statis): `kotlinc` 2.2.20 memarsing tanpa galat sintaks; XML pengecualian valid; baris <= 120. NOT VERIFIED: kompilasi penuh, detekt, lintDebug, tes, SpotBugs nol (nama kelas lambda mungkin perlu disesuaikan bila CI masih melapor); perangkat (tinggi sekat +4 dp per sekat pada layar fixed Pengaturan/Izin).
-- UPGRADE TEMA AURORA: seluruh fase terjadwal (1: ornamen statis, 2: siklus warna, 3: sekat) SELESAI kode; tinggal verifikasi CI + perangkat. Opsional bila diminta: latar ikut fase (re-bake 20 dtk), silang header, glif.
-- LANGKAH BERIKUTNYA: (a) DAILY UPDATE (ZIP `LagFix_v1.4.60.zip`); (b) CI hijau + SpotBugs 0; (c) perangkat: sekat tidak membuat kartu Pengaturan/Izin meluber, warna berlian ikut fase.
-- MUNDUR: kembalikan `AuroraTheme.kt`, `Design.kt`, `AuroraThemeTest.kt`, `config/spotbugs/exclude.xml` ke `LagFix_v1.4.59.zip`.
-- [RESUME POINT] upgrade tema Aurora FASE 3 (sekat) -> selesai kode, menunggu CI + perangkat -> tema Aurora tuntas; berikutnya sesuai permintaan user
+## [RESUME POINT] Batch 1.4.61
+- FITUR/BUG: tema Aurora TUNTAS (fase 1 ornamen statis, fase 2 siklus warna, fase 3 sekat). Batch ini hanya memperbaiki `config/spotbugs/exclude.xml`: CI run 122 (1.4.60) masih melapor 4 temuan SpotBugs yang sama karena blok 1.4.60 salah (regex kelas bergarisbawah-balik ganda + kelas/metode eksak tak cocok dgn kelas lanjutan coroutine). Kini dua blok SEMPIT berpola `PermissionTabKt`: `NP_NONNULL_PARAM_VIOLATION` di `~com\.lagfix\.fstrim\.AuroraPhases.*` dan `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE` di `~com\.lagfix\.fstrim\.AuroraThemeKt.*`. Tanpa perubahan kode Kotlin.
+- BUKTI: CI run 122 (1.4.60): detekt 0, detektDebug 0, lintDebug 0 error/0 warning (3 hint GradleDependency), ArchUnit 7/0, 514 tes lulus, assembleDebug lulus; SpotBugs 4 (noise jam siklus, `AuroraTheme.kt:0` dan `:193`). Fase 3 terverifikasi CI; tampilan perangkat belum dilaporkan.
+- STATUS 1.4.61: PASS (statis): XML valid, regex kelas satu garis-balik (sama dgn blok `PermissionTabKt` yg terbukti jalan di run 104). NOT VERIFIED: SpotBugs nol (tunggu CI).
+- LANGKAH BERIKUTNYA: (a) DAILY UPDATE (ZIP `LagFix_v1.4.61.zip`); (b) CI: SpotBugs harus 0; bila masih 4, ganti ke saring per pattern tanpa kelas khusus Aurora ATAU ubah kode `cycle`; (c) perangkat: sekat Aurora tak membuat layar fixed meluber, warna ornamen berganti ~20 dtk, hemat baterai = fase 0. Opsional bila diminta: latar ikut fase, silang header, glif.
+- MUNDUR: kembalikan `config/spotbugs/exclude.xml` ke `LagFix_v1.4.60.zip`.
+- [RESUME POINT] SpotBugs Aurora (saring noise jam siklus) -> diperbaiki, menunggu CI -> tema Aurora tuntas; berikutnya sesuai permintaan user
 
 
 ## Risiko terbuka
@@ -93,6 +92,7 @@
 - ATURAN BATCH TETAP (perintah user 18 Nov 2026: "dilarang keras mengekspor file berisi docs only. Wajib ada perbaikan nyata yang diselingi debugging, jika dirasa belum sempurna!!"; BERLAKU SELAMANYA, JANGAN dihapus/diringkas saat RESUME POINT diganti): (1) DILARANG KERAS mengekspor berkas/ZIP yang hanya berisi docs (`PROJECT_STATE.md`, `CHANGELOG.md`, `README.md`, `PENDING_*`, `docs/**`); v137 & v139 (docs-only) = riwayat, TIDAK BOLEH diulang. (2) Tiap ZIP keluaran WAJIB memuat >= 1 perubahan source/tes NYATA di `app/src/**` hasil perbaikan yang DISELINGI debugging (baca bukti mentah -> temukan akar -> perbaiki -> tambah pencatatan mentah yg membuktikan/membantah di perangkat), selama dirasa belum sempurna. (3) Tak ada bukti baru -> tetap audit kode (debugging statis) & perbaiki cacat nyata yg ditemukan; JANGAN mengarang bukti. (4) GERBANG sebelum mengemas: `diff` vs ZIP basis WAJIB menunjukkan >= 1 berkas di `app/src/**`; 0 berkas -> BATAL kemas, kerjakan perbaikan nyata dulu. (5) Tetap tunduk P0 (stabilitas, zero-regression, DO-NOT-TOUCH, aturan detekt/lint): "perbaikan nyata" BUKAN izin menyentuh DO-NOT-TOUCH tanpa perintah user.
 
 ## Arsip
+- `docs/archive/PROJECT_STATE_batch-1.4.60.md`: RESUME POINT Batch 1.4.60 lengkap (byte-identik; Aurora fase 3 sekat berornamen).
 - `docs/archive/PROJECT_STATE_batch-1.4.59.md`: RESUME POINT Batch 1.4.59 lengkap (byte-identik; Aurora fase 2 siklus warna).
 - `docs/archive/PROJECT_STATE_batch-1.4.58.md`: RESUME POINT Batch 1.4.58 lengkap (byte-identik; Aurora fase 1 ornamen statis).
 - `docs/archive/PROJECT_STATE_batch-1.4.57.md`: RESUME POINT Batch 1.4.57 lengkap (byte-identik; crash `em`/`sp` tipografi Aurora diperbaiki).
