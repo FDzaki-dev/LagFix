@@ -106,34 +106,84 @@ class NeoThemeTest {
         assertTrue(contrast(neoScheme.inversePrimary, bg) >= 4.5)
     }
 
+    // Batch 1.4.95 (fase 1 upgrade): spesifikasi baru = `agnostic-retro-hardware-skin.md` (bagian 1). Nilai token sasis
+    // & 5 profil layar dikunci persis; `PhosphorPalette` hanyalah pemetaan nama-lama -> token baru.
     @Test
-    fun phosphorTokens_matchSpecExactly() {
-        assertEquals(Color(0xFF0B0F0E), PhosphorPalette.Canvas)
-        assertEquals(Color(0xFF131917), PhosphorPalette.Surface)
-        assertEquals(Color(0xFF1A221F), PhosphorPalette.Elevated)
-        assertEquals(Color(0xFF070A09), PhosphorPalette.Recessed)
-        assertEquals(Color(0xFFCBE8DB), PhosphorPalette.InkBright)
-        assertEquals(Color(0xFF84BCA2), PhosphorPalette.InkPrimary)
-        assertEquals(Color(0xFF567367), PhosphorPalette.InkSecondary)
-        assertEquals(Color(0xFF34473F), PhosphorPalette.InkMuted)
-        assertEquals(Color(0xFFC99A63), PhosphorPalette.Amber)
-        assertEquals(Color(0xFF1F2925), PhosphorPalette.BorderSubtle)
-        assertEquals(Color(0xFF31423B), PhosphorPalette.BorderStrong)
+    fun chassisTokens_matchSpecExactly() {
+        val c = AgnosticChassisPalette
+        assertEquals(Color(0xFF101111), c.canvasBg)
+        assertEquals(Color(0xFF191B1A), c.chassisBody)
+        assertEquals(Color(0xFF202322), c.panelSurface)
+        assertEquals(Color(0xFF111312), c.recessedSlot)
+        assertEquals(Color(0x14FFFFFF), c.bevelLight)
+        assertEquals(Color(0xB8000000), c.bevelDark)
+        assertEquals(Color(0xFFD8D5CD), c.inkPrimary)
+        assertEquals(Color(0xFF90948E), c.inkSecondary)
+        assertEquals(Color(0xFF626661), c.inkEngraved)
+        assertEquals(Color(0xFFE09F5A), c.ledAmber)
+        assertEquals(Color(0xFFCC6B5A), c.ledTerracotta)
+        assertEquals(Color(0xFF85B59B), c.ledSage)
+        assertEquals(Color(0xFF76B5C5), c.ledCyan)
+        assertEquals(Color(0xFFC98D55), c.stickerOchre)
     }
 
     @Test
-    fun phosphorLadder_isStrictlyOrdered() {
+    fun phosphorPalette_mapsFromChassisTokens() {
+        val c = AgnosticChassisPalette
+        assertEquals(c.canvasBg, PhosphorPalette.Canvas)
+        assertEquals(c.chassisBody, PhosphorPalette.Surface)
+        assertEquals(c.panelSurface, PhosphorPalette.Elevated)
+        assertEquals(c.recessedSlot, PhosphorPalette.Recessed)
+        assertEquals(c.inkPrimary, PhosphorPalette.InkBright)
+        assertEquals(c.ledSage, PhosphorPalette.InkPrimary)
+        assertEquals(c.ledAmber, PhosphorPalette.Amber)
+        assertEquals(c.inkSecondary, PhosphorPalette.InkSecondaryText)
+        assertEquals(c.inkEngraved, PhosphorPalette.InkSecondary)
+    }
+
+    @Test
+    fun screenPresets_matchSpecExactly() {
+        fun check(p: RetroScreenPreset, phosphor: Boolean, bg: Long, ink: Long, ink2: Long, scan: Float) {
+            assertEquals(phosphor, p.phosphor)
+            assertEquals(Color(bg), p.screenBg)
+            assertEquals(Color(ink), p.primaryInk)
+            assertEquals(Color(ink2), p.secondaryInk)
+            assertEquals(scan, p.scanlineAlpha, 1e-6f)
+        }
+        assertEquals(5, RetroScreenPreset.values().size)
+        check(RetroScreenPreset.WALNUT_HIFI, false, 0xFF1C1613, 0xFFE6D5C3, 0xFFD98A54, 0.04f)
+        check(RetroScreenPreset.EINK_PAPER, false, 0xFF1D1D1B, 0xFFD2CEC2, 0xFFB8705C, 0.03f)
+        check(RetroScreenPreset.SMOKED_OLED, false, 0xFF0C0E10, 0xFFCFD8DC, 0xFF76B5C5, 0.03f)
+        check(RetroScreenPreset.P31_SAGE, true, 0xFF0F1512, 0xFF8FB89E, 0xFFE09F5A, 0.20f)
+        check(RetroScreenPreset.P3_AMBER, true, 0xFF16110C, 0xFFDCA268, 0xFF85B59B, 0.20f)
+        assertEquals(RetroScreenPreset.P31_SAGE, RetroScreenPreset.DEFAULT)
+    }
+
+    @Test
+    fun screenPresets_inkIsReadableOnScreen() {
+        RetroScreenPreset.values().forEach { p ->
+            assertTrue("$p tinta utama < 4,5", contrast(p.primaryInk, p.screenBg) >= 4.5)
+            // 4,3 (bukan 4,5): nilai spesifikasi E-Ink Paper sendiri = 4,43; teks kecil WAJIB tinta utama (fase 2).
+            assertTrue("$p tinta sekunder < 4,3", contrast(p.secondaryInk, p.screenBg) >= 4.3)
+        }
+    }
+
+    @Test
+    fun chassisLadder_isOrderedAndScreensAreNotBrighterThanTheBody() {
+        // spesifikasi: canvas < slot cekung < sasis < pelat timbul (slot sedikit LEBIH terang dari kanvas, disengaja).
         val ladder = listOf(
-            PhosphorPalette.Recessed, PhosphorPalette.Canvas, PhosphorPalette.Surface, PhosphorPalette.Elevated
+            PhosphorPalette.Canvas, PhosphorPalette.Recessed, PhosphorPalette.Surface, PhosphorPalette.Elevated
         ).map { luminance(it) }
-        assertTrue("tangga luminansi cekung < kanvas < permukaan < timbul", ladder == ladder.sorted())
+        assertTrue("tangga luminansi kanvas < slot < sasis < pelat", ladder == ladder.sorted())
         assertEquals(4, ladder.toSet().size)
+        RetroScreenPreset.values().forEach { assertTrue(luminance(it.screenBg) < luminance(PhosphorPalette.Elevated)) }
     }
 
     @Test
     fun phosphorPlate_isDistinctFromBackdrop() {
+        // Tangga spesifikasi sengaja low-glare: ambang = angka terukur (pelat/kanvas 1,19; sasis/kanvas 1,09).
         assertTrue(contrast(PhosphorPalette.Elevated, PhosphorPalette.Canvas) >= 1.15)
-        assertTrue(contrast(PhosphorPalette.Surface, PhosphorPalette.Recessed) >= 1.1)
+        assertTrue(contrast(PhosphorPalette.Surface, PhosphorPalette.Canvas) >= 1.07)
     }
 
     @Test

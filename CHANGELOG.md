@@ -1,5 +1,9 @@
 # Changelog
 
+## Batch 1.4.95
+- Tema Phosphor CRT: FASE 1 dari 5 upgrade ke "Agnostic Retro Hardware Skin System". Warna dasar tema berganti ke sasis logam arang hangat (kanvas, bodi, panel, slot) dengan teks putih-tulang, aksen LED sage dan amber, serta tombol/chip/sakelar yang ikut diturunkan ulang dengan kontras teks terjaga. Lima profil layar (Walnut Hi-Fi, E-Ink Paper, Smoked OLED, P31 Sage, P3 Amber) sudah tersedia sebagai data dan diuji; pemilihnya menyusul di fase 2. Fase berikutnya: dekorasi sekrup/ventilasi/scanline (3), meteran dan kenop (4), widget (5).
+- Berkas: `PhosphorTheme.kt`, `NeoThemeTest.kt`. Belum diuji CI/perangkat.
+
 ## Batch 1.4.94
 - Widget kini menyesuaikan isi dengan ukurannya: ramping (satu baris), sedang (judul, status + Otomatis/Manual, jadwal, ringkasan durasi terakhir dan jumlah OK/gagal/dilewati), lengkap (ditambah 3 riwayat terakhir). Widget ramping kini bisa ditarik lebih tinggi dan otomatis berganti ke tampilan yang lebih lengkap.
 - Perbaikan lint 1.4.93: tiga error di layout widget (bobot bersarang, ukuran teks < 11sp) dibereskan; temuan detekt typed `EngineProbe` ikut diperbaiki.

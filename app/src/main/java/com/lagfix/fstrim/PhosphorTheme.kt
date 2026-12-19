@@ -43,6 +43,56 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 
+// Batch 1.4.95: UPGRADE tema Phosphor CRT ke "Agnostic Retro Hardware Skin System" (`agnostic-retro-hardware-skin.md`),
+// dipecah 5 fase (1 fase per giliran): [1] TOKEN + SKEMA: sasis logam hangat 70/20/10 menggantikan tangga hijau
+// (berkas ini + NeoThemeTest; SELESAI di batch ini); [2] 5 profil layar (`RetroScreenPreset`): simpan pilihan + bilah
+// pemilih di Tampilan + dipakai `.crt-display`/hero; [3] dekorasi padat "bake-once" (`drawWithCache`): 8 sekrup, kisi
+// ventilasi, garis sikat, grid kalibrasi, scanline, vinyet; [4] primitif (jarum analog, dua gelombang, rotor, kenop,
+// sakelar, tombol taktil, port) di Utama/Pengaturan; [5] widget ikut palet sasis + tes + penyetelan jank.
+// Aturan 70/20/10: 70% sasis netral (`AgnosticChassisPalette` canvas/chassis/panel/slot + tinta), 20% layar (preset),
+// 10% aksen LED. Token di bawah = nilai PERSIS spesifikasi bagian 1 (dijaga `chassisTokens_matchSpecExactly`).
+
+/** Token sasis & aksen spesifikasi (bagian 1.A). Tinta/LED di sini; JANGAN ubah nilainya tanpa spesifikasi baru. */
+internal object AgnosticChassisPalette {
+    val canvasBg = Color(0xFF101111)
+    val chassisBody = Color(0xFF191B1A)
+    val panelSurface = Color(0xFF202322)
+    val recessedSlot = Color(0xFF111312)
+    val bevelLight = Color(0x14FFFFFF)
+    val bevelDark = Color(0xB8000000)
+    val inkPrimary = Color(0xFFD8D5CD)
+    val inkSecondary = Color(0xFF90948E)
+    val inkEngraved = Color(0xFF626661)
+    val ledAmber = Color(0xFFE09F5A)
+    val ledTerracotta = Color(0xFFCC6B5A)
+    val ledSage = Color(0xFF85B59B)
+    val ledCyan = Color(0xFF76B5C5)
+    val stickerOchre = Color(0xFFC98D55)
+}
+
+/**
+ * 5 profil layar spesifikasi (bagian 1.B): 3 non-fosfor kalem + 2 fosfor redup. Fase 1 hanya data + tes kontras;
+ * pemilihan/penyimpanan = fase 2. [phosphor] = kategori spesifikasi ("Phosphor Kalem").
+ */
+internal enum class RetroScreenPreset(
+    val phosphor: Boolean,
+    val screenBg: Color,
+    val primaryInk: Color,
+    val secondaryInk: Color,
+    val scanlineAlpha: Float
+) {
+    WALNUT_HIFI(false, Color(0xFF1C1613), Color(0xFFE6D5C3), Color(0xFFD98A54), 0.04f),
+    EINK_PAPER(false, Color(0xFF1D1D1B), Color(0xFFD2CEC2), Color(0xFFB8705C), 0.03f),
+    SMOKED_OLED(false, Color(0xFF0C0E10), Color(0xFFCFD8DC), Color(0xFF76B5C5), 0.03f),
+    P31_SAGE(true, Color(0xFF0F1512), Color(0xFF8FB89E), Color(0xFFE09F5A), 0.20f),
+    P3_AMBER(true, Color(0xFF16110C), Color(0xFFDCA268), Color(0xFF85B59B), 0.20f);
+
+    companion object {
+        /** Bawaan = fosfor hijau (identitas tema "Phosphor CRT" tetap terjaga di fase 1). */
+        val DEFAULT = P31_SAGE
+    }
+}
+
 // Batch 1.4.37: tema ke-7 "Phosphor CRT" (DARK ONLY), FASE 1 dari adopsi penuh `phosphor-crt-agnostic-system.txt`
 // (sistem desain agnostik; token bagian 2 dipakai PERSIS di `PhosphorPalette`, tanpa nilai karangan untuk token itu).
 // Pemetaan token -> Compose: canvas/surface/elevated/recessed = tangga luminansi 4 tingkat (cekung < kanvas < pelat
@@ -68,37 +118,39 @@ import kotlin.math.roundToInt
 // Kontras (WCAG 2.x, dijaga NeoThemeTest): semua teks >= 4,5 di atas pelat terterang (Elevated). `InkSecondary`
 // (3,13 di pelat) hanya untuk garis/tepi aktif; teks kecil memakai turunan `InkSecondaryText` (5,01).
 internal object PhosphorPalette {
-    // --- Token spesifikasi (bagian 2 dokumen; nilai persis) ---
-    val Canvas = Color(0xFF0B0F0E) // --crt-bg-canvas
-    val Surface = Color(0xFF131917) // --crt-bg-surface
-    val Elevated = Color(0xFF1A221F) // --crt-bg-elevated
-    val Recessed = Color(0xFF070A09) // --crt-bg-recessed
-    val InkBright = Color(0xFFCBE8DB) // --crt-ink-bright
-    val InkPrimary = Color(0xFF84BCA2) // --crt-ink-primary = --crt-accent-phosphor
-    val InkSecondary = Color(0xFF567367) // --crt-ink-secondary
-    val InkMuted = Color(0xFF34473F) // --crt-ink-muted
-    val Amber = Color(0xFFC99A63) // --crt-accent-amber
-    val BorderSubtle = Color(0xFF1F2925) // --crt-border-subtle
-    val BorderStrong = Color(0xFF31423B) // --crt-border-strong
-    val GlowPhosphor = Color(0x3884BCA2) // --crt-glow-phosphor (alpha 0,22)
-    val GlowAmber = Color(0x38C99A63) // --crt-glow-amber (alpha 0,22)
+    // Batch 1.4.95: nama lama DIPERTAHANKAN (puluhan pemakai), isinya kini dipetakan dari `AgnosticChassisPalette`
+    // (bodi) — Canvas/Surface/Elevated/Recessed = canvasBg/chassisBody/panelSurface/recessedSlot; InkBright = tinta
+    // putih-tulang (teks utama), InkPrimary = ledSage (aksen & status aktif), Amber = ledAmber.
+    val Canvas = AgnosticChassisPalette.canvasBg
+    val Surface = AgnosticChassisPalette.chassisBody
+    val Elevated = AgnosticChassisPalette.panelSurface
+    val Recessed = AgnosticChassisPalette.recessedSlot
+    val InkBright = AgnosticChassisPalette.inkPrimary
+    val InkPrimary = AgnosticChassisPalette.ledSage
+    val InkSecondary = AgnosticChassisPalette.inkEngraved // 2,71 di pelat: HANYA garis/tepi, bukan teks
+    val Amber = AgnosticChassisPalette.ledAmber
+    val GlowPhosphor = Color(0x3885B59B) // ledSage alpha 0,22 (halo LED = `LED_HALO_ALPHA`)
+    val GlowAmber = Color(0x38E09F5A) // ledAmber alpha 0,22
 
-    // --- Turunan (BUKAN token spesifikasi; dipakai di mana token tak memenuhi kontras teks 4,5) ---
-    val InkSecondaryText = Color(0xFF6D9884) // titik tengah InkSecondary-InkPrimary: 5,01 di Elevated
-    val NavBar = Color(0xCC0B0F0E) // Canvas 80%
+    // --- Turunan (BUKAN token spesifikasi: spesifikasi tak punya tepi/kartu-gelap/teks-redup) ---
+    val InkMuted = Color(0xFF3F423F) // abu hangat di antara InkEngraved dan pelat; hanya dekorasi
+    val BorderSubtle = Color(0xFF252827) // tepi halus; onSurfaceVariant di atasnya 4,83
+    val BorderStrong = Color(0xFF3A3E3C) // tepi tegas / rim bezel
+    val InkSecondaryText = AgnosticChassisPalette.inkSecondary // teks kecil: 5,14 di pelat terterang
+    val NavBar = Color(0xCC101111) // canvasBg 80%
 }
 
 internal val phosphorScheme = darkColorScheme(
     primary = PhosphorPalette.InkPrimary,
-    onPrimary = Color(0xFF06120D),
-    primaryContainer = Color(0xFF1F3A2F),
+    onPrimary = Color(0xFF0B1410),
+    primaryContainer = Color(0xFF2B4A3B),
     onPrimaryContainer = PhosphorPalette.InkBright,
-    inversePrimary = Color(0xFF2C6A4F),
+    inversePrimary = Color(0xFF2A6247),
     secondary = PhosphorPalette.Amber,
     onSecondary = Color(0xFF2A1A07),
     secondaryContainer = Color(0xFF3F2E1A),
     onSecondaryContainer = Color(0xFFF2DDBF),
-    tertiary = PhosphorPalette.InkBright,
+    tertiary = AgnosticChassisPalette.ledCyan, // telemetri sekunder (spesifikasi)
     onTertiary = PhosphorPalette.Canvas,
     tertiaryContainer = PhosphorPalette.BorderStrong,
     onTertiaryContainer = PhosphorPalette.InkBright,
@@ -122,16 +174,16 @@ internal val phosphorScheme = darkColorScheme(
     surfaceContainerLow = PhosphorPalette.Canvas,
     surfaceContainer = PhosphorPalette.Surface,
     surfaceContainerHigh = PhosphorPalette.Elevated,
-    surfaceContainerHighest = Color(0xFF222C28)
+    surfaceContainerHighest = Color(0xFF292C2A)
 )
 
 // Spesifikasi: accent-phosphor = "status aktif", accent-amber = "peringatan".
 internal val phosphorStatusColors = StatusColors(success = PhosphorPalette.InkPrimary, warning = PhosphorPalette.Amber)
 
-/** Tinta relief Phosphor CRT: bayangan hitam kehijauan, cahaya bevel = ink-bright (pantulan fosfor dari kiri-atas). */
+/** Tinta relief sasis (Batch 1.4.95): bayangan hitam netral, cahaya bevel = tinta putih-tulang dari kiri-atas. */
 internal val PhosphorInk = NeoInk(
-    shadow = Color(0xFF020403),
-    inset = Color(0xFF010202),
+    shadow = Color(0xFF030303),
+    inset = Color(0xFF010101),
     light = PhosphorPalette.InkBright
 )
 
@@ -139,32 +191,33 @@ internal val PhosphorInk = NeoInk(
 internal val PhosphorPlate = NeoFill(PhosphorPalette.Elevated, PhosphorPalette.Surface, PhosphorInk)
 
 /**
- * Kulit komponen Phosphor CRT di atas mesin Neo: tombol utama fosfor (aksen tegas, teks gelap), tonal hijau-arang,
- * chip & switch senada. Kontras teks dijaga NeoThemeTest (>= 4,5 di ujung terterang gradien isi).
+ * Kulit komponen di atas mesin Neo (Batch 1.4.95: palet sasis hangat): tombol utama = ledSage (teks gelap),
+ * tonal arang hangat, chip & switch senada (track aktif tetap hijau-tua agar knob terbaca >= 3:1). Kontras teks
+ * dijaga NeoThemeTest (>= 4,5 di ujung terterang gradien isi).
  */
 internal val PhosphorSkin = NeoSkin(
     primary = NeoVariant(
-        raised = NeoFill(PhosphorPalette.InkPrimary, Color(0xFF6B9F85), PhosphorInk),
-        sunk = NeoFill(Color(0xFF5E927A), Color(0xFF6B9F85), PhosphorInk),
-        text = Color(0xFF06120D)
+        raised = NeoFill(PhosphorPalette.InkPrimary, Color(0xFF6E9C84), PhosphorInk),
+        sunk = NeoFill(Color(0xFF628F78), Color(0xFF6E9C84), PhosphorInk),
+        text = Color(0xFF0B1410)
     ),
     tonal = NeoVariant(
-        raised = NeoFill(Color(0xFF26332E), Color(0xFF1F2A26), PhosphorInk),
-        sunk = NeoFill(Color(0xFF0E1412), Color(0xFF131A17), PhosphorInk),
+        raised = NeoFill(Color(0xFF2A2D2B), Color(0xFF232625), PhosphorInk),
+        sunk = NeoFill(Color(0xFF121413), Color(0xFF181B19), PhosphorInk),
         text = PhosphorPalette.InkBright
     ),
     chip = NeoVariant(
-        raised = NeoFill(Color(0xFF24302B), Color(0xFF1D2723), PhosphorInk),
-        sunk = NeoFill(PhosphorPalette.Recessed, Color(0xFF0C1210), PhosphorInk),
+        raised = NeoFill(Color(0xFF282B29), Color(0xFF212423), PhosphorInk),
+        sunk = NeoFill(PhosphorPalette.Recessed, Color(0xFF0E100F), PhosphorInk),
         text = PhosphorPalette.InkPrimary,
         accent = PhosphorPalette.InkPrimary
     ),
-    disabled = NeoFill(Color(0xFF1C2421), Color(0xFF171E1B), PhosphorInk),
+    disabled = NeoFill(Color(0xFF242726), Color(0xFF1E2120), PhosphorInk),
     switch = NeoSwitchSkin(
-        trackOn = NeoFill(Color(0xFF214636), Color(0xFF2F6049), PhosphorInk),
-        trackOff = NeoFill(PhosphorPalette.Recessed, Color(0xFF0D1311), PhosphorInk),
+        trackOn = NeoFill(Color(0xFF1F3F30), Color(0xFF29503D), PhosphorInk),
+        trackOff = NeoFill(PhosphorPalette.Recessed, Color(0xFF0F1110), PhosphorInk),
         knobOn = NeoFill(PhosphorPalette.InkBright, PhosphorPalette.InkPrimary, PhosphorInk),
-        knobOff = NeoFill(Color(0xFF6B8A7C), PhosphorPalette.InkSecondary, PhosphorInk)
+        knobOff = NeoFill(Color(0xFF7A7E78), PhosphorPalette.InkSecondary, PhosphorInk)
     )
 )
 
