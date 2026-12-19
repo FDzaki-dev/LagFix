@@ -150,10 +150,15 @@ internal fun FitText(
 }
 
 private val MENU_ROW_MIN_HEIGHT = 56.dp // >= 48 dp target sentuh; judul + ringkasan satu baris
-private val MENU_CHEVRON_BOX = 24.dp
-private val MENU_CHEVRON_HALF_HEIGHT = 7.dp
-private val MENU_CHEVRON_RUN = 4.dp
-private val MENU_CHEVRON_STROKE = 2.5.dp
+private val MENU_CHEVRON_BOX = 28.dp
+private val MENU_CHEVRON_HALF_HEIGHT = 4.5.dp
+private val MENU_CHEVRON_RUN = 2.5.dp
+private val MENU_CHEVRON_STROKE = 1.75.dp
+private val MENU_CHEVRON_RIM = 1.dp
+private const val MENU_CHEVRON_WELL = 0.32f // sumur cakram: hitam transparan (gelap saja)
+private const val MENU_CHEVRON_RIM_DARK = 0.45f // bingkai: gelap kiri-atas ...
+private const val MENU_CHEVRON_RIM_LIGHT = 0.20f // ... terang kanan-bawah (cekung)
+private const val MENU_CHEVRON_NUDGE_DP = 0.5f // geser kanan: koreksi optik agar ujung panah tampak di tengah
 
 /**
  * Batch 1.4.27 (perintah user: menu dikelompokkan per sheet, bukan menjalar ke bawah): satu baris menu = [title] +
@@ -358,22 +363,41 @@ internal fun SettingsSegmentTile(
     }
 }
 
-// Panah kanan digambar sendiri (pola `SectionChevron`): dekoratif, maknanya ada di peran tombol baris.
+// Batch 1.4.101 (perintah user: simbol navigasi lebih estetik/premium): "tombol navigasi" = cakram cekung gelap 28 dp
+// berbingkai tipis (gelap kiri-atas -> terang kanan-bawah) berisi chevron ramping 1,75 dp berujung bulat, warna aksen
+// [color]. Digambar sendiri (pola `SectionChevron`), SEKALI per ukuran (`drawWithCache`), tanpa blur/shadow/shader;
+// dekoratif, maknanya ada di peran tombol baris/ubin.
 @Composable
 private fun MenuChevron(color: Color) {
     Box(
         Modifier
             .size(MENU_CHEVRON_BOX)
             .clearAndSetSemantics { }
-            .drawBehind {
+            .drawWithCache {
+                val center = Offset(size.width / 2f, size.height / 2f)
+                val radius = size.minDimension / 2f
+                val rimWidth = MENU_CHEVRON_RIM.toPx()
+                val rim = Brush.linearGradient(
+                    listOf(
+                        Color.Black.copy(alpha = MENU_CHEVRON_RIM_DARK),
+                        Color.White.copy(alpha = MENU_CHEVRON_RIM_LIGHT)
+                    ),
+                    Offset.Zero,
+                    Offset(size.width, size.height)
+                )
                 val half = MENU_CHEVRON_HALF_HEIGHT.toPx()
                 val run = MENU_CHEVRON_RUN.toPx()
                 val stroke = MENU_CHEVRON_STROKE.toPx()
-                val cx = size.width / 2f
-                val cy = size.height / 2f
-                val tip = Offset(cx + run, cy)
-                drawLine(color, Offset(cx - run, cy - half), tip, strokeWidth = stroke, cap = StrokeCap.Round)
-                drawLine(color, Offset(cx - run, cy + half), tip, strokeWidth = stroke, cap = StrokeCap.Round)
+                val nudge = MENU_CHEVRON_NUDGE_DP.dp.toPx()
+                val tip = Offset(center.x + run + nudge, center.y)
+                val upper = Offset(center.x - run + nudge, center.y - half)
+                val lower = Offset(center.x - run + nudge, center.y + half)
+                onDrawBehind {
+                    drawCircle(Color.Black.copy(alpha = MENU_CHEVRON_WELL), radius = radius, center = center)
+                    drawCircle(rim, radius = radius - rimWidth / 2f, center = center, style = Stroke(width = rimWidth))
+                    drawLine(color, upper, tip, strokeWidth = stroke, cap = StrokeCap.Round)
+                    drawLine(color, lower, tip, strokeWidth = stroke, cap = StrokeCap.Round)
+                }
             }
     )
 }

@@ -1,5 +1,9 @@
 # Changelog
 
+## Batch 1.4.101
+- Simbol navigasi `>` di baris/ubin menu diganti tombol navigasi premium: cakram cekung gelap berbingkai tipis dengan chevron ramping berujung bulat. Berlaku di Pengaturan (ubin navigasi), Riwayat, dan "Atur jarak sendiri".
+- Berkas: `MenuSheet.kt`. Belum diuji CI/perangkat.
+
 ## Batch 1.4.100
 - Geser halaman: efek tarik-regang (stretch overscroll) di tepi pager dimatikan pada halaman tab dan sheet menu, supaya teks/halaman tidak tampak melar saat digeser. Indikator navbar yang melar tetap seperti semula.
 - Berkas: `TabChrome.kt`, `MenuSheet.kt`. Belum diuji CI/perangkat; penyebab efek yang dilaporkan masih hipotesis (butuh konfirmasi di perangkat).
