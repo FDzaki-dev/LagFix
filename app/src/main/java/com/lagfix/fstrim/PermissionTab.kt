@@ -21,7 +21,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -37,11 +39,14 @@ import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 // Batch 1.4.41 (permintaan user: "buatkan tab dashboard pemantauan perizinan app, ditaruh di navbar"): tab ke-4 "Izin".
 // Memantau izin yang dipakai LagFix sendiri: Shizuku, notifikasi, bebas hemat baterai, alarm tepat waktu, dan pasang
 // pembaruan. Status dibaca ulang tiap layar kembali aktif (ON_RESUME), jadi berubah sendiri setelah user mengatur di
 // Pengaturan sistem. Berkas UI (terdaftar `UI_FILES`); model + aturan ringkasan murni (diuji `PermissionTabTest`).
+// Batch 1.4.91: ubin kedua "Instrumentasi engine" = segmen uji mandiri `EngineProbe` (bukti R8/shrink di perangkat).
 
 /** Izin yang dipantau; urutan = urutan baris di dashboard. */
 internal enum class PermissionKey { SHIZUKU, NOTIFICATIONS, BATTERY, EXACT_ALARM, INSTALL_SOURCE }
@@ -148,7 +153,7 @@ private fun settingsIntent(key: PermissionKey, pkg: String): Intent = when (key)
 /**
  * Dashboard pemantauan izin: SATU kartu berisi ringkasan (angka + meter segmen + tingkat), lalu satu baris per izin
  * (lampu status, nama, keterangan, tombol Atur bila belum aktif). [onShizukuAction] = aksi baris Shizuku (beri izin /
- * buka Shizuku, sama dengan hero tab Utama). Status dibaca ulang tiap ON_RESUME.
+ * buka Shizuku, sama dengan hero tab Utama). Status dibaca ulang tiap ON_RESUME. Di bawahnya ubin [EngineTile].
  */
 @Composable
 internal fun PermissionTab(ui: UiState, ctx: Context, onShizukuAction: () -> Unit) {
@@ -169,32 +174,35 @@ internal fun PermissionTab(ui: UiState, ctx: Context, onShizukuAction: () -> Uni
         PermissionLevel.PARTIAL -> colors.warning
         PermissionLevel.CRITICAL -> MaterialTheme.colorScheme.error
     }
-    GlassCard(Modifier.fillMaxWidth()) {
-        Column(
-            Modifier.fillMaxWidth().padding(LagSpacing.xl),
-            verticalArrangement = Arrangement.spacedBy(LagSpacing.md)
-        ) {
-            Text(
-                "Pemantau izin",
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.semantics { heading() }
-            )
-            PermissionSummary(rows, levelLabel(level), levelColor)
-            rows.forEach { row ->
-                PermissionRowItem(row, rowTint(row)) {
-                    if (row.key == PermissionKey.SHIZUKU) {
-                        onShizukuAction()
-                    } else {
-                        runCatching { ctx.startExternal(settingsIntent(row.key, ctx.packageName)) }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(LagSpacing.md)) {
+        GlassCard(Modifier.fillMaxWidth()) {
+            Column(
+                Modifier.fillMaxWidth().padding(LagSpacing.xl),
+                verticalArrangement = Arrangement.spacedBy(LagSpacing.md)
+            ) {
+                Text(
+                    "Pemantau izin",
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.semantics { heading() }
+                )
+                PermissionSummary(rows, levelLabel(level), levelColor)
+                rows.forEach { row ->
+                    PermissionRowItem(row, rowTint(row)) {
+                        if (row.key == PermissionKey.SHIZUKU) {
+                            onShizukuAction()
+                        } else {
+                            runCatching { ctx.startExternal(settingsIntent(row.key, ctx.packageName)) }
+                        }
                     }
                 }
+                Text(
+                    STANDARD_NOTE,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
-            Text(
-                STANDARD_NOTE,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
         }
+        EngineTile(ctx)
     }
 }
 
@@ -270,5 +278,103 @@ private fun StatusDot(tint: Color) {
         PhosphorLed(tint)
     } else {
         Box(Modifier.size(14.dp).padding(3.dp).background(tint, CircleShape))
+    }
+}
+
+/** Hasil uji engine yang dibungkus stabil untuk Compose (daftar mentah tak stabil). */
+@Immutable
+private data class EngineReport(val results: List<ProbeResult>)
+
+private const val ENGINE_COLUMNS = 2
+
+/** Keterangan di bawah segmen: baris Mode R8 (bila sehat) + satu baris per segmen gagal. Murni. */
+private fun engineCaption(results: List<ProbeResult>): String {
+    if (results.isEmpty()) return "Menguji jalur refleksi, komponen, dan resource..."
+    val head = results.firstOrNull { it.key == ProbeKey.BUILD && it.ok }?.detail
+    val bad = results.filter { !it.ok }.map { "\u2022 ${it.key.label}: ${it.detail}" }
+    return (listOfNotNull(head) + bad).joinToString("\n")
+}
+
+/**
+ * Ubin "Instrumentasi engine": uji mandiri [runEngineProbe] (refleksi Shizuku, WorkManager, pabrik ViewModel, komponen
+ * manifest, widget, jaringan, jejak log, bukti R8) di thread latar saat tab dibuat; tombol "Uji ulang" mengulang.
+ * Meter + sel segmen: satu segmen per uji (hijau sehat, merah bermasalah); alasan hanya ditulis untuk yang gagal.
+ */
+@Composable
+private fun EngineTile(ctx: Context) {
+    var report by remember { mutableStateOf<EngineReport?>(null) }
+    var round by remember { mutableIntStateOf(0) }
+    LaunchedEffect(round) {
+        report = withContext(Dispatchers.Default) { EngineReport(runEngineProbe(ctx.applicationContext)) }
+    }
+    val results = remember(report) { report?.results.orEmpty() }
+    val rows = remember(results) { results.chunked(ENGINE_COLUMNS) }
+    val caption = remember(results) { engineCaption(results) }
+    val healthy = remember(results) { results.count { it.ok } }
+    val allOk = healthy == results.size
+    val tint = if (allOk) LocalStatusColors.current.success else MaterialTheme.colorScheme.error
+    GlassCard(Modifier.fillMaxWidth()) {
+        Column(
+            Modifier.fillMaxWidth().padding(LagSpacing.xl),
+            verticalArrangement = Arrangement.spacedBy(LagSpacing.md)
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Instrumentasi engine",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f).semantics { heading() }
+                )
+                TextButton(onClick = { round++ }) { Text("Uji ulang") }
+            }
+            EngineMeter(results)
+            Text(
+                if (results.isEmpty()) "Menguji..." else "$healthy dari ${results.size} segmen sehat",
+                style = MaterialTheme.typography.bodySmall,
+                color = tint
+            )
+            rows.forEach { pair ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(LagSpacing.md)) {
+                    pair.forEach { EngineCell(it, Modifier.weight(1f)) }
+                    if (pair.size < ENGINE_COLUMNS) Box(Modifier.weight(1f))
+                }
+            }
+            Text(
+                caption,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (allOk) MaterialTheme.colorScheme.onSurfaceVariant else tint
+            )
+        }
+    }
+}
+
+/** Meter segmen ubin engine: satu batang per uji; abu-abu selagi belum ada hasil. */
+@Composable
+private fun EngineMeter(results: List<ProbeResult>) {
+    val idle = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f)
+    val ok = LocalStatusColors.current.success
+    val bad = MaterialTheme.colorScheme.error
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(LagSpacing.xs)) {
+        repeat(ProbeKey.entries.size) { index ->
+            val tint = when (results.getOrNull(index)?.ok) {
+                true -> ok
+                false -> bad
+                null -> idle
+            }
+            Box(Modifier.weight(1f).height(6.dp).background(tint, MaterialTheme.shapes.extraSmall))
+        }
+    }
+}
+
+@Composable
+private fun EngineCell(result: ProbeResult, modifier: Modifier) {
+    val tint = if (result.ok) LocalStatusColors.current.success else MaterialTheme.colorScheme.error
+    val state = if (result.ok) "Sehat" else "Bermasalah"
+    Row(
+        modifier.semantics(mergeDescendants = true) { stateDescription = state },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(LagSpacing.sm)
+    ) {
+        StatusDot(tint)
+        Text(result.key.label, style = MaterialTheme.typography.bodySmall)
     }
 }

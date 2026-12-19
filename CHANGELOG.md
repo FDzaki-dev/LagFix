@@ -1,5 +1,9 @@
 # Changelog
 
+## Batch 1.4.91
+- Tab Izin kini punya ubin kedua "Instrumentasi engine": delapan segmen uji mandiri di perangkat (mode R8, jejak log, jembatan Shizuku, mesin kerja, pabrik tampilan, komponen app, widget, jaringan) dengan meter, hitungan "N dari 8 segmen sehat", tombol Uji ulang, dan alasan tertulis untuk segmen yang gagal. Tujuannya membuktikan di APK rilis bahwa R8 + shrink tidak merusak jalur refleksi/resource. Pemakaian: pasang APK rilis, buka tab Izin.
+- Berkas: `EngineProbe.kt` (baru), `PermissionTab.kt`. Dasar: CI run 150 hijau penuh (519 tes). Belum diuji CI/perangkat; sandbox tanpa kompilator.
+
 ## Batch 1.4.90
 - Pembersihan kode usang sesudah syarat minimum Android 12 (lanjutan): pemeriksaan versi Android yang tak lagi diperlukan dihapus dari penangkap proses (status dibatasi-latar-belakang dan riwayat penyebab proses mati) dan dari pencatat log crash (penulisan, daftar, dan pemangkasan log kini selalu lewat MediaStore dengan cadangan app files). Perilaku di Android 12+ tidak berubah.
 - Berkas: `ProcessCatcher.kt`, `CrashLogger.kt`. Dasar: CI run 150 hijau penuh (519 tes). Belum diuji CI/perangkat; sandbox tanpa kompilator.
