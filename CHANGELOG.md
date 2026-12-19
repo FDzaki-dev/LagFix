@@ -1,5 +1,9 @@
 # Changelog
 
+## Batch 1.4.83
+- Percepatan alur pemeriksaan otomatis di GitHub Actions: lint, detekt, SpotBugs, ArchUnit, tes unit, dan build APK debug kini berjalan paralel dalam tiga jalur (sebelumnya berurutan dalam satu job), lalu laporan dirakit dari ketiganya. Isi pemeriksaan, bendera Gradle, format laporan, dan nama berkas laporan tidak berubah; bagian yang tidak terbentuk tetap tercatat NOT VERIFIED. Durasi tiap tahap kini ikut dicatat mentah di laporan.
+- Berkas: `.github/workflows/android-artifact.yml`. Tidak ada perubahan aplikasi. Belum diuji di GitHub nyata (run berikutnya); sandbox hanya `actionlint` + simulasi perakitan laporan.
+
 ## Batch 1.4.82
 - Pembersihan kode usang sesudah syarat minimum Android 12 (lanjutan): pemeriksaan versi Android yang tak lagi diperlukan dihapus dari pencatat penyebab proses mati dan dari fitur Sembunyikan dari Recents (pembacaan riwayat kematian proses serta pemutus). Perilaku di Android 12+ tidak berubah.
 - Berkas: `KillCatcher.kt`, `RecentsExclusion.kt`. Dasar: CI run 142 hijau penuh (519 tes). Belum diuji CI/perangkat; sandbox tanpa kompilator.

@@ -29,6 +29,19 @@ name: Android CI Artifact for Claude
 #  - Pemicu: push `main` + manual. RUN_NUMBER di laporan = counter workflow ini, BUKAN versionCode APK -> cocokkan lewat COMMIT.
 #  - Penanda versi = angka `RESUME POINT: v<N>` di `PROJECT_STATE.md`.
 
+# Batch 1.4.83 (perintah user: "mempercepat proses kompilasi build GitHub action tanpa menumbalkan pilar validasi"):
+# enam invocation Gradle yang dulu BERURUTAN dalam SATU job kini dibagi ke TIGA job paralel (matriks `group`), lalu satu job
+# `laporan` merakit berkas laporan yang SAMA dari bagian-bagiannya. Waktu dinding = jalur terpanjang, bukan jumlah semua jalur.
+#   static = detekt + lintDebug            (gradle-static.log   -> STATIC_EXIT)
+#   typed  = detektDebug + spotbugsDebug   (gradle-typed.log, gradle-spotbugs.log -> TYPED_EXIT, SPOTBUGS_EXIT)
+#   test   = ArchUnit + tes unit + assembleDebug (gradle-arch/test/assemble.log -> ARCH_EXIT, TEST_EXIT, ASSEMBLE_EXIT)
+# Tidak ada pilar yang dibuang/dilonggarkan: perintah, bendera (`--no-build-cache`, `--warning-mode all`, `-Plagfix.*`,
+# `--no-configuration-cache`), skrip perakit laporan, nama artifact akhir, retensi, dan aturan NOT VERIFIED TIDAK berubah.
+# Bagian yang hilang/gagal diunggah -> berkas laporannya absen -> skrip menulis NOT VERIFIED (bukan "bersih").
+# Bagian-bagian antara = artifact `lf-part-<group>` (retensi 1 hari); hanya `LagFix_laporan-untuk-claude_run<N>` yang dikirim ke Claude.
+# Durasi mentah tiap invocation dicatat sbg baris `DURASI_DETIK` di bagian LINGKUNGAN laporan (dasar ukur tuning berikutnya).
+#
+
 on:
   push:
     branches: [ "main", "master" ]
@@ -42,11 +55,17 @@ permissions:
   contents: read
 
 jobs:
-  report:
+  analisis:
+    name: analisis (${{ matrix.group }})
     # Label DIPIN `ubuntu-24.04` (bukan `ubuntu-latest`) — sama dgn `build.yml` (runner-images#14748). Pindah ke
     # `ubuntu-26.04` = batch terpisah.
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    strategy:
+      # Satu jalur gagal/lambat TIDAK boleh membatalkan jalur lain: laporan tetap dirakit dari yang selesai.
+      fail-fast: false
+      matrix:
+        group: [static, typed, test]
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -59,16 +78,16 @@ jobs:
 
       # v151: setup-gradle v4 = Node.js 20 (anotasi "Node.js 20 actions are deprecated"); v5 = Node 24, tanpa syarat lisensi
       # baru (v6 mewajibkan menerima Terms of Use komponen caching). `continue-on-error`: gagal di sini -> laporan tetap
-      # terbentuk dan memuat `NOT VERIFIED` + kutipan log.
+      # terbentuk dan memuat `NOT VERIFIED` + kutipan log. Cache Gradle per jalur (kunci setup-gradle memuat nilai matriks).
       - name: Set up Gradle 9.6.0
         continue-on-error: true
         uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: "9.6.0"
 
-      # 1. Data mentah lingkungan (dibaca perakit laporan). Tak pernah gagal.
+      # 1. Data mentah lingkungan (dibaca perakit laporan). Hanya jalur `test` (cukup satu salinan; runner sama). Tak pernah gagal.
       - name: Catat lingkungan runner
-        if: always()
+        if: matrix.group == 'test'
         run: |
           {
             echo "JAVA=$(java -version 2>&1 | head -n 1)"
@@ -78,30 +97,102 @@ jobs:
           cat gradle-env.txt
           exit 0
 
-      # 2. Enam invocation Gradle TERPISAH. Exit code disimpan ke berkas; langkah ini SELALU sukses.
-      #    Urutan: lint/detekt, detektDebug, ArchUnit, SpotBugs, tes unit, assembleDebug.
-      - name: lintDebug + detekt + detektDebug + ArchUnit + SpotBugs + tes unit + assembleDebug (NON-BLOCKING)
+      # 2. Invocation Gradle jalur ini (TERPISAH satu sama lain; kegagalan satu tak menjatuhkan yang lain). Exit code + durasi
+      #    ditulis ke berkas; langkah ini SELALU sukses. Perintah & bendera SAMA PERSIS dengan versi serial (<= 1.4.82).
+      - name: Analisis jalur ${{ matrix.group }} (NON-BLOCKING)
         id: analysis
         continue-on-error: true
         timeout-minutes: 50
+        env:
+          GROUP: ${{ matrix.group }}
         run: |
           set +e
-          gradle detekt lintDebug -Plagfix.detekt=true --continue --no-build-cache --warning-mode all > gradle-static.log 2>&1
-          echo "STATIC_EXIT=$?" > gradle-exit.txt
-          gradle detektDebug -Plagfix.detekt=true --continue --no-build-cache --warning-mode all > gradle-typed.log 2>&1
-          echo "TYPED_EXIT=$?" >> gradle-exit.txt
-          gradle testDebugUnitTest --tests "com.lagfix.fstrim.ArchitectureTest" --continue --no-build-cache --no-configuration-cache --warning-mode all > gradle-arch.log 2>&1
-          echo "ARCH_EXIT=$?" >> gradle-exit.txt
-          gradle spotbugsDebug -Plagfix.spotbugs=true --no-build-cache --no-configuration-cache --warning-mode all > gradle-spotbugs.log 2>&1
-          echo "SPOTBUGS_EXIT=$?" >> gradle-exit.txt
-          gradle testDebugUnitTest --continue --no-build-cache --warning-mode all > gradle-test.log 2>&1
-          echo "TEST_EXIT=$?" >> gradle-exit.txt
-          gradle assembleDebug --continue --no-build-cache --warning-mode all > gradle-assemble.log 2>&1
-          echo "ASSEMBLE_EXIT=$?" >> gradle-exit.txt
-          cat gradle-exit.txt
+          : > "exit-$GROUP.txt"
+          : > "dur-$GROUP.txt"
+          # run_gradle <label> <KUNCI_EXIT> <berkas-log> <argumen gradle...>
+          run_gradle() {
+            label="$1"; key="$2"; log="$3"; shift 3
+            t0=$SECONDS
+            gradle "$@" > "$log" 2>&1
+            rc=$?
+            echo "$key=$rc" >> "exit-$GROUP.txt"
+            echo "DURASI_DETIK $label=$((SECONDS - t0)) (jalur $GROUP)" >> "dur-$GROUP.txt"
+          }
+          case "$GROUP" in
+            static)
+              run_gradle "detekt+lintDebug" STATIC_EXIT gradle-static.log detekt lintDebug -Plagfix.detekt=true --continue --no-build-cache --warning-mode all
+              ;;
+            typed)
+              run_gradle "detektDebug" TYPED_EXIT gradle-typed.log detektDebug -Plagfix.detekt=true --continue --no-build-cache --warning-mode all
+              run_gradle "spotbugsDebug" SPOTBUGS_EXIT gradle-spotbugs.log spotbugsDebug -Plagfix.spotbugs=true --no-build-cache --no-configuration-cache --warning-mode all
+              ;;
+            test)
+              run_gradle "ArchUnit" ARCH_EXIT gradle-arch.log testDebugUnitTest --tests "com.lagfix.fstrim.ArchitectureTest" --continue --no-build-cache --no-configuration-cache --warning-mode all
+              run_gradle "testDebugUnitTest" TEST_EXIT gradle-test.log testDebugUnitTest --continue --no-build-cache --warning-mode all
+              run_gradle "assembleDebug" ASSEMBLE_EXIT gradle-assemble.log assembleDebug --continue --no-build-cache --warning-mode all
+              ;;
+          esac
+          cat "exit-$GROUP.txt" "dur-$GROUP.txt"
           exit 0
 
-      # 3. Rakit SATU laporan lengkap. Status tiap alat HANYA dari berkas laporan yang benar-benar ada.
+      # 3. Kemas bagian jalur ini: hanya berkas yang dibaca perakit laporan, dgn path relatif akar repo dipertahankan
+      #    (`cp --parents`). Berkas yang tak ada dilewati (nanti NOT VERIFIED di laporan), tak pernah dibuat-buat.
+      - name: Kemas bagian laporan
+        if: always()
+        env:
+          GROUP: ${{ matrix.group }}
+        run: |
+          mkdir -p part
+          stage() { for p in "$@"; do if [ -e "$p" ]; then cp -R --parents "$p" part/; fi; done; }
+          stage "exit-$GROUP.txt" "dur-$GROUP.txt"
+          case "$GROUP" in
+            static) stage gradle-static.log app/build/reports/detekt app/build/reports/lint-results-debug.xml app/build/reports/lint-results-debug.txt ;;
+            typed) stage gradle-typed.log gradle-spotbugs.log app/build/reports/detekt app/build/reports/spotbugs ;;
+            test) stage gradle-env.txt gradle-arch.log gradle-test.log gradle-assemble.log app/build/test-results/testDebugUnitTest app/build/reports/archunit app/build/outputs/apk/debug ;;
+          esac
+          find part -type f | sort
+
+      - name: Unggah bagian laporan
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: lf-part-${{ matrix.group }}
+          path: part/
+          retention-days: 1
+          overwrite: true
+          if-no-files-found: warn
+
+  laporan:
+    name: rakit laporan
+    needs: analisis
+    # always(): laporan HARUS terbentuk walau satu jalur gagal total (bagian yang hilang -> NOT VERIFIED).
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # Urutan WAJIB: checkout dulu (membersihkan workspace), baru bagian-bagian diunduh ke akar repo (layout `app/build/...` sama
+      # dgn yang dibaca skrip). download-artifact v8 = pasangan upload-artifact v7.
+      - name: Unduh bagian laporan
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          pattern: lf-part-*
+          merge-multiple: true
+          path: .
+
+      - name: Gabung exit code & lingkungan
+        if: always()
+        run: |
+          cat exit-*.txt > gradle-exit.txt 2>/dev/null || : > gradle-exit.txt
+          cat dur-*.txt >> gradle-env.txt 2>/dev/null || true
+          echo "--- gradle-exit.txt ---"; cat gradle-exit.txt
+          echo "--- gradle-env.txt ---"; cat gradle-env.txt 2>/dev/null || true
+          exit 0
+
+      # 4. Rakit SATU laporan lengkap. Status tiap alat HANYA dari berkas laporan yang benar-benar ada.
       - name: Create Complete Report for Claude
         if: always()
         env:
@@ -112,7 +203,7 @@ jobs:
           REF_NAME: ${{ github.ref_name }}
         run: bash .github/scripts/laporan-untuk-claude.sh
 
-      # 4. Artifact resmi GitHub: SATU berkas .txt (paket komplit; mudah diunduh di HP lalu diunggah ke Claude).
+      # 5. Artifact resmi GitHub: SATU berkas .txt (paket komplit; mudah diunduh di HP lalu diunggah ke Claude).
       - name: Upload Report for Claude
         if: always()
         uses: actions/upload-artifact@v7
