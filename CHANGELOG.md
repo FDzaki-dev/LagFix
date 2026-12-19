@@ -1,5 +1,9 @@
 # Changelog
 
+## Batch 1.4.80
+- Pembersihan kode usang sesudah syarat minimum Android 12: pemeriksaan versi Android yang tak lagi diperlukan dihapus dari pengatur alarm jaga dan dari tab Izin (status serta tombol "Atur" izin Alarm tepat waktu). Perilaku di Android 12+ tidak berubah.
+- Berkas: `KeepAliveAlarm.kt`, `PermissionTab.kt`. Dasar: CI run 140 hijau penuh (519 tes). Belum diuji CI/perangkat; sandbox tanpa kompilator.
+
 ## Batch 1.4.79
 - Syarat minimum Android dinaikkan ke 12 (API 31): `minSdk` 26 -> 31. Perangkat Android 8-11 tidak bisa memasang pembaruan ini. Tema splash Android 12 digabung ke tema utama (folder `values-v31` dihapus); lint `ObsoleteSdkInt` diabaikan global selama cabang versi lama dibersihkan bertahap. Kode Kotlin tidak diubah.
 - Berkas: `app/build.gradle.kts`, `app/lint.xml`, `res/values/themes.xml` (+ hapus `res/values-v31/themes.xml`). Dasar: CI run 139 hijau penuh (519 tes). Belum diuji CI/perangkat; sandbox tanpa kompilator.

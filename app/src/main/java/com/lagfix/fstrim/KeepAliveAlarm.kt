@@ -5,7 +5,6 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.os.PowerManager
 import android.os.Process
 import android.os.SystemClock
@@ -51,7 +50,7 @@ internal object KeepAliveAlarm {
             Log.w(KA_TAG, "LIFECYCLE keepAlive arm from=$from AlarmManager=null")
             return
         }
-        val canExact = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) am.canScheduleExactAlarms() else true
+        val canExact = am.canScheduleExactAlarms()
         val mode = keepAliveMode(canExact)
         val at = keepAliveTriggerAt(SystemClock.elapsedRealtime(), delayMs)
         val failure = runCatching {

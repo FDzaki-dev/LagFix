@@ -3,7 +3,6 @@ package com.lagfix.fstrim
 import android.app.AlarmManager
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.compose.foundation.background
@@ -131,8 +130,7 @@ internal fun readPermissionSnapshot(ctx: Context): PermissionSnapshot {
     return PermissionSnapshot(
         notifications = NotificationManagerCompat.from(ctx).areNotificationsEnabled(),
         batteryUnrestricted = power?.isIgnoringBatteryOptimizations(ctx.packageName) == true,
-        // minSdk 26: sebelum API 31 alarm tepat waktu tak butuh izin khusus = selalu aktif.
-        exactAlarm = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarm?.canScheduleExactAlarms() == true,
+        exactAlarm = alarm?.canScheduleExactAlarms() == true,
         installSource = ctx.packageManager.canRequestPackageInstalls()
     )
 }
@@ -142,11 +140,7 @@ private fun settingsIntent(key: PermissionKey, pkg: String): Intent = when (key)
     PermissionKey.NOTIFICATIONS ->
         Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, pkg)
     PermissionKey.BATTERY -> Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-    PermissionKey.EXACT_ALARM -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, "package:$pkg".toUri())
-    } else {
-        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:$pkg".toUri())
-    }
+    PermissionKey.EXACT_ALARM -> Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, "package:$pkg".toUri())
     PermissionKey.INSTALL_SOURCE -> Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:$pkg".toUri())
     PermissionKey.SHIZUKU -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:$pkg".toUri())
 }
