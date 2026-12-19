@@ -1,5 +1,9 @@
 # Changelog
 
+## Batch 1.4.78
+- Pengaman R8 rilis: aturan keep untuk `MainViewModel` (dibuat lewat refleksi oleh `viewModels()`), agar APK rilis tak crash saat dibuka karena konstruktornya terbuang. Kode aplikasi tidak diubah.
+- Berkas: `app/proguard-rules.pro`. Dasar: CI run 138 hijau penuh (519 tes). Belum diuji `assembleRelease`/perangkat; sandbox tanpa kompilator.
+
 ## Batch 1.4.77
 - Menu "Bagikan paket" kini berjudul "Kirim paket log (berisi log seluruh perangkat)" sebagai pengingat sebelum paket dikirim (temuan audit #5). Isi paket dan alur tombol tidak berubah.
 - Putusan audit #2: loop siklus warna Aurora (`delay` 20 dtk, berhenti saat jendela tak berfokus) dibiarkan; bukan polling.

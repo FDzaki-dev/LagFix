@@ -13,3 +13,7 @@
 
 # WorkManager membuat TrimWorker lewat refleksi (nama kelas dari database kerja) -> konstruktor wajib ada.
 -keep class com.lagfix.fstrim.TrimWorker { <init>(android.content.Context, androidx.work.WorkerParameters); }
+
+# Batch 1.4.78: MainActivity memakai `by viewModels()` -> pabrik bawaan membuat MainViewModel lewat refleksi (konstruktor
+# `(Application)`). Lifecycle membawa aturan sendiri; baris ini sabuk pengaman agar R8 tak pernah membuangnya (crash saat buka app).
+-keep class com.lagfix.fstrim.MainViewModel { <init>(android.app.Application); }
