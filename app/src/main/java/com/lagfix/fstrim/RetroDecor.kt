@@ -16,7 +16,7 @@ import kotlin.math.sin
 // teks), tanpa blur/shader, tanpa `Box`/`Spacer`.
 
 /** Geometri sekrup sasis: fungsi murni (tanpa Compose) supaya bisa diuji unit. Semua ukuran dp x kerapatan layar. */
-internal object RetroDecorGeometry {
+internal object RetroDecor {
     const val SCREW_RADIUS_DP = 3f
     const val SCREW_SOCKET_DP = 0.8f // cincin gelap di luar kepala sekrup
     const val SCREW_Y_DP = 7f // jarak pusat dari tepi atas/bawah (kepala + cincin <= 12 dp: dalam padding kartu)
@@ -80,7 +80,7 @@ private class ScrewSet(
 /** Empat operasi `drawPoints` (soket gelap, kepala logam, kilau kiri-atas, alur); tanpa alokasi per frame. */
 private fun DrawScope.drawScrews(s: ScrewSet) {
     if (s.centers.isEmpty()) return
-    val g = RetroDecorGeometry
+    val g = RetroDecor
     val head = g.SCREW_RADIUS_DP * s.density
     drawPoints(
         points = s.centers,
@@ -113,16 +113,16 @@ private fun DrawScope.drawScrews(s: ScrewSet) {
 }
 
 /**
- * Sekrup sasis di tepi atas/bawah kartu Phosphor ([RetroDecorGeometry.screwCenters]); geometri dibangun SEKALI per
+ * Sekrup sasis di tepi atas/bawah kartu Phosphor ([RetroDecor.screwCenters]); geometri dibangun SEKALI per
  * ukuran kartu (`drawWithCache`), digambar di belakang isi. Dipasang sesudah `clip` bentuk kartu.
  */
 internal fun Modifier.retroScrews(): Modifier = this.drawWithCache {
     val density = 1.dp.toPx()
-    val centers = RetroDecorGeometry.screwCenters(size.width, size.height, density)
-    val shift = RetroDecorGeometry.SCREW_RADIUS_DP * density * HIGHLIGHT_SHIFT
+    val centers = RetroDecor.screwCenters(size.width, size.height, density)
+    val shift = RetroDecor.SCREW_RADIUS_DP * density * HIGHLIGHT_SHIFT
     val set = ScrewSet(
         centers = centers,
-        slots = RetroDecorGeometry.screwSlots(centers, density),
+        slots = RetroDecor.screwSlots(centers, density),
         highlights = centers.map { Offset(it.x - shift, it.y - shift) },
         density = density
     )

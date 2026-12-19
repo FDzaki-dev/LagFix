@@ -7,7 +7,7 @@ import kotlin.math.hypot
 
 /** Geometri sekrup sasis (Batch 1.4.97, Phosphor fase 3a): fungsi murni, tanpa Compose. */
 class RetroDecorTest {
-    private val g = RetroDecorGeometry
+    private val g = RetroDecor
     private val card = 328f to 120f // lebar kartu tipikal (layar 360 dp - 2 x 16) x tinggi sedang
 
     @Test

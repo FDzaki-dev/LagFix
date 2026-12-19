@@ -1,5 +1,9 @@
 # Changelog
 
+## Batch 1.4.98
+- Perbaikan detekt 1.4.97: objek geometri dekorasi sasis diganti nama (`RetroDecorGeometry` -> `RetroDecor`) agar sama dengan nama berkas (`MatchingDeclarationName`). Tidak ada perubahan perilaku/tampilan; sekrup Phosphor tetap seperti 1.4.97.
+- Berkas: `RetroDecor.kt`, `RetroDecorTest.kt`. Dasar: CI run 158 (kompilasi, 533 tes, lint, ArchUnit, SpotBugs hijau). Belum diuji CI.
+
 ## Batch 1.4.97
 - Tema Phosphor CRT: FASE 3a dari 5. Kartu Phosphor kini bersekrup sasis (kepala logam, soket gelap, kilau, alur bersudut beda) di tepi atas dan bawah; sekrup otomatis menghindari lampu indikator dan celah ventilasi, dan tak muncul di kartu yang terlalu sempit. Digambar sekali per ukuran kartu (tanpa gambar ulang), di dalam padding kartu dan di belakang teks.
 - Berkas: `RetroDecor.kt` (baru), `PhosphorTheme.kt`, `ArchitectureTest.kt`, `RetroDecorTest.kt` (baru). CI run 157 (Batch 1.4.96) hijau penuh. Belum diuji CI/perangkat.
