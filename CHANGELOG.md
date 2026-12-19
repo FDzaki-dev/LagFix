@@ -1,5 +1,9 @@
 # Changelog
 
+## Batch 1.4.97
+- Tema Phosphor CRT: FASE 3a dari 5. Kartu Phosphor kini bersekrup sasis (kepala logam, soket gelap, kilau, alur bersudut beda) di tepi atas dan bawah; sekrup otomatis menghindari lampu indikator dan celah ventilasi, dan tak muncul di kartu yang terlalu sempit. Digambar sekali per ukuran kartu (tanpa gambar ulang), di dalam padding kartu dan di belakang teks.
+- Berkas: `RetroDecor.kt` (baru), `PhosphorTheme.kt`, `ArchitectureTest.kt`, `RetroDecorTest.kt` (baru). CI run 157 (Batch 1.4.96) hijau penuh. Belum diuji CI/perangkat.
+
 ## Batch 1.4.96
 - Tema Phosphor CRT: FASE 2 dari 5. Lima profil layar (Walnut Hi-Fi, E-Ink Paper, Smoked OLED, P31 Sage, P3 Amber) bisa dipilih di Pengaturan > Tampilan > Layar (hanya saat tema Phosphor) dan tersimpan; layar hero Utama (baris hasil terakhir/jadwal, lencana status, penanda langkah) memakai warna latar, garis scan, dan bingkai profil terpilih. Bawaan tetap P31 Sage.
 - Perbaikan lint: string tak terpakai `widget_hist_title` dihapus (error `UnusedResources` run 156).

@@ -679,6 +679,7 @@ internal fun PhosphorCard(
                 .then(decoration)
                 .clip(RoundedCornerShape(PhosphorRadius))
                 .phosphorOrnaments()
+                .retroScrews() // Batch 1.4.97 (fase 3a): sekrup sasis (RetroDecor.kt)
                 .then(
                     if (animateSize) {
                         Modifier.animateContentSize(animationSpec = tween(durationMillis = LagMotion.CONTENT_MS))
