@@ -1,5 +1,9 @@
 # Changelog
 
+## Batch 1.4.88
+- Penutup eksperimen percepatan alur pemeriksaan di GitHub Actions: pengaturan JVM eksperimen dicabut karena tidak memberi percepatan terukur (jalur terlama adalah lintDebug, satu tugas yang tidak bisa dibagi). Alur final: empat jalur paralel, waktu dinding sekitar 128 detik, isi pemeriksaan dan hasil validasi tidak berubah.
+- Berkas: `.github/workflows/android-artifact.yml`. Tidak ada perubahan aplikasi. Belum diuji di GitHub nyata (run berikutnya).
+
 ## Batch 1.4.87
 - Eksperimen percepatan keempat alur pemeriksaan di GitHub Actions: GC paralel dicabut (terukur memperlambat jalur typed) dan jalur lint diberi heap lebih besar bila RAM runner cukup; laporan mencatat spesifikasi runner dan argumen JVM mentah. Isi pemeriksaan dan hasil validasi tidak berubah.
 - Berkas: `.github/workflows/android-artifact.yml`. Tidak ada perubahan aplikasi. Belum diuji di GitHub nyata (run berikutnya).

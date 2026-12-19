@@ -117,20 +117,13 @@ jobs:
           set +e
           : > "exit-$GROUP.txt"
           : > "dur-$GROUP.txt"
-          # Batch 1.4.87: GC paralel (1.4.86) DICABUT: run 147 detektDebug 57 -> 75 dtk & spotbugs 17 -> 22 dtk (jalur typed 74 -> 97), tak ada
-          # untung terukur di lint. Eksperimen baru HANYA jalur `lint` (jalur terlama: lintDebug ~91 dtk, satu tugas tak terbagi): heap daemon
-          # 3 GB -> 5 GB bila RAM runner >= ~12 GB (bila tidak, default gradle.properties). Jalur lain = default (tanpa -D jvmargs).
-          GJ=()
-          if [ "$GROUP" = "lint" ]; then
-            MEM_KB=$(awk '/MemTotal/ {print $2}' /proc/meminfo)
-            if [ "${MEM_KB:-0}" -ge 12000000 ]; then GJ=("-Dorg.gradle.jvmargs=-Xmx5120m -Dfile.encoding=UTF-8"); fi
-          fi
-          echo "JVMARGS jalur=$GROUP ${GJ[*]:-default(gradle.properties)}" >> "dur-$GROUP.txt"
+          # Batch 1.4.88: eksperimen JVM berakhir (GC paralel 1.4.86 merugikan jalur typed; heap 5 GB jalur lint 1.4.87 tak membantu: lintDebug
+          # 99 dtk vs ~91): semua invocation memakai argumen JVM default `gradle.properties`.
           # run_gradle <label> <KUNCI_EXIT> <berkas-log> <argumen gradle...>
           run_gradle() {
             label="$1"; key="$2"; log="$3"; shift 3
             t0=$SECONDS
-            gradle "${GJ[@]}" "$@" > "$log" 2>&1
+            gradle "$@" > "$log" 2>&1
             rc=$?
             echo "$key=$rc" >> "exit-$GROUP.txt"
             echo "DURASI_DETIK $label=$((SECONDS - t0)) (jalur $GROUP)" >> "dur-$GROUP.txt"
