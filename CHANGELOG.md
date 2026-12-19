@@ -1,5 +1,9 @@
 # Changelog
 
+## Batch 1.4.87
+- Eksperimen percepatan keempat alur pemeriksaan di GitHub Actions: GC paralel dicabut (terukur memperlambat jalur typed) dan jalur lint diberi heap lebih besar bila RAM runner cukup; laporan mencatat spesifikasi runner dan argumen JVM mentah. Isi pemeriksaan dan hasil validasi tidak berubah.
+- Berkas: `.github/workflows/android-artifact.yml`. Tidak ada perubahan aplikasi. Belum diuji di GitHub nyata (run berikutnya).
+
 ## Batch 1.4.86
 - Eksperimen percepatan ketiga alur pemeriksaan di GitHub Actions: lint dan detekt kini berjalan di jalur terpisah (jalur terlama sebelumnya), dan Gradle memakai GC paralel. Isi pemeriksaan, bendera, format laporan, dan hasil validasi tidak berubah; jalur yang hilang tetap tercatat NOT VERIFIED.
 - Berkas: `.github/workflows/android-artifact.yml`. Tidak ada perubahan aplikasi. Belum diuji di GitHub nyata (run berikutnya).

@@ -99,6 +99,7 @@ jobs:
           {
             echo "JAVA=$(java -version 2>&1 | head -n 1)"
             echo "GRADLE=$(gradle --version 2>/dev/null | grep -m1 '^Gradle ' || echo 'n/a')"
+            echo "RUNNER_NPROC=$(nproc) RUNNER_MEM_KB=$(awk '/MemTotal/ {print $2}' /proc/meminfo)"
             echo "SDK_PLATFORMS=$(ls "${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/nonexistent}}/platforms" 2>/dev/null | sort -V | tr '\n' ' ')"
           } > gradle-env.txt
           cat gradle-env.txt
@@ -116,12 +117,20 @@ jobs:
           set +e
           : > "exit-$GROUP.txt"
           : > "dur-$GROUP.txt"
+          # Batch 1.4.87: GC paralel (1.4.86) DICABUT: run 147 detektDebug 57 -> 75 dtk & spotbugs 17 -> 22 dtk (jalur typed 74 -> 97), tak ada
+          # untung terukur di lint. Eksperimen baru HANYA jalur `lint` (jalur terlama: lintDebug ~91 dtk, satu tugas tak terbagi): heap daemon
+          # 3 GB -> 5 GB bila RAM runner >= ~12 GB (bila tidak, default gradle.properties). Jalur lain = default (tanpa -D jvmargs).
+          GJ=()
+          if [ "$GROUP" = "lint" ]; then
+            MEM_KB=$(awk '/MemTotal/ {print $2}' /proc/meminfo)
+            if [ "${MEM_KB:-0}" -ge 12000000 ]; then GJ=("-Dorg.gradle.jvmargs=-Xmx5120m -Dfile.encoding=UTF-8"); fi
+          fi
+          echo "JVMARGS jalur=$GROUP ${GJ[*]:-default(gradle.properties)}" >> "dur-$GROUP.txt"
           # run_gradle <label> <KUNCI_EXIT> <berkas-log> <argumen gradle...>
           run_gradle() {
             label="$1"; key="$2"; log="$3"; shift 3
             t0=$SECONDS
-            # Batch 1.4.86 (eksperimen): GC paralel utk daemon (build singkat di runner 4 vCPU); -Xmx & encoding SAMA dgn gradle.properties.
-            gradle "-Dorg.gradle.jvmargs=-Xmx3072m -Dfile.encoding=UTF-8 -XX:+UseParallelGC" "$@" > "$log" 2>&1
+            gradle "${GJ[@]}" "$@" > "$log" 2>&1
             rc=$?
             echo "$key=$rc" >> "exit-$GROUP.txt"
             echo "DURASI_DETIK $label=$((SECONDS - t0)) (jalur $GROUP)" >> "dur-$GROUP.txt"
