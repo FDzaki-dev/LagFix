@@ -1,5 +1,9 @@
 # Changelog
 
+## Batch 1.4.92
+- Tab Izin dirapikan: ubin Instrumentasi engine kini berupa satu ubin peralihan (ringkasan "N dari 8 segmen sehat") yang langsung membuka halaman sheet tersendiri bertulisan lebih besar, bukan digabung di bawah kartu izin. Tombol Uji ulang kini jelas bereaksi: hasil lama disembunyikan, tombol berubah "Menguji..." dan nonaktif sebentar, lalu muncul waktu uji dan nomor putaran.
+- Berkas: `PermissionTab.kt`. Dasar: CI run 150 hijau penuh; uji APK rilis di perangkat: 8 dari 8 segmen sehat, R8 shrink terbukti. Belum diuji CI/perangkat untuk perubahan ini; sandbox tanpa kompilator.
+
 ## Batch 1.4.91
 - Tab Izin kini punya ubin kedua "Instrumentasi engine": delapan segmen uji mandiri di perangkat (mode R8, jejak log, jembatan Shizuku, mesin kerja, pabrik tampilan, komponen app, widget, jaringan) dengan meter, hitungan "N dari 8 segmen sehat", tombol Uji ulang, dan alasan tertulis untuk segmen yang gagal. Tujuannya membuktikan di APK rilis bahwa R8 + shrink tidak merusak jalur refleksi/resource. Pemakaian: pasang APK rilis, buka tab Izin.
 - Berkas: `EngineProbe.kt` (baru), `PermissionTab.kt`. Dasar: CI run 150 hijau penuh (519 tes). Belum diuji CI/perangkat; sandbox tanpa kompilator.
