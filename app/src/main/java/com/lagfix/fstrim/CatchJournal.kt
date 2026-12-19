@@ -3,7 +3,6 @@ package com.lagfix.fstrim
 import android.app.ActivityManager
 import android.app.usage.UsageStatsManager
 import android.content.Context
-import android.os.Build
 import android.os.PowerManager
 import android.util.Log
 import androidx.core.content.edit
@@ -92,11 +91,7 @@ internal fun readObservationKey(app: Context, pid: Int, notifState: String, togg
         info.importance
     }.getOrDefault(JOURNAL_UNKNOWN_IMPORTANCE)
     val restricted = runCatching {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            app.getSystemService(ActivityManager::class.java)?.isBackgroundRestricted
-        } else {
-            null
-        }
+        app.getSystemService(ActivityManager::class.java)?.isBackgroundRestricted
     }.getOrNull()
     return observationKey(pid, notifState, importance, toggleOn, restricted)
 }
@@ -104,14 +99,11 @@ internal fun readObservationKey(app: Context, pid: Int, notifState: String, togg
 /**
  * v147: seksi `powerState` berkas `process_catch` — tanpa Shizuku (di X6855 18 Nov Shizuku NOT_RUNNING sehingga
  * bucket & pengecualian baterai tak terbaca): `isIgnoringBatteryOptimizations` & bucket App Standby milik app
- * sendiri (API 28+, tanpa izin). Nilai mentah; `null` = layanan sistem tak tersedia.
+ * sendiri (tanpa izin). Nilai mentah; `null` = layanan sistem tak tersedia.
  */
 internal fun readPowerState(app: Context): Result<List<String>> = runCatching {
     val ignoring = app.getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(app.packageName)
-    val bucket = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-        app.getSystemService(UsageStatsManager::class.java)?.appStandbyBucket?.let { "${standbyBucketName(it)} ($it)" }
-    } else {
-        null
-    }
+    val bucket = app.getSystemService(UsageStatsManager::class.java)
+        ?.appStandbyBucket?.let { "${standbyBucketName(it)} ($it)" }
     listOf("ignoringBatteryOptimizations=${ignoring ?: "null"}", "standbyBucket=${bucket ?: "null"}")
 }

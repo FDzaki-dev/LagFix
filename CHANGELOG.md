@@ -1,5 +1,9 @@
 # Changelog
 
+## Batch 1.4.89
+- Pembersihan kode usang sesudah syarat minimum Android 12 (lanjutan): pemeriksaan versi Android yang tak lagi diperlukan dihapus dari jurnal penangkap proses (status dibatasi-latar-belakang dan bucket App Standby) dan dari pembacaan status pembatasan latar belakang di tampilan model utama. Perilaku di Android 12+ tidak berubah.
+- Berkas: `CatchJournal.kt`, `MainViewModel.kt`. Dasar: CI run 149 hijau penuh (519 tes). Belum diuji CI/perangkat; sandbox tanpa kompilator.
+
 ## Batch 1.4.88
 - Penutup eksperimen percepatan alur pemeriksaan di GitHub Actions: pengaturan JVM eksperimen dicabut karena tidak memberi percepatan terukur (jalur terlama adalah lintDebug, satu tugas yang tidak bisa dibagi). Alur final: empat jalur paralel, waktu dinding sekitar 128 detik, isi pemeriksaan dan hasil validasi tidak berubah.
 - Berkas: `.github/workflows/android-artifact.yml`. Tidak ada perubahan aplikasi. Belum diuji di GitHub nyata (run berikutnya).

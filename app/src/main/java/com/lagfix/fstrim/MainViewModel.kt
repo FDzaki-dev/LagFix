@@ -4,7 +4,6 @@ import android.app.ActivityManager
 import android.app.Application
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import android.util.Log
@@ -283,13 +282,9 @@ private fun isBatteryUnrestricted(app: Application): Boolean {
 
 // v111 (kandidat (ii), perintah user): `isBackgroundRestricted` BEDA dari `isIgnoringBatteryOptimizations`.
 // Snapshot v95: keduanya bisa bertentangan (dikecualikan dari optimasi = true, tapi dibatasi di background =
-// true) dan OS lalu menolak `startForeground()` dari proses background. API 28+ (P); di bawahnya false.
+// true) dan OS lalu menolak `startForeground()` dari proses background.
 private fun isBackgroundRestricted(app: Application): Boolean =
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-        app.getSystemService(ActivityManager::class.java)?.isBackgroundRestricted == true
-    } else {
-        false
-    }
+    app.getSystemService(ActivityManager::class.java)?.isBackgroundRestricted == true
 
 /** Intent standar Android utk minta dikecualikan dari optimasi baterai (0 permission dialog
  * custom — sistem yg tampilkan dialog konfirmasi bawaan). Dipanggil dari SettingsTab. */
