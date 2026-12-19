@@ -1,5 +1,9 @@
 # Changelog
 
+## Batch 1.4.86
+- Eksperimen percepatan ketiga alur pemeriksaan di GitHub Actions: lint dan detekt kini berjalan di jalur terpisah (jalur terlama sebelumnya), dan Gradle memakai GC paralel. Isi pemeriksaan, bendera, format laporan, dan hasil validasi tidak berubah; jalur yang hilang tetap tercatat NOT VERIFIED.
+- Berkas: `.github/workflows/android-artifact.yml`. Tidak ada perubahan aplikasi. Belum diuji di GitHub nyata (run berikutnya).
+
 ## Batch 1.4.85
 - Eksperimen percepatan lanjutan alur pemeriksaan di GitHub Actions: penyimpanan cache Gradle (yang menahan job laporan) kini hanya dilakukan pada run manual atau tiap run ke-10, dan laporan mencatat lini masa mentah run (antre dan durasi tiap langkah) sebagai dasar eksperimen berikutnya. Isi pemeriksaan dan hasil validasi tidak berubah.
 - Berkas: `.github/workflows/android-artifact.yml`. Tidak ada perubahan aplikasi. Belum diuji di GitHub nyata (run berikutnya).

@@ -32,7 +32,7 @@ name: Android CI Artifact for Claude
 # Batch 1.4.83 (perintah user: "mempercepat proses kompilasi build GitHub action tanpa menumbalkan pilar validasi"):
 # enam invocation Gradle yang dulu BERURUTAN dalam SATU job kini dibagi ke TIGA job paralel (matriks `group`), lalu satu job
 # `laporan` merakit berkas laporan yang SAMA dari bagian-bagiannya. Waktu dinding = jalur terpanjang, bukan jumlah semua jalur.
-#   static = detekt + lintDebug            (gradle-static.log   -> STATIC_EXIT)
+#   lint + detekt = lintDebug | detekt (Batch 1.4.86: dipisah; job `laporan` menggabung log & exit jadi gradle-static.log + STATIC_EXIT)
 #   typed  = detektDebug + spotbugsDebug   (gradle-typed.log, gradle-spotbugs.log -> TYPED_EXIT, SPOTBUGS_EXIT)
 #   test   = ArchUnit + tes unit + assembleDebug (gradle-arch/test/assemble.log -> ARCH_EXIT, TEST_EXIT, ASSEMBLE_EXIT)
 # Tidak ada pilar yang dibuang/dilonggarkan: perintah, bendera (`--no-build-cache`, `--warning-mode all`, `-Plagfix.*`,
@@ -66,7 +66,7 @@ jobs:
       # Satu jalur gagal/lambat TIDAK boleh membatalkan jalur lain: laporan tetap dirakit dari yang selesai.
       fail-fast: false
       matrix:
-        group: [static, typed, test]
+        group: [lint, detekt, typed, test]
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -120,14 +120,18 @@ jobs:
           run_gradle() {
             label="$1"; key="$2"; log="$3"; shift 3
             t0=$SECONDS
-            gradle "$@" > "$log" 2>&1
+            # Batch 1.4.86 (eksperimen): GC paralel utk daemon (build singkat di runner 4 vCPU); -Xmx & encoding SAMA dgn gradle.properties.
+            gradle "-Dorg.gradle.jvmargs=-Xmx3072m -Dfile.encoding=UTF-8 -XX:+UseParallelGC" "$@" > "$log" 2>&1
             rc=$?
             echo "$key=$rc" >> "exit-$GROUP.txt"
             echo "DURASI_DETIK $label=$((SECONDS - t0)) (jalur $GROUP)" >> "dur-$GROUP.txt"
           }
           case "$GROUP" in
-            static)
-              run_gradle "detekt+lintDebug" STATIC_EXIT gradle-static.log detekt lintDebug -Plagfix.detekt=true --continue --no-build-cache --warning-mode all
+            lint)
+              run_gradle "lintDebug" STATIC_LINT_EXIT gradle-static-lint.log lintDebug -Plagfix.detekt=true --continue --no-build-cache --warning-mode all
+              ;;
+            detekt)
+              run_gradle "detekt" STATIC_DETEKT_EXIT gradle-static-detekt.log detekt -Plagfix.detekt=true --continue --no-build-cache --warning-mode all
               ;;
             typed)
               run_gradle "detektDebug" TYPED_EXIT gradle-typed.log detektDebug -Plagfix.detekt=true --continue --no-build-cache --warning-mode all
@@ -153,7 +157,8 @@ jobs:
           stage() { for p in "$@"; do if [ -e "$p" ]; then cp -R --parents "$p" part/; fi; done; }
           stage "exit-$GROUP.txt" "dur-$GROUP.txt"
           case "$GROUP" in
-            static) stage gradle-static.log app/build/reports/detekt app/build/reports/lint-results-debug.xml app/build/reports/lint-results-debug.txt ;;
+            lint) stage gradle-static-lint.log app/build/reports/lint-results-debug.xml app/build/reports/lint-results-debug.txt ;;
+            detekt) stage gradle-static-detekt.log app/build/reports/detekt ;;
             typed) stage gradle-typed.log gradle-spotbugs.log app/build/reports/detekt app/build/reports/spotbugs ;;
             test) stage gradle-env.txt gradle-arch.log gradle-test.log gradle-assemble.log app/build/test-results/testDebugUnitTest app/build/reports/archunit app/build/outputs/apk/debug ;;
           esac
@@ -198,6 +203,17 @@ jobs:
         if: always()
         run: |
           cat exit-*.txt > gradle-exit.txt 2>/dev/null || : > gradle-exit.txt
+          # Batch 1.4.86: `detekt lintDebug` (dulu 1 invocation -> STATIC_EXIT, gradle-static.log) kini 2 jalur. Skrip laporan tak berubah:
+          # log digabung (urutan lama: detekt dulu, lalu lint) dan STATIC_EXIT = 0 hanya bila KEDUANYA 0 (yang nonzero pertama bila tidak);
+          # salah satu jalur hilang -> STATIC_EXIT tak ditulis -> `n/a` -> NOT VERIFIED (bukan lulus).
+          if [ -f gradle-static-detekt.log ] || [ -f gradle-static-lint.log ]; then
+            cat gradle-static-detekt.log gradle-static-lint.log > gradle-static.log 2>/dev/null
+          fi
+          d=$(sed -n 's/^STATIC_DETEKT_EXIT=//p' gradle-exit.txt | head -n 1)
+          l=$(sed -n 's/^STATIC_LINT_EXIT=//p' gradle-exit.txt | head -n 1)
+          if [ -n "$d" ] && [ -n "$l" ]; then
+            if [ "$d" != "0" ]; then echo "STATIC_EXIT=$d" >> gradle-exit.txt; else echo "STATIC_EXIT=$l" >> gradle-exit.txt; fi
+          fi
           cat dur-*.txt >> gradle-env.txt 2>/dev/null || true
           echo "--- gradle-exit.txt ---"; cat gradle-exit.txt
           echo "--- gradle-env.txt ---"; cat gradle-env.txt 2>/dev/null || true
