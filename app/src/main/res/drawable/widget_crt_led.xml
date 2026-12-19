@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Batch 1.4.93: .crt-led = titik + halo. Putih transparan-bertingkat; warna akhir lewat setColorFilter (provider) atau
+     android:tint (LED dekoratif), jadi halo ikut warna. 10dp total, tak bergantung DPI. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:width="10dp"
+        android:height="10dp"
+        android:gravity="center">
+        <shape android:shape="oval">
+            <solid android:color="#44FFFFFF" />
+        </shape>
+    </item>
+    <item
+        android:width="6dp"
+        android:height="6dp"
+        android:gravity="center">
+        <shape android:shape="oval">
+            <solid android:color="#FFFFFFFF" />
+        </shape>
+    </item>
+</layer-list>

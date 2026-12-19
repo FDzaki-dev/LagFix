@@ -7,6 +7,12 @@
     <string name="widget_slim_label">LagFix (fstrim) · Ramping</string>
     <string name="widget_slim_description">Versi ramping sebaris: status terakhir + tombol rapikan</string>
     <string name="widget_button_run_slim">Rapikan</string>
+    <!-- Batch 1.4.93: teks widget Phosphor CRT. Tanpa argumen format. `widget_schedule_off` = jadwal otomatis MATI
+         (dulu widget tetap menulis "Tiap N menit" walau jadwal mati). Lainnya hiasan (a11y: tak dibaca). -->
+    <string name="widget_schedule_off">Otomatis mati</string>
+    <string name="widget_crt_prompt">&gt;</string>
+    <string name="widget_crt_tag">P31 · 60HZ</string>
+    <string name="widget_crt_sched_label">JADWAL</string>
     <string name="widget_status_never">Belum pernah dijalankan</string>
     <string name="widget_status_running">Sedang memproses…</string>
     <string name="widget_status_ok">Rapi ✓ · %1$s</string>

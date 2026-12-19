@@ -1,61 +1,99 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- v190: widget RAMPING SEBARIS. Satu baris: ikon, status terakhir (1 baris, terpotong …), tombol pil.
-     Kartu kaca & tombol = drawable widget biasa (widget_card_bg / widget_button_bg), 0 efek baru.
-     ID widget_root/widget_status/widget_button sama dgn widget_lagfix (tanpa widget_title);
-     android:text = nilai awal utk pratinjau pemilih widget; provider menimpanya saat update.
-     Batch 1.0.2 (laporan perangkat: status terpotong "Bersih ✓ · 1/12 4:…"): padding tombol dipaksa 10dp (bawaan
-     drawable 18dp memakan ~100dp lebar) + teks status auto-ukuran 12sp -> 9sp agar muat 1 baris di 4 sel. -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- Batch 1.4.93: widget ramping sebaris = monitor Phosphor CRT versi satu baris: LED status, 2 LED hiasan, prompt ">",
+     status (1 baris, auto-ukuran 9-12sp, tanpa ellipsis), tombol mekanis. Scanline + siku HUD sama dgn widget kartu.
+     ID widget_root/widget_status/widget_button sama (tanpa widget_title); baru: widget_led. DPI/fontScale: dp/sp, tinggi
+     wrap_content. android:text = nilai awal pratinjau pemilih widget. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="horizontal"
-    android:background="@drawable/widget_card_bg"
-    android:paddingStart="12dp"
-    android:paddingTop="4dp"
-    android:paddingEnd="8dp"
-    android:paddingBottom="4dp"
-    android:gravity="center_vertical">
+    android:background="@drawable/widget_card_bg">
 
-    <ImageView
-        android:layout_width="20dp"
-        android:layout_height="20dp"
-        android:layout_marginEnd="8dp"
-        android:importantForAccessibility="no"
-        android:scaleType="fitCenter"
-        android:src="@mipmap/ic_launcher" />
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="12dp"
+        android:paddingTop="5dp"
+        android:paddingEnd="9dp"
+        android:paddingBottom="5dp">
 
-    <TextView
-        android:id="@+id/widget_status"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:autoSizeMaxTextSize="12sp"
-        android:autoSizeMinTextSize="9sp"
-        android:autoSizeStepGranularity="1sp"
-        android:autoSizeTextType="uniform"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:text="@string/widget_status_never"
-        android:textColor="#C3CBEC" />
+        <ImageView
+            android:id="@+id/widget_led"
+            android:layout_width="10dp"
+            android:layout_height="10dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/widget_crt_led" />
 
-    <Button
-        android:id="@+id/widget_button"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="6dp"
+        <ImageView
+            android:layout_width="10dp"
+            android:layout_height="10dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/widget_crt_led"
+            android:tint="@color/widget_crt_amber" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="5dp"
+            android:layout_marginEnd="4dp"
+            android:fontFamily="monospace"
+            android:importantForAccessibility="no"
+            android:text="@string/widget_crt_prompt"
+            android:textColor="@color/widget_crt_amber"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/widget_status"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:autoSizeMaxTextSize="12sp"
+            android:autoSizeMinTextSize="8sp"
+            android:autoSizeStepGranularity="1sp"
+            android:autoSizeTextType="uniform"
+            android:fontFamily="monospace"
+            android:maxLines="1"
+            android:text="@string/widget_status_never"
+            android:textColor="@color/widget_crt_ink_secondary_text"
+            android:shadowColor="#5584BCA2"
+            android:shadowDx="0"
+            android:shadowDy="0"
+            android:shadowRadius="@dimen/widget_crt_glow" />
+
+        <Button
+            android:id="@+id/widget_button"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
         android:background="@drawable/widget_button_bg"
         android:fontFamily="sans-serif-medium"
         android:minWidth="0dp"
         android:minHeight="0dp"
-        android:paddingStart="10dp"
-        android:paddingTop="6dp"
-        android:paddingEnd="10dp"
-        android:paddingBottom="6dp"
         android:stateListAnimator="@null"
-        android:text="@string/widget_button_run_slim"
         android:textAllCaps="false"
-        android:textColor="#0A1440"
-        android:textSize="12sp" />
+        android:textColor="@color/widget_crt_on_primary"
+            android:maxLines="1"
+            android:paddingStart="10dp"
+            android:paddingTop="4dp"
+            android:paddingEnd="13dp"
+            android:paddingBottom="7dp"
+            android:text="@string/widget_button_run_slim"
+            android:textSize="12sp" />
+    </LinearLayout>
 
-</LinearLayout>
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_margin="4dp"
+        android:background="@drawable/widget_crt_scan"
+        android:importantForAccessibility="no" />
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/widget_crt_brackets"
+        android:importantForAccessibility="no" />
+</FrameLayout>

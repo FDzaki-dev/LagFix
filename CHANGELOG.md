@@ -1,5 +1,11 @@
 # Changelog
 
+## Batch 1.4.93
+- Widget dirombak total menjadi tema Phosphor CRT yang ramai: bezel monitor bercahaya, layar cekung bervinyet, garis scan, siku HUD di empat sudut, penggaris skala, tiga LED (satu LED mengikuti status: hijau fosfor sukses, amber gagal/dilewati, terang saat berjalan, redup belum pernah), plakat "P31 · 60HZ", dan tombol mekanis yang tenggelam saat ditekan. Berlaku untuk widget kartu dan widget ramping. Ukuran mengikuti kepadatan layar (dp/sp, hiasan bitmap per-DPI) dan ukuran font (teks auto-ukuran tanpa dipotong).
+- Informasi widget kini sinkron dengan app: baris jadwal widget menampilkan "Otomatis mati" bila Jadwal otomatis dimatikan (dulu tetap "Tiap N menit"), dan widget langsung disegarkan setiap kali app ditinggalkan, jadi perubahan jadwal/interval langsung terlihat (dulu menunggu hasil fstrim atau 30 menit).
+- Peringatan "dibatasi di latar belakang" kini menyebut bahwa itu pembacaan sistem yang di sebagian HP bisa berbeda dari tampilan Info Aplikasi (deteksinya tidak diubah).
+- Berkas: `LagFixWidgetProvider.kt`, `MainActivity.kt`, layout dan drawable widget, `strings.xml`, `colors.xml`. Belum diuji CI/perangkat; sandbox tanpa kompilator.
+
 ## Batch 1.4.92
 - Tab Izin dirapikan: ubin Instrumentasi engine kini berupa satu ubin peralihan (ringkasan "N dari 8 segmen sehat") yang langsung membuka halaman sheet tersendiri bertulisan lebih besar, bukan digabung di bawah kartu izin. Tombol Uji ulang kini jelas bereaksi: hasil lama disembunyikan, tombol berubah "Menguji..." dan nonaktif sebentar, lalu muncul waktu uji dan nomor putaran.
 - Berkas: `PermissionTab.kt`. Dasar: CI run 150 hijau penuh; uji APK rilis di perangkat: 8 dari 8 segmen sehat, R8 shrink terbukti. Belum diuji CI/perangkat untuk perubahan ini; sandbox tanpa kompilator.

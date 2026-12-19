@@ -3,4 +3,13 @@
     <!-- v81 (M8): midnight terdalam (= MidnightDeep di Design.kt, awal backdrop Compose). Dipakai themes.xml
          sbg latar jendela + latar splash Android 12+ -> frame pertama sudah gelap, tanpa flash. -->
     <color name="lag_window_background">#FF060A1E</color>
+    <!-- Batch 1.4.93: warna widget Phosphor CRT = token PhosphorPalette (PhosphorTheme.kt) persis; dipakai provider
+         (warna teks + LED menurut status) dan layout widget. -->
+    <color name="widget_crt_ink_bright">#FFCBE8DB</color>
+    <color name="widget_crt_ink_primary">#FF84BCA2</color>
+    <color name="widget_crt_ink_secondary">#FF567367</color>
+    <color name="widget_crt_ink_secondary_text">#FF6D9884</color>
+    <color name="widget_crt_amber">#FFC99A63</color>
+    <color name="widget_crt_ink_muted">#FF34473F</color>
+    <color name="widget_crt_on_primary">#FF06120D</color>
 </resources>

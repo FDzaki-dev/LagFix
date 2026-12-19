@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Batch 1.4.93: scanline = ubin bitmap per-kepadatan (drawable-*dpi/widget_crt_scan_tile.png, periode 4dp), diulang
+     penuh pada area layar; filter mati agar garis tetap tegas di DPI berapa pun. -->
+<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
+    android:filter="false"
+    android:src="@drawable/widget_crt_scan_tile"
+    android:tileMode="repeat" />

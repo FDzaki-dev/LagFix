@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Batch 1.4.93: shadowRadius teks widget dihitung dalam px (bukan dp) -> nilai per kepadatan agar pendar fosfor ~3dp di semua layar. -->
+    <item name="widget_crt_glow" type="dimen" format="float">6</item>
+</resources>

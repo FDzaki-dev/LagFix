@@ -1,85 +1,80 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- v69: kartu widget = kartu kaca (GlassCard, Design.kt) versi XML: dark-only, midnight + glow
-     biru/cyan/violet, tepi gradien 1dp (terang di sudut atas-kiri), radius 26dp (= Shapes.large).
-     Warna tetap (bukan ?android:attr/colorBackground) supaya tampilan TIDAK ikut tema sistem/launcher.
-     Tepi = lapisan gradien di bawah + isi di-inset 1dp. Base alpha ~94% agar teks selalu terbaca
-     di atas wallpaper apa pun, tapi masih sedikit translusen seperti kaca. -->
+<!-- Batch 1.4.93: widget = monitor Phosphor CRT (token PhosphorPalette di PhosphorTheme.kt, nilai persis). Bezel plastik
+     Elevated->Surface radius 6dp + layar cekung Recessed (inset 4dp) + pendar fosfor tengah + vinyet tepi kaca.
+     Semua ukuran dp / persen (ikut DPI & ukuran widget); tanpa blur/shader. Padding diatur layout. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- tepi kaca -->
+    <!-- bezel: tepi kuat + isi plastik bergradien -->
     <item>
         <shape android:shape="rectangle">
-            <corners android:radius="26dp" />
+            <corners android:radius="6dp" />
             <gradient
                 android:angle="315"
-                android:startColor="#66FFFFFF"
-                android:centerColor="#1F6F8CFF"
-                android:endColor="#0DFFFFFF"
+                android:endColor="#FF131917"
+                android:startColor="#FF1A221F"
                 android:type="linear" />
+            <stroke
+                android:width="1dp"
+                android:color="#FF31423B" />
         </shape>
     </item>
-    <!-- dasar midnight (gradien diagonal; atas-kiri sedikit lebih terang = pantulan kaca) -->
+    <!-- kilau bevel fosfor (tepi dalam bezel) -->
     <item
+        android:bottom="1dp"
         android:left="1dp"
-        android:top="1dp"
         android:right="1dp"
-        android:bottom="1dp">
+        android:top="1dp">
         <shape android:shape="rectangle">
-            <corners android:radius="25dp" />
-            <gradient
-                android:angle="315"
-                android:startColor="#F01A2347"
-                android:endColor="#F00A1030"
-                android:type="linear" />
+            <corners android:radius="5dp" />
+            <stroke
+                android:width="1dp"
+                android:color="#2284BCA2" />
         </shape>
     </item>
-    <!-- glow biru (kiri-atas) -->
+    <!-- layar cekung -->
     <item
-        android:left="1dp"
-        android:top="1dp"
-        android:right="1dp"
-        android:bottom="1dp">
+        android:bottom="4dp"
+        android:left="4dp"
+        android:right="4dp"
+        android:top="4dp">
         <shape android:shape="rectangle">
-            <corners android:radius="25dp" />
+            <corners android:radius="3dp" />
+            <solid android:color="#FF070A09" />
+            <stroke
+                android:width="1dp"
+                android:color="#FF1F2925" />
+        </shape>
+    </item>
+    <!-- pendar fosfor (token glow-phosphor) di tengah layar -->
+    <item
+        android:bottom="5dp"
+        android:left="5dp"
+        android:right="5dp"
+        android:top="5dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="2dp" />
             <gradient
-                android:centerX="0.0"
-                android:centerY="0.0"
-                android:endColor="#002F4FD8"
-                android:gradientRadius="150dp"
-                android:startColor="#472F4FD8"
+                android:centerX="0.5"
+                android:centerY="0.45"
+                android:endColor="#0084BCA2"
+                android:gradientRadius="80%p"
+                android:startColor="#2284BCA2"
                 android:type="radial" />
         </shape>
     </item>
-    <!-- glow cyan (kanan-tengah) -->
+    <!-- vinyet kaca: tepi lebih gelap -->
     <item
-        android:left="1dp"
-        android:top="1dp"
-        android:right="1dp"
-        android:bottom="1dp">
+        android:bottom="5dp"
+        android:left="5dp"
+        android:right="5dp"
+        android:top="5dp">
         <shape android:shape="rectangle">
-            <corners android:radius="25dp" />
+            <corners android:radius="2dp" />
             <gradient
-                android:centerX="1.0"
-                android:centerY="0.6"
-                android:endColor="#0022C6E0"
-                android:gradientRadius="120dp"
-                android:startColor="#2E22C6E0"
-                android:type="radial" />
-        </shape>
-    </item>
-    <!-- glow violet (kiri-bawah) -->
-    <item
-        android:left="1dp"
-        android:top="1dp"
-        android:right="1dp"
-        android:bottom="1dp">
-        <shape android:shape="rectangle">
-            <corners android:radius="25dp" />
-            <gradient
-                android:centerX="0.0"
-                android:centerY="1.0"
-                android:endColor="#008B5CF6"
-                android:gradientRadius="100dp"
-                android:startColor="#268B5CF6"
+                android:centerX="0.5"
+                android:centerY="0.5"
+                android:endColor="#B0000000"
+                android:gradientRadius="75%p"
+                android:startColor="#00000000"
                 android:type="radial" />
         </shape>
     </item>

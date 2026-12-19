@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Batch 1.4.93: .crt-display = sumur gelap tempat teks status (Recessed + tepi halus + bayangan dalam di sisi atas). -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="2dp" />
+            <solid android:color="#FF050807" />
+            <stroke
+                android:width="1dp"
+                android:color="#FF1F2925" />
+        </shape>
+    </item>
+    <item
+        android:height="6dp"
+        android:gravity="top|fill_horizontal"
+        android:left="1dp"
+        android:right="1dp"
+        android:top="1dp">
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:endColor="#00000000"
+                android:startColor="#99000000"
+                android:type="linear" />
+        </shape>
+    </item>
+</layer-list>

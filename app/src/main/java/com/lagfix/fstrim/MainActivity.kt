@@ -137,6 +137,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        // Batch 1.4.93 (laporan user: info widget tak sinkron dgn app): jadwal/interval diubah di app tidak mendorong
+        // widget (hanya hasil fstrim yg mendorong lewat `Scheduler.notifyChanged`), jadi widget memajang nilai usang
+        // sampai 30 menit. Widget baru terlihat SESUDAH user meninggalkan app -> dorong refresh tepat di sini, SEBELUM
+        // `LeaveGuard` (yg bisa menghapus task). `runCatching`: galat broadcast tak boleh mengganggu jalur keluar.
+        runCatching { LagFixWidgetProvider.pushUpdate(applicationContext) }
         // v141: uji X6850 (APK 114) Recents dari dalam app -> `leaveGuard lastDecision=none` = `onUserLeaveHint` tak
         // mencatat apa pun. Pemicu kedua lewat `onStop`: keputusan & pengaman SAMA di `LeaveGuard.onUserLeave`.
         LeaveGuard.onUserLeave(this, leaveBusy(), LEAVE_SOURCE_STOP)
@@ -1763,8 +1768,9 @@ private fun formatTime(ms: Long): String =
 @Composable
 private fun BackgroundRestrictedNotice(ctx: Context) {
     Text(
-        "Android sedang membatasi LagFix di latar belakang (ini terpisah dari status baterai di atas), " +
-            "sehingga notifikasi penjaga bisa gagal tampil atau hilang. Ubah lewat Info Aplikasi > Baterai.",
+        "Android melaporkan LagFix dibatasi di latar belakang (pembacaan sistem ini terpisah dari status baterai " +
+            "di atas, dan di sebagian HP bisa berbeda dari tampilan Info Aplikasi). Notifikasi penjaga bisa gagal " +
+            "tampil atau hilang. Cek lewat Info Aplikasi > Baterai.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.error
     )

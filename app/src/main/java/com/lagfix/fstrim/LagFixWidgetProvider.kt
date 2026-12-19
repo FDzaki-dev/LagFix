@@ -10,6 +10,7 @@ import android.os.Process
 import android.os.SystemClock
 import android.util.Log
 import android.widget.RemoteViews
+import androidx.annotation.ColorRes
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -62,12 +63,25 @@ open class LagFixWidgetProvider : AppWidgetProvider() {
     }
 
     private fun updateWidget(context: Context, manager: AppWidgetManager, id: Int, running: Boolean, slim: Boolean) {
-        val status = if (running) context.getString(R.string.widget_status_running) else friendlyStatus(context, slim)
+        val prefs = Prefs(context)
+        val parsed = prefs.log.firstOrNull()?.let(::parseLogLine)
+        val tone = widgetTone(running, prefs.lastRunMs, prefs.lastOk, parsed?.skipped == true)
+        val status = if (running) {
+            context.getString(R.string.widget_status_running)
+        } else {
+            friendlyStatus(context, prefs, parsed, slim)
+        }
         val layout = if (slim) R.layout.widget_lagfix_slim else R.layout.widget_lagfix
         val buttonText = if (slim) R.string.widget_button_run_slim else R.string.widget_button_run
         val views = RemoteViews(context.packageName, layout).apply {
-            if (!slim) setTextViewText(R.id.widget_title, context.getString(R.string.app_name))
+            if (!slim) {
+                setTextViewText(R.id.widget_title, context.getString(R.string.app_name))
+                setTextViewText(R.id.widget_schedule, scheduleLine(context, prefs))
+            }
             setTextViewText(R.id.widget_status, status)
+            // Batch 1.4.93: warna teks + LED mengikuti status (arti tetap ada di teks; LED hanya penguat).
+            setTextColor(R.id.widget_status, context.getColor(tone.textColor))
+            setInt(R.id.widget_led, "setColorFilter", context.getColor(tone.ledColor))
             setTextViewText(R.id.widget_button, context.getString(buttonText))
             setOnClickPendingIntent(R.id.widget_button, runNowPendingIntent(context))
             setOnClickPendingIntent(R.id.widget_root, openAppPendingIntent(context))
@@ -75,34 +89,29 @@ open class LagFixWidgetProvider : AppWidgetProvider() {
         manager.updateAppWidget(id, views)
     }
 
+    // Batch 1.4.93: baris jadwal widget kartu mengikuti keadaan app SAAT INI. Dulu selalu "Tiap N menit" walau
+    // toggle "Jadwal otomatis" MATI (info tak sinkron dgn app). Sumber tetap Prefs (enabled, intervalMinutes).
+    private fun scheduleLine(context: Context, prefs: Prefs): String =
+        if (prefs.enabled) {
+            context.getString(R.string.widget_interval_line, formatInterval(prefs.intervalMinutes))
+        } else {
+            context.getString(R.string.widget_schedule_off)
+        }
+
     // v23: sumber data TETAP Prefs.lastRunMs/lastOk/log yg sudah ada (0 perubahan skema
     // penyimpanan) — cuma cara TAMPILKANNYA di widget yg dibikin ramah. Deteksi "dilewati" pakai
     // teknik yg SAMA persis dgn yg sudah dipakai MainActivity.kt baris ~276 (cek prefix log),
     // konsisten dgn konvensi existing, bukan bikin cara baru.
-    // v45 (permintaan user: info "kurang jelas" — taruh interval di widget + baris status tak
-    // bilang pemicu Otomatis/Manual): baris ke-2 (`android:maxLines="2"` di layout SUDAH
-    // mengantisipasi ini sejak awal, 0 perubahan XML) menampilkan interval aktif via
-    // `formatInterval()` (dibuat `internal` di MainActivity.kt, v45, 0 logic diduplikasi). Baris
-    // ke-1 menyisipkan `(Otomatis)`/`(Manual)` dari `ParsedLog.trigger` (juga dibuat `internal`)
-    // HANYA kalau baris log itu punya token trigger (baris lama pra-v38 -> tanpa embel-embel,
-    // sama seperti sebelumnya).
-    // v190: [slim] = SATU baris saja (tanpa baris interval & tanpa `(Otomatis)/(Manual)`); teks & sumber data sama.
-    private fun friendlyStatus(context: Context, slim: Boolean): String {
-        val prefs = Prefs(context)
-        val line2 = if (slim) {
-            null
-        } else {
-            context.getString(R.string.widget_interval_line, formatInterval(prefs.intervalMinutes))
-        }
-        if (prefs.lastRunMs == 0L) {
-            val never = context.getString(R.string.widget_status_never)
-            return if (line2 == null) never else "$never\n$line2"
-        }
-        // v77: 12 jam (AM/PM); hari/bulan/jam tanpa nol di depan agar baris status tak makin lebar (maxLines=2)
+    // v45: baris status menyisipkan `(Otomatis)`/`(Manual)` dari `ParsedLog.trigger` (dibuat `internal`) HANYA kalau
+    // baris log itu punya token trigger (baris lama pra-v38 -> tanpa embel-embel).
+    // Batch 1.4.93: baris interval (v45) pindah ke `scheduleLine` (TextView sendiri) -> status = SATU baris teks di
+    // kartu maupun ramping. [slim]: tanpa `(Otomatis)/(Manual)` (v190).
+    private fun friendlyStatus(context: Context, prefs: Prefs, parsed: ParsedLog?, slim: Boolean): String {
+        if (prefs.lastRunMs == 0L) return context.getString(R.string.widget_status_never)
+        // v77: 12 jam (AM/PM); hari/bulan/jam tanpa nol di depan agar baris status tak makin lebar
         val stamp = SimpleDateFormat("d/M h:mm a", Locale.US).format(Date(prefs.lastRunMs))
-        val parsed = prefs.log.firstOrNull()?.let(::parseLogLine)
         val trigger = if (slim) null else parsed?.trigger?.takeIf { it.isNotEmpty() }
-        val line1 = when {
+        return when {
             parsed?.skipped == true -> context.getString(R.string.widget_status_not_ready, stamp)
             prefs.lastOk -> if (trigger != null) {
                 context.getString(R.string.widget_status_ok_trigger, stamp, trigger)
@@ -115,7 +124,6 @@ open class LagFixWidgetProvider : AppWidgetProvider() {
                 context.getString(R.string.widget_status_fail, stamp)
             }
         }
-        return if (line2 == null) line1 else "$line1\n$line2"
     }
 
     private fun runNowPendingIntent(context: Context): PendingIntent {
@@ -173,6 +181,22 @@ class LagFixSlimWidgetProvider : LagFixWidgetProvider() {
 
 /** Batch 1.4.76: sah hanya bila extra nonce ada dan sama persis dengan nonce tersimpan (null = tolak). */
 internal fun isRunNowAuthorized(extra: String?, expected: String): Boolean = extra != null && extra == expected
+
+/** Batch 1.4.93: nada status widget (warna teks status + LED), token PhosphorPalette lewat `colors.xml`. */
+private enum class WidgetTone(@ColorRes val textColor: Int, @ColorRes val ledColor: Int) {
+    IDLE(R.color.widget_crt_ink_secondary_text, R.color.widget_crt_ink_secondary),
+    RUNNING(R.color.widget_crt_ink_primary, R.color.widget_crt_ink_bright),
+    OK(R.color.widget_crt_ink_bright, R.color.widget_crt_ink_primary),
+    WARN(R.color.widget_crt_amber, R.color.widget_crt_amber)
+}
+
+/** Berjalan -> RUNNING; belum pernah jalan -> IDLE; dilewati/gagal -> WARN; sukses -> OK. Murni. */
+private fun widgetTone(running: Boolean, lastRunMs: Long, lastOk: Boolean, skipped: Boolean): WidgetTone = when {
+    running -> WidgetTone.RUNNING
+    lastRunMs == 0L -> WidgetTone.IDLE
+    skipped || !lastOk -> WidgetTone.WARN
+    else -> WidgetTone.OK
+}
 
 // Penyedia widget terpasang + penanda ramping (pasangan kelas -> slim).
 private val WIDGET_PROVIDERS: List<Pair<Class<out LagFixWidgetProvider>, Boolean>> = listOf(

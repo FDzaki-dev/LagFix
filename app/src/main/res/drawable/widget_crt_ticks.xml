@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Batch 1.4.93: penggaris skala CRT (tick pendek tiap 4dp, panjang tiap 16dp), ubin per-kepadatan, diulang mendatar. -->
+<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
+    android:filter="false"
+    android:gravity="top"
+    android:src="@drawable/widget_crt_ticks_tile"
+    android:tileModeX="repeat" />
