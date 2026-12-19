@@ -135,11 +135,7 @@ internal object ProcessCatcher {
     }
 
     private fun readBackgroundRestricted(am: ActivityManager?): Result<List<String>> = runCatching {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            listOf("value=${am?.isBackgroundRestricted ?: "null"}")
-        } else {
-            listOf(unavailableLine("P"))
-        }
+        listOf("value=${am?.isBackgroundRestricted ?: "null"}")
     }
 
     // getRunningServices: sejak API 26 hanya mengembalikan servis milik app sendiri — itu yg dibaca (sama dgn
@@ -154,14 +150,10 @@ internal object ProcessCatcher {
     }
 
     private fun readExitHistory(am: ActivityManager?): Result<List<String>> = runCatching {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            am?.getHistoricalProcessExitReasons(null, 0, CATCH_MAX_HISTORY).orEmpty().map { i ->
-                "timestamp=${i.timestamp} pid=${i.pid} " +
-                    "reason=${i.reason}(${constantName(i.javaClass, "REASON_", i.reason)}) " +
-                    "status=${i.status} importance=${i.importance} description=${i.description ?: "null"}"
-            }
-        } else {
-            listOf(unavailableLine("R"))
+        am?.getHistoricalProcessExitReasons(null, 0, CATCH_MAX_HISTORY).orEmpty().map { i ->
+            "timestamp=${i.timestamp} pid=${i.pid} " +
+                "reason=${i.reason}(${constantName(i.javaClass, "REASON_", i.reason)}) " +
+                "status=${i.status} importance=${i.importance} description=${i.description ?: "null"}"
         }
     }
 

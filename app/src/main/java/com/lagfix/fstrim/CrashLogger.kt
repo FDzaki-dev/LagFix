@@ -92,29 +92,25 @@ object CrashLogger {
 
     private fun writeToFile(ctx: Context, prefix: String, body: String) {
         val name = "LagFix_${prefix}_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) + ".txt"
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val mediaError = runCatching { writeViaMediaStore(ctx, name, body) }.exceptionOrNull()
-            if (mediaError != null) {
-                Log.e(TAG, "MediaStore write ke Documents/LagFix gagal, fallback ke app files dir", mediaError)
-                val fallbackError = runCatching {
-                    val note = "\n\n[MediaStore GAGAL, fallback ke app files dir: $mediaError]"
-                    writeToAppFilesDir(ctx, name, body + note)
-                }.exceptionOrNull()
-                if (fallbackError != null) {
-                    Log.e(TAG, "Fallback app files dir JUGA gagal", fallbackError)
-                    throw IOException(
-                        "MediaStore gagal ($mediaError) DAN fallback app files dir juga gagal ($fallbackError)"
-                    )
-                }
+        val mediaError = runCatching { writeViaMediaStore(ctx, name, body) }.exceptionOrNull()
+        if (mediaError != null) {
+            Log.e(TAG, "MediaStore write ke Documents/LagFix gagal, fallback ke app files dir", mediaError)
+            val fallbackError = runCatching {
+                val note = "\n\n[MediaStore GAGAL, fallback ke app files dir: $mediaError]"
+                writeToAppFilesDir(ctx, name, body + note)
+            }.exceptionOrNull()
+            if (fallbackError != null) {
+                Log.e(TAG, "Fallback app files dir JUGA gagal", fallbackError)
+                throw IOException(
+                    "MediaStore gagal ($mediaError) DAN fallback app files dir juga gagal ($fallbackError)"
+                )
             }
-        } else {
-            writeToAppFilesDir(ctx, name, body)
         }
         // v190: batas FIFO 50 dulu HANYA memotong tampilan daftar -> berkas di disk menumpuk tanpa batas.
         if (prefix != CRASH_PREFIX) pruneOldLogs(ctx)
     }
 
-    /** v51: koleksi Files volume utama — dipakai penulis (insert ke Documents/) & pembaca. API 29+. */
+    /** v51: koleksi Files volume utama — dipakai penulis (insert ke Documents/) & pembaca. */
     internal fun filesCollection() = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
 
     /** Melempar exception eksplisit di tiap titik gagal (bukan diam2 no-op) supaya caller tahu
@@ -168,39 +164,37 @@ object CrashLogger {
 
     fun listLogs(ctx: Context): List<LogFile> {
         val result = mutableListOf<LogFile>()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            runCatching {
-                val collection = filesCollection()
-                val projection = arrayOf(
-                    MediaStore.MediaColumns._ID,
-                    MediaStore.MediaColumns.DISPLAY_NAME,
-                    MediaStore.MediaColumns.RELATIVE_PATH
-                )
-                // Batch 1.3.3: berkas paket log (`LagFix_paket_*.txt`, hingga ~25 MB) tak ikut daftar pembaca.
-                val selection = "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ? AND " +
-                    "${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ? AND " +
-                    "${MediaStore.MediaColumns.DISPLAY_NAME} NOT LIKE ?"
-                val args = arrayOf("%LagFix%", "LagFix_%.txt", "$PACKAGE_FILE_PREFIX%")
-                ctx.contentResolver.query(
-                    collection, projection, selection, args,
-                    "${MediaStore.MediaColumns.DATE_ADDED} DESC"
-                )?.use { c ->
-                    val idCol = c.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
-                    val nameCol = c.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)
-                    val pathCol = c.getColumnIndexOrThrow(MediaStore.MediaColumns.RELATIVE_PATH)
-                    while (c.moveToNext() && result.size < LOG_FIFO_MAX) { // v190: tak membuat entri melebihi batas
-                        val uri = ContentUris.withAppendedId(collection, c.getLong(idCol))
-                        val name = c.getString(nameCol)
-                        // v51: label = folder asli (Documents/LagFix baru, Download/LagFix lama).
-                        val folder = c.getString(pathCol)?.trimEnd('/') ?: "Documents/LagFix"
-                        result += LogFile(name, folder) {
-                            ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.use { r -> r.readText() }
-                                ?: "(gagal buka isi file — openInputStream() return null)"
-                        }
+        runCatching {
+            val collection = filesCollection()
+            val projection = arrayOf(
+                MediaStore.MediaColumns._ID,
+                MediaStore.MediaColumns.DISPLAY_NAME,
+                MediaStore.MediaColumns.RELATIVE_PATH
+            )
+            // Batch 1.3.3: berkas paket log (`LagFix_paket_*.txt`, hingga ~25 MB) tak ikut daftar pembaca.
+            val selection = "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ? AND " +
+                "${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ? AND " +
+                "${MediaStore.MediaColumns.DISPLAY_NAME} NOT LIKE ?"
+            val args = arrayOf("%LagFix%", "LagFix_%.txt", "$PACKAGE_FILE_PREFIX%")
+            ctx.contentResolver.query(
+                collection, projection, selection, args,
+                "${MediaStore.MediaColumns.DATE_ADDED} DESC"
+            )?.use { c ->
+                val idCol = c.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
+                val nameCol = c.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)
+                val pathCol = c.getColumnIndexOrThrow(MediaStore.MediaColumns.RELATIVE_PATH)
+                while (c.moveToNext() && result.size < LOG_FIFO_MAX) { // v190: tak membuat entri melebihi batas
+                    val uri = ContentUris.withAppendedId(collection, c.getLong(idCol))
+                    val name = c.getString(nameCol)
+                    // v51: label = folder asli (Documents/LagFix baru, Download/LagFix lama).
+                    val folder = c.getString(pathCol)?.trimEnd('/') ?: "Documents/LagFix"
+                    result += LogFile(name, folder) {
+                        ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.use { r -> r.readText() }
+                            ?: "(gagal buka isi file — openInputStream() return null)"
                     }
                 }
-            }.onFailure { Log.e(TAG, "Gagal query log dari MediaStore", it) }
-        }
+            }
+        }.onFailure { Log.e(TAG, "Gagal query log dari MediaStore", it) }
         runCatching {
             val dir = ctx.getExternalFilesDir(null) ?: ctx.filesDir
             dir.listFiles { f -> f.isFile && isReadableLogName(f.name) }
@@ -266,7 +260,7 @@ internal fun pruneOldLogs(ctx: Context) {
 }
 
 private fun pruneUnsafe(ctx: Context) {
-    val media = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) mediaEntries(ctx) else emptyList()
+    val media = mediaEntries(ctx)
     val entries = media + fileEntries(ctx)
     val surplus = fifoSurplus(entries, LOG_FIFO_MAX) { it.timeMs }
     if (surplus.isEmpty()) return
