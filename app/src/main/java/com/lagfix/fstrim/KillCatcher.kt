@@ -3,7 +3,6 @@ package com.lagfix.fstrim
 import android.app.ActivityManager
 import android.app.ApplicationExitInfo
 import android.content.Context
-import android.os.Build
 import android.util.Log
 import androidx.core.content.edit
 import java.text.SimpleDateFormat
@@ -81,17 +80,13 @@ internal object KillCatcher {
     }
 
     private fun readKillDeaths(app: Context): List<KillDeath> =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            app.getSystemService(ActivityManager::class.java)
-                ?.getHistoricalProcessExitReasons(null, 0, KILL_MAX_RECORDS).orEmpty()
-                .filter {
-                    it.reason == ApplicationExitInfo.REASON_SIGNALED ||
-                        it.reason == ApplicationExitInfo.REASON_OTHER
-                }
-                .map { KillDeath(it.timestamp, it.pid) }
-        } else {
-            emptyList()
-        }
+        app.getSystemService(ActivityManager::class.java)
+            ?.getHistoricalProcessExitReasons(null, 0, KILL_MAX_RECORDS).orEmpty()
+            .filter {
+                it.reason == ApplicationExitInfo.REASON_SIGNALED ||
+                    it.reason == ApplicationExitInfo.REASON_OTHER
+            }
+            .map { KillDeath(it.timestamp, it.pid) }
 
     private fun investigate(d: KillDeath): List<String> {
         val startMs = d.timestampMs - KILL_WINDOW_BEFORE_MS

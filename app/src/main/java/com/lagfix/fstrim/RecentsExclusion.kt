@@ -7,7 +7,6 @@ import android.app.ApplicationExitInfo
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
-import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
@@ -175,8 +174,7 @@ internal object LeaveGuard {
         runCatching {
             val state = LeaveState(
                 toggleOn = Prefs(app).excludeFromRecents, // Batch 1.4.21: sakelar user (dulu: layanan persisten)
-                // API < 30 tak bisa membaca ApplicationExitInfo -> pemutus mustahil dievaluasi -> fitur tak jalan.
-                breakerOpen = sp.getLong(KEY_TRIPPED_AT_MS, 0L) > 0L || Build.VERSION.SDK_INT < Build.VERSION_CODES.R,
+                breakerOpen = sp.getLong(KEY_TRIPPED_AT_MS, 0L) > 0L,
                 finishing = activity.isFinishing,
                 multiWindow = activity.isInMultiWindowMode,
                 external = isExternalFlow(externalMarkMs.get(), SystemClock.elapsedRealtime()),
@@ -248,15 +246,11 @@ internal object LeaveGuard {
     }
 
     private fun readKillTimestamps(ctx: Context): List<Long> =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            ctx.getSystemService(ActivityManager::class.java)
-                ?.getHistoricalProcessExitReasons(null, 0, EXIT_RECORDS).orEmpty()
-                .filter {
-                    it.reason == ApplicationExitInfo.REASON_SIGNALED ||
-                        it.reason == ApplicationExitInfo.REASON_OTHER
-                }
-                .map { it.timestamp }
-        } else {
-            emptyList()
-        }
+        ctx.getSystemService(ActivityManager::class.java)
+            ?.getHistoricalProcessExitReasons(null, 0, EXIT_RECORDS).orEmpty()
+            .filter {
+                it.reason == ApplicationExitInfo.REASON_SIGNALED ||
+                    it.reason == ApplicationExitInfo.REASON_OTHER
+            }
+            .map { it.timestamp }
 }
