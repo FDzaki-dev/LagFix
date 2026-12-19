@@ -1,5 +1,9 @@
 # Changelog
 
+## Batch 1.4.81
+- Pembersihan kode usang sesudah syarat minimum Android 12 (lanjutan): pemeriksaan versi Android yang tak lagi diperlukan dihapus dari pengukur frame (kolom waktu GPU) dan dari tile Quick Settings (subtitle tile kini selalu diisi). Perilaku di Android 12+ tidak berubah.
+- Berkas: `FrameJank.kt`, `LagFixTileService.kt`. Dasar: CI run 141 hijau penuh (519 tes). Belum diuji CI/perangkat; sandbox tanpa kompilator.
+
 ## Batch 1.4.80
 - Pembersihan kode usang sesudah syarat minimum Android 12: pemeriksaan versi Android yang tak lagi diperlukan dihapus dari pengatur alarm jaga dan dari tab Izin (status serta tombol "Atur" izin Alarm tepat waktu). Perilaku di Android 12+ tidak berubah.
 - Berkas: `KeepAliveAlarm.kt`, `PermissionTab.kt`. Dasar: CI run 140 hijau penuh (519 tes). Belum diuji CI/perangkat; sandbox tanpa kompilator.

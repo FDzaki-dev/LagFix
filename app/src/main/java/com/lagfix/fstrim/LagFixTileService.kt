@@ -3,7 +3,6 @@ package com.lagfix.fstrim
 import android.app.NotificationManager
 import android.content.Context
 import android.graphics.drawable.Icon
-import android.os.Build
 import android.os.Process
 import android.os.SystemClock
 import android.service.quicksettings.Tile
@@ -67,11 +66,9 @@ class LagFixTileService : TileService() {
         tile.state = if (triggered) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         tile.label = getString(R.string.tile_label)
         tile.icon = Icon.createWithResource(this, R.drawable.ic_tile_fstrim)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            tile.subtitle = getString(
-                if (triggered) R.string.tile_subtitle_triggered else R.string.tile_subtitle_idle
-            )
-        }
+        tile.subtitle = getString(
+            if (triggered) R.string.tile_subtitle_triggered else R.string.tile_subtitle_idle
+        )
         tile.updateTile()
     }
 

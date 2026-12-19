@@ -1,7 +1,6 @@
 package com.lagfix.fstrim
 
 import android.app.Activity
-import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.util.Log
@@ -88,8 +87,7 @@ internal object FrameJank {
         }
     }
 
-    private fun gpuDurationNs(metrics: FrameMetrics): Long =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) metrics.getMetric(FrameMetrics.GPU_DURATION) else 0L
+    private fun gpuDurationNs(metrics: FrameMetrics): Long = metrics.getMetric(FrameMetrics.GPU_DURATION)
 
     /** Ambil lalu KOSONGKAN penampung; null bila frame < [FJ_MIN_FRAMES] atau jatah berkas habis. */
     fun take(): FrameSnapshot? = synchronized(lock) {
