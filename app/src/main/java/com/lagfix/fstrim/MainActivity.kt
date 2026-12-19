@@ -22,6 +22,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -659,31 +660,54 @@ private fun MoreSettingsCard(
         bootTrim.reading == BootTrimReading.Value(BootTrimSetting.EVERY_REBOOT_MS) -> SegmentTone.OK
         else -> SegmentTone.NEUTRAL
     }
+    // Batch 1.4.99 (perintah user, tangkapan layar tab Pengaturan padat): tab hanya memuat ubin Jadwal; sisanya = ubin
+    // NAVIGASI 2x2 di bawahnya (tiap ubin membuka sheet-nya; isi sheet tak berubah). Tinggi baris disamakan.
     GlassCard(Modifier.fillMaxWidth(), animateSize = true) {
         Column(
-            Modifier.padding(FoldCardPadding).padding(top = LagSpacing.sm),
-            verticalArrangement = Arrangement.spacedBy(LagSpacing.sm)
+            Modifier.padding(FoldCardPadding).padding(top = LagSpacing.md),
+            verticalArrangement = Arrangement.spacedBy(LagSpacing.md)
         ) {
-            SettingsSegmentTile(
-                title = "Jaga jadwal tetap jalan",
-                onClick = { onToggle(SettingsSection.KEEP_ALIVE) },
-                summary = keepAlive.text,
-                tone = if (keepAlive.needsAttention) SegmentTone.ATTENTION else SegmentTone.OK,
-                actionLabel = "Atur"
-            )
-            SettingsSegmentTile(
-                title = "Tampilan",
-                onClick = { onToggle(SettingsSection.THEME) },
-                summary = LocalAppTheme.current.label
-            )
-            SettingsSegmentTile(
-                title = "Rapikan saat HP dinyalakan",
-                onClick = { onToggle(SettingsSection.BOOT_TRIM) },
-                summary = bootTrimSummary(shizukuReady, bootTrim.reading),
-                tone = bootTone,
-                actionLabel = "Siapkan"
-            )
-            SettingsSegmentTile(title = "Info & diagnostik", onClick = { onToggle(SettingsSection.INFO) })
+            Row(
+                Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(LagSpacing.md)
+            ) {
+                SettingsSegmentTile(
+                    title = "Jaga jadwal tetap jalan",
+                    onClick = { onToggle(SettingsSection.KEEP_ALIVE) },
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    summary = keepAlive.text,
+                    tone = if (keepAlive.needsAttention) SegmentTone.ATTENTION else SegmentTone.OK,
+                    actionLabel = "Atur",
+                    stacked = true
+                )
+                SettingsSegmentTile(
+                    title = "Tampilan",
+                    onClick = { onToggle(SettingsSection.THEME) },
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    summary = LocalAppTheme.current.label,
+                    stacked = true
+                )
+            }
+            Row(
+                Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(LagSpacing.md)
+            ) {
+                SettingsSegmentTile(
+                    title = "Rapikan saat HP dinyalakan",
+                    onClick = { onToggle(SettingsSection.BOOT_TRIM) },
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    summary = bootTrimSummary(shizukuReady, bootTrim.reading),
+                    tone = bootTone,
+                    actionLabel = "Siapkan",
+                    stacked = true
+                )
+                SettingsSegmentTile(
+                    title = "Info & diagnostik",
+                    onClick = { onToggle(SettingsSection.INFO) },
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    stacked = true
+                )
+            }
         }
     }
     val closeSheet = { openSection = null }

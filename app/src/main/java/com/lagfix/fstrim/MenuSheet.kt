@@ -196,6 +196,7 @@ internal enum class SegmentTone { NEUTRAL, OK, ATTENTION }
 
 private val SEGMENT_RADIUS = 14.dp
 private val SEGMENT_MIN_HEIGHT = 60.dp // >= 48 dp target sentuh
+private val SEGMENT_NAV_MIN_HEIGHT = 112.dp // ubin navigasi bertumpuk (grid 2 kolom): lega, mudah diketuk
 private val SEGMENT_LED = 12.dp
 private val SEGMENT_BORDER = 1.dp
 private val SEGMENT_PILL_H = 12.dp
@@ -220,6 +221,7 @@ private const val SEGMENT_PRESS_ALPHA = 0.85f
  * Hanya gradien + garis tipis (tanpa blur/shadow/shader), tanpa ripple: umpan tekan = skala/alpha lewat `graphicsLayer`
  * (dibaca di fase gambar, tanpa rekomposisi). Latar GELAP saja agar teks tak turun kontrasnya di tema mana pun.
  * TalkBack: tombol + status "Perlu tindakan" bila ATTENTION; LED dekoratif. [SheetMenuRow] tetap utk tempat lain.
+ * Batch 1.4.99: [stacked] = ubin navigasi bertumpuk utk grid 2 kolom (tinggi min 112 dp; judul/ringkasan membungkus).
  */
 @Composable
 internal fun SettingsSegmentTile(
@@ -228,7 +230,8 @@ internal fun SettingsSegmentTile(
     modifier: Modifier = Modifier,
     summary: String? = null,
     tone: SegmentTone = SegmentTone.NEUTRAL,
-    actionLabel: String? = null
+    actionLabel: String? = null,
+    stacked: Boolean = false
 ) {
     val scheme = MaterialTheme.colorScheme
     val status = LocalStatusColors.current
@@ -250,36 +253,32 @@ internal fun SettingsSegmentTile(
     }
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    Row(
-        modifier
-            .fillMaxWidth()
-            .graphicsLayer {
-                val scale = if (pressed) SEGMENT_PRESS_SCALE else 1f
-                scaleX = scale
-                scaleY = scale
-                alpha = if (pressed) SEGMENT_PRESS_ALPHA else 1f
+    val tileModifier = modifier
+        .fillMaxWidth()
+        .graphicsLayer {
+            val scale = if (pressed) SEGMENT_PRESS_SCALE else 1f
+            scaleX = scale
+            scaleY = scale
+            alpha = if (pressed) SEGMENT_PRESS_ALPHA else 1f
+        }
+        .drawWithCache {
+            val radius = CornerRadius(SEGMENT_RADIUS.toPx())
+            val half = SEGMENT_BORDER.toPx() / 2f
+            val well = Brush.verticalGradient(
+                listOf(Color.Black.copy(alpha = SEGMENT_WELL_TOP), Color.Black.copy(alpha = SEGMENT_WELL_BOTTOM))
+            )
+            val rim = Brush.linearGradient(listOf(rimStart, rimEnd), Offset.Zero, Offset(size.width, size.height))
+            val rimStroke = Stroke(width = SEGMENT_BORDER.toPx())
+            val rimSize = Size(size.width - half * 2f, size.height - half * 2f)
+            onDrawBehind {
+                drawRoundRect(well, cornerRadius = radius)
+                drawRoundRect(rim, Offset(half, half), rimSize, radius, style = rimStroke)
             }
-            .drawWithCache {
-                val radius = CornerRadius(SEGMENT_RADIUS.toPx())
-                val half = SEGMENT_BORDER.toPx() / 2f
-                val well = Brush.verticalGradient(
-                    listOf(Color.Black.copy(alpha = SEGMENT_WELL_TOP), Color.Black.copy(alpha = SEGMENT_WELL_BOTTOM))
-                )
-                val rim = Brush.linearGradient(listOf(rimStart, rimEnd), Offset.Zero, Offset(size.width, size.height))
-                val rimStroke = Stroke(width = SEGMENT_BORDER.toPx())
-                val rimSize = Size(size.width - half * 2f, size.height - half * 2f)
-                onDrawBehind {
-                    drawRoundRect(well, cornerRadius = radius)
-                    drawRoundRect(rim, Offset(half, half), rimSize, radius, style = rimStroke)
-                }
-            }
-            .heightIn(min = SEGMENT_MIN_HEIGHT)
-            .semantics { if (attention) stateDescription = "Perlu tindakan" }
-            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
-            .padding(horizontal = LagSpacing.md, vertical = LagSpacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(LagSpacing.md)
-    ) {
+        }
+        .heightIn(min = if (stacked) SEGMENT_NAV_MIN_HEIGHT else SEGMENT_MIN_HEIGHT)
+        .semantics { if (attention) stateDescription = "Perlu tindakan" }
+        .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
+    val led: @Composable () -> Unit = {
         Box(
             Modifier
                 .size(SEGMENT_LED)
@@ -291,27 +290,70 @@ internal fun SettingsSegmentTile(
                     drawCircle(accent, radius = r * SEGMENT_LED_CORE, center = center)
                 }
         )
-        Column(Modifier.weight(1f)) {
-            FitText(title, style = MaterialTheme.typography.titleMedium)
+    }
+    val pillModifier = Modifier
+        .border(SEGMENT_BORDER, status.warning.copy(alpha = SEGMENT_PILL_RIM), CircleShape)
+        .padding(horizontal = SEGMENT_PILL_H, vertical = SEGMENT_PILL_V)
+    if (stacked) {
+        // Ubin navigasi (grid 2 kolom): LED + penutup di baris atas, judul + ringkasan MEMBUNGKUS (tanpa ellipsis,
+        // tanpa mengecil) di bawahnya. Teks biasa (bukan FitText) supaya aman utk pengukuran intrinsik grid.
+        Column(
+            tileModifier.padding(LagSpacing.md),
+            verticalArrangement = Arrangement.spacedBy(LagSpacing.xs)
+        ) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                led()
+                if (attention && actionLabel != null) {
+                    Text(
+                        actionLabel,
+                        modifier = pillModifier,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = status.warning
+                    )
+                } else {
+                    MenuChevron(scheme.primary)
+                }
+            }
+            Text(title, style = MaterialTheme.typography.titleMedium)
             if (summary != null) {
-                FitText(
+                Text(
                     summary,
                     style = MaterialTheme.typography.bodySmall,
                     color = if (attention) status.warning else scheme.onSurfaceVariant
                 )
             }
         }
-        if (attention && actionLabel != null) {
-            FitText(
-                actionLabel,
-                modifier = Modifier
-                    .border(SEGMENT_BORDER, status.warning.copy(alpha = SEGMENT_PILL_RIM), CircleShape)
-                    .padding(horizontal = SEGMENT_PILL_H, vertical = SEGMENT_PILL_V),
-                style = MaterialTheme.typography.labelLarge,
-                color = status.warning
-            )
-        } else {
-            MenuChevron(scheme.primary)
+    } else {
+        Row(
+            tileModifier.padding(horizontal = LagSpacing.md, vertical = LagSpacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(LagSpacing.md)
+        ) {
+            led()
+            Column(Modifier.weight(1f)) {
+                FitText(title, style = MaterialTheme.typography.titleMedium)
+                if (summary != null) {
+                    FitText(
+                        summary,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (attention) status.warning else scheme.onSurfaceVariant
+                    )
+                }
+            }
+            if (attention && actionLabel != null) {
+                FitText(
+                    actionLabel,
+                    modifier = pillModifier,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = status.warning
+                )
+            } else {
+                MenuChevron(scheme.primary)
+            }
         }
     }
 }

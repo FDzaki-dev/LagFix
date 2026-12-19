@@ -1,5 +1,9 @@
 # Changelog
 
+## Batch 1.4.99
+- Tab Pengaturan dirapikan: hanya ubin Jadwal di atas; menu lainnya (Jaga jadwal tetap jalan, Tampilan, Rapikan saat HP dinyalakan, Info & diagnostik) kini ubin navigasi besar 2x2 di bawahnya dengan LED status dan pil aksi, sehingga tampilan lebih lega dan mudah diketuk. Tiap ubin tetap membuka sheet yang sama; isi sheet tidak berubah.
+- Berkas: `MenuSheet.kt` (`SettingsSegmentTile` +`stacked`), `MainActivity.kt` (`MoreSettingsCard`). Belum diuji CI/perangkat.
+
 ## Batch 1.4.98
 - Perbaikan detekt 1.4.97: objek geometri dekorasi sasis diganti nama (`RetroDecorGeometry` -> `RetroDecor`) agar sama dengan nama berkas (`MatchingDeclarationName`). Tidak ada perubahan perilaku/tampilan; sekrup Phosphor tetap seperti 1.4.97.
 - Berkas: `RetroDecor.kt`, `RetroDecorTest.kt`. Dasar: CI run 158 (kompilasi, 533 tes, lint, ArchUnit, SpotBugs hijau). Belum diuji CI.
