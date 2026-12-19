@@ -1,5 +1,10 @@
 # Changelog
 
+## Batch 1.4.94
+- Widget kini menyesuaikan isi dengan ukurannya: ramping (satu baris), sedang (judul, status + Otomatis/Manual, jadwal, ringkasan durasi terakhir dan jumlah OK/gagal/dilewati), lengkap (ditambah 3 riwayat terakhir). Widget ramping kini bisa ditarik lebih tinggi dan otomatis berganti ke tampilan yang lebih lengkap.
+- Perbaikan lint 1.4.93: tiga error di layout widget (bobot bersarang, ukuran teks < 11sp) dibereskan; temuan detekt typed `EngineProbe` ikut diperbaiki.
+- Berkas: `LagFixWidgetProvider.kt`, `EngineProbe.kt`, layout/strings/xml widget. Belum diuji CI/perangkat.
+
 ## Batch 1.4.93
 - Widget dirombak total menjadi tema Phosphor CRT yang ramai: bezel monitor bercahaya, layar cekung bervinyet, garis scan, siku HUD di empat sudut, penggaris skala, tiga LED (satu LED mengikuti status: hijau fosfor sukses, amber gagal/dilewati, terang saat berjalan, redup belum pernah), plakat "P31 · 60HZ", dan tombol mekanis yang tenggelam saat ditekan. Berlaku untuk widget kartu dan widget ramping. Ukuran mengikuti kepadatan layar (dp/sp, hiasan bitmap per-DPI) dan ukuran font (teks auto-ukuran tanpa dipotong).
 - Informasi widget kini sinkron dengan app: baris jadwal widget menampilkan "Otomatis mati" bila Jadwal otomatis dimatikan (dulu tetap "Tiap N menit"), dan widget langsung disegarkan setiap kali app ditinggalkan, jadi perubahan jadwal/interval langsung terlihat (dulu menunggu hasil fstrim atau 30 menit).

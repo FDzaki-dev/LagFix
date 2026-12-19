@@ -9,6 +9,7 @@ import android.content.Intent
 import android.os.Process
 import android.os.SystemClock
 import android.util.Log
+import android.util.SizeF
 import android.widget.RemoteViews
 import androidx.annotation.ColorRes
 import java.text.SimpleDateFormat
@@ -31,11 +32,8 @@ private const val WIDGET_TAG = "LagFixWidget"
  */
 open class LagFixWidgetProvider : AppWidgetProvider() {
 
-    /** v190: true = widget ramping sebaris ([LagFixSlimWidgetProvider]); false = kartu widget biasa. */
-    protected open val slim: Boolean get() = false
-
     override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
-        appWidgetIds.forEach { updateWidget(context, manager, it, running = false, slim = slim) }
+        appWidgetIds.forEach { updateWidget(context, manager, it, running = false) }
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -55,75 +53,19 @@ open class LagFixWidgetProvider : AppWidgetProvider() {
             }
             // v190: tombol kedua widget memakai penerima ini; keduanya ditampilkan "Sedang memproses…" bersama.
             val manager = AppWidgetManager.getInstance(context)
-            WIDGET_PROVIDERS.forEach { (provider, isSlim) ->
+            WIDGET_PROVIDERS.forEach { provider ->
                 manager.getAppWidgetIds(ComponentName(context, provider))
-                    .forEach { updateWidget(context, manager, it, running = trusted, slim = isSlim) }
+                    .forEach { updateWidget(context, manager, it, running = trusted) }
             }
         }
     }
 
-    private fun updateWidget(context: Context, manager: AppWidgetManager, id: Int, running: Boolean, slim: Boolean) {
-        val prefs = Prefs(context)
-        val parsed = prefs.log.firstOrNull()?.let(::parseLogLine)
-        val tone = widgetTone(running, prefs.lastRunMs, prefs.lastOk, parsed?.skipped == true)
-        val status = if (running) {
-            context.getString(R.string.widget_status_running)
-        } else {
-            friendlyStatus(context, prefs, parsed, slim)
-        }
-        val layout = if (slim) R.layout.widget_lagfix_slim else R.layout.widget_lagfix
-        val buttonText = if (slim) R.string.widget_button_run_slim else R.string.widget_button_run
-        val views = RemoteViews(context.packageName, layout).apply {
-            if (!slim) {
-                setTextViewText(R.id.widget_title, context.getString(R.string.app_name))
-                setTextViewText(R.id.widget_schedule, scheduleLine(context, prefs))
-            }
-            setTextViewText(R.id.widget_status, status)
-            // Batch 1.4.93: warna teks + LED mengikuti status (arti tetap ada di teks; LED hanya penguat).
-            setTextColor(R.id.widget_status, context.getColor(tone.textColor))
-            setInt(R.id.widget_led, "setColorFilter", context.getColor(tone.ledColor))
-            setTextViewText(R.id.widget_button, context.getString(buttonText))
-            setOnClickPendingIntent(R.id.widget_button, runNowPendingIntent(context))
-            setOnClickPendingIntent(R.id.widget_root, openAppPendingIntent(context))
-        }
+    // Batch 1.4.94: kedua penyedia (kartu & ramping) kini memakai RemoteViews PETA-UKURAN (API 31): launcher memilih
+    // tampilan menurut ukuran widget yg sedang dipajang (ramping / sedang / lengkap), jadi widget yg lebih besar
+    // SELALU menampilkan info lebih banyak (dulu kartu hanya menambah 1 baris dari widget ramping).
+    private fun updateWidget(context: Context, manager: AppWidgetManager, id: Int, running: Boolean) {
+        val views = WidgetRender.build(context, running, runNowPendingIntent(context), openAppPendingIntent(context))
         manager.updateAppWidget(id, views)
-    }
-
-    // Batch 1.4.93: baris jadwal widget kartu mengikuti keadaan app SAAT INI. Dulu selalu "Tiap N menit" walau
-    // toggle "Jadwal otomatis" MATI (info tak sinkron dgn app). Sumber tetap Prefs (enabled, intervalMinutes).
-    private fun scheduleLine(context: Context, prefs: Prefs): String =
-        if (prefs.enabled) {
-            context.getString(R.string.widget_interval_line, formatInterval(prefs.intervalMinutes))
-        } else {
-            context.getString(R.string.widget_schedule_off)
-        }
-
-    // v23: sumber data TETAP Prefs.lastRunMs/lastOk/log yg sudah ada (0 perubahan skema
-    // penyimpanan) — cuma cara TAMPILKANNYA di widget yg dibikin ramah. Deteksi "dilewati" pakai
-    // teknik yg SAMA persis dgn yg sudah dipakai MainActivity.kt baris ~276 (cek prefix log),
-    // konsisten dgn konvensi existing, bukan bikin cara baru.
-    // v45: baris status menyisipkan `(Otomatis)`/`(Manual)` dari `ParsedLog.trigger` (dibuat `internal`) HANYA kalau
-    // baris log itu punya token trigger (baris lama pra-v38 -> tanpa embel-embel).
-    // Batch 1.4.93: baris interval (v45) pindah ke `scheduleLine` (TextView sendiri) -> status = SATU baris teks di
-    // kartu maupun ramping. [slim]: tanpa `(Otomatis)/(Manual)` (v190).
-    private fun friendlyStatus(context: Context, prefs: Prefs, parsed: ParsedLog?, slim: Boolean): String {
-        if (prefs.lastRunMs == 0L) return context.getString(R.string.widget_status_never)
-        // v77: 12 jam (AM/PM); hari/bulan/jam tanpa nol di depan agar baris status tak makin lebar
-        val stamp = SimpleDateFormat("d/M h:mm a", Locale.US).format(Date(prefs.lastRunMs))
-        val trigger = if (slim) null else parsed?.trigger?.takeIf { it.isNotEmpty() }
-        return when {
-            parsed?.skipped == true -> context.getString(R.string.widget_status_not_ready, stamp)
-            prefs.lastOk -> if (trigger != null) {
-                context.getString(R.string.widget_status_ok_trigger, stamp, trigger)
-            } else {
-                context.getString(R.string.widget_status_ok, stamp)
-            }
-            else -> if (trigger != null) {
-                context.getString(R.string.widget_status_fail_trigger, stamp, trigger)
-            } else {
-                context.getString(R.string.widget_status_fail, stamp)
-            }
-        }
     }
 
     private fun runNowPendingIntent(context: Context): PendingIntent {
@@ -156,7 +98,7 @@ open class LagFixWidgetProvider : AppWidgetProvider() {
          */
         internal fun pushUpdate(app: Context) {
             val manager = AppWidgetManager.getInstance(app)
-            WIDGET_PROVIDERS.forEach { (provider, _) ->
+            WIDGET_PROVIDERS.forEach { provider ->
                 val ids = manager.getAppWidgetIds(ComponentName(app, provider))
                 if (ids.isNotEmpty()) {
                     app.sendBroadcast(
@@ -175,9 +117,7 @@ open class LagFixWidgetProvider : AppWidgetProvider() {
  * (`Bersih ✓ · d/M h:mm a`), tombol "Jalankan". Status & sumber data = widget biasa (`Prefs`), hanya tampilannya
  * yang diringkas. Tombol memicu [LagFixWidgetProvider.ACTION_RUN_NOW] pada penerima widget biasa (jalur sama).
  */
-class LagFixSlimWidgetProvider : LagFixWidgetProvider() {
-    override val slim: Boolean get() = true
-}
+class LagFixSlimWidgetProvider : LagFixWidgetProvider()
 
 /** Batch 1.4.76: sah hanya bila extra nonce ada dan sama persis dengan nonce tersimpan (null = tolak). */
 internal fun isRunNowAuthorized(extra: String?, expected: String): Boolean = extra != null && extra == expected
@@ -198,8 +138,126 @@ private fun widgetTone(running: Boolean, lastRunMs: Long, lastOk: Boolean, skipp
     else -> WidgetTone.OK
 }
 
-// Penyedia widget terpasang + penanda ramping (pasangan kelas -> slim).
-private val WIDGET_PROVIDERS: List<Pair<Class<out LagFixWidgetProvider>, Boolean>> = listOf(
-    LagFixWidgetProvider::class.java to false,
-    LagFixSlimWidgetProvider::class.java to true
+// Penyedia widget terpasang (kartu + ramping).
+private val WIDGET_PROVIDERS: List<Class<out LagFixWidgetProvider>> = listOf(
+    LagFixWidgetProvider::class.java,
+    LagFixSlimWidgetProvider::class.java
 )
+
+// Batch 1.4.94: ambang ukuran (dp) peta-ukuran RemoteViews. Launcher memilih tampilan terbesar yg MUAT; kunci =
+// ukuran minimum tampilan itu (tinggi: ramping 40, sedang 110, lengkap 200 supaya isi lengkap tak terpotong).
+private const val SLIM_W = 110f
+private const val SLIM_H = 40f
+private const val CARD_W = 180f
+private const val CARD_H = 110f
+private const val FULL_H = 200f
+private val widgetDurationRegex = Regex("""^(\d+)ms""")
+
+/** Batch 1.4.94: perakit tampilan widget (data murni dari `Prefs`; tanpa logika Shizuku/IO baru). */
+private object WidgetRender {
+    fun build(context: Context, running: Boolean, runPi: PendingIntent, openPi: PendingIntent): RemoteViews {
+        val prefs = Prefs(context)
+        val logs = prefs.log.mapNotNull(::parseLogLine)
+        val latest = prefs.log.firstOrNull()?.let(::parseLogLine)
+        val tone = widgetTone(running, prefs.lastRunMs, prefs.lastOk, latest?.skipped == true)
+        fun make(layout: Int, slim: Boolean): RemoteViews = RemoteViews(context.packageName, layout).apply {
+            val status = if (running) {
+                context.getString(R.string.widget_status_running)
+            } else {
+                friendlyStatus(context, prefs, latest, slim)
+            }
+            setTextViewText(R.id.widget_status, status)
+            setTextColor(R.id.widget_status, context.getColor(tone.textColor))
+            setInt(R.id.widget_led, "setColorFilter", context.getColor(tone.ledColor))
+            val label = if (slim) R.string.widget_button_run_slim else R.string.widget_button_run
+            setTextViewText(R.id.widget_button, context.getString(label))
+            setOnClickPendingIntent(R.id.widget_button, runPi)
+            setOnClickPendingIntent(R.id.widget_root, openPi)
+            if (!slim) {
+                setTextViewText(R.id.widget_title, context.getString(R.string.app_name))
+                setTextViewText(R.id.widget_schedule, scheduleLine(context, prefs))
+                setTextViewText(R.id.widget_stats, statsLine(context, logs))
+            }
+        }
+        val full = make(R.layout.widget_lagfix_full, slim = false).also { bindHistory(context, it, logs) }
+        return RemoteViews(
+            mapOf(
+                SizeF(SLIM_W, SLIM_H) to make(R.layout.widget_lagfix_slim, slim = true),
+                SizeF(CARD_W, CARD_H) to make(R.layout.widget_lagfix, slim = false),
+                SizeF(CARD_W, FULL_H) to full
+            )
+        )
+    }
+
+    private fun bindHistory(context: Context, views: RemoteViews, logs: List<ParsedLog>) {
+        val rows = intArrayOf(R.id.widget_hist1, R.id.widget_hist2, R.id.widget_hist3)
+        rows.forEachIndexed { i, rowId ->
+            val entry = logs.getOrNull(i)
+            val text = when {
+                entry != null -> historyLine(entry)
+                i == 0 -> context.getString(R.string.widget_hist_empty)
+                else -> ""
+            }
+            views.setTextViewText(rowId, text)
+            val warn = entry != null && !entry.ok
+            val color = if (warn) R.color.widget_crt_amber else R.color.widget_crt_ink_secondary_text
+            views.setTextColor(rowId, context.getColor(color))
+        }
+    }
+
+    // Batch 1.4.93: baris jadwal mengikuti keadaan app SAAT INI (toggle Jadwal otomatis MATI -> "Otomatis mati").
+    private fun scheduleLine(context: Context, prefs: Prefs): String {
+        val value = if (prefs.enabled) {
+            context.getString(R.string.widget_interval_line, formatInterval(prefs.intervalMinutes))
+        } else {
+            context.getString(R.string.widget_schedule_off)
+        }
+        return context.getString(R.string.widget_crt_sched_label) + " · " + value
+    }
+
+    // Ringkasan dari log tersimpan (<= 30 baris): durasi run terakhir + hitung OK / gagal / dilewati.
+    private fun statsLine(context: Context, logs: List<ParsedLog>): String {
+        if (logs.isEmpty()) return context.getString(R.string.widget_hist_empty)
+        val parts = mutableListOf<String>()
+        logs.first().durationMs()?.let { parts += context.getString(R.string.widget_stat_last) + " $it ms" }
+        parts += "${logs.count { it.ok }} " + context.getString(R.string.widget_stat_ok)
+        val fail = logs.count { !it.ok && !it.skipped }
+        val skip = logs.count { !it.ok && it.skipped }
+        if (fail > 0) parts += "$fail " + context.getString(R.string.widget_stat_fail)
+        if (skip > 0) parts += "$skip " + context.getString(R.string.widget_stat_skip)
+        return parts.joinToString(" · ")
+    }
+
+    private fun historyLine(p: ParsedLog): String {
+        val mark = when {
+            p.ok -> "✓"
+            p.skipped -> "↷"
+            else -> "✗"
+        }
+        val dur = p.durationMs()?.let { "$it ms" }.orEmpty()
+        return listOf("$mark ${p.stamp}", p.trigger, dur).filter { it.isNotEmpty() }.joinToString(" · ")
+    }
+
+    private fun ParsedLog.durationMs(): String? = widgetDurationRegex.find(rest)?.groupValues?.get(1)
+
+    // v23/v45: sumber TETAP Prefs.lastRunMs/lastOk/log; "dilewati" lewat `ParsedLog.skipped`; `(Otomatis)/(Manual)`
+    // hanya bila baris log punya token trigger. [slim]: tanpa trigger (v190).
+    private fun friendlyStatus(context: Context, prefs: Prefs, parsed: ParsedLog?, slim: Boolean): String {
+        if (prefs.lastRunMs == 0L) return context.getString(R.string.widget_status_never)
+        val stamp = SimpleDateFormat("d/M h:mm a", Locale.US).format(Date(prefs.lastRunMs))
+        val trigger = if (slim) null else parsed?.trigger?.takeIf { it.isNotEmpty() }
+        return when {
+            parsed?.skipped == true -> context.getString(R.string.widget_status_not_ready, stamp)
+            prefs.lastOk -> if (trigger != null) {
+                context.getString(R.string.widget_status_ok_trigger, stamp, trigger)
+            } else {
+                context.getString(R.string.widget_status_ok, stamp)
+            }
+            else -> if (trigger != null) {
+                context.getString(R.string.widget_status_fail_trigger, stamp, trigger)
+            } else {
+                context.getString(R.string.widget_status_fail, stamp)
+            }
+        }
+    }
+}

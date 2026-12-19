@@ -1,9 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Batch 1.4.93: widget kartu = monitor Phosphor CRT. Lapisan: bezel+layar (widget_card_bg) > isi > scanline > siku HUD.
-     Hiasan (LED, penggaris, plakat P31, siku, scanline) semua importantForAccessibility=no; ARTI status ada di teks.
-     DPI/fontScale: semua ukuran dp/sp, tinggi wrap_content/weight, teks status & jadwal auto-ukuran (tanpa ellipsis),
-     bitmap hiasan per-kepadatan (drawable-*dpi). ID widget_root/title/status/button & struktur klik TIDAK berubah;
-     baru: widget_led, widget_schedule. android:text = nilai awal pratinjau pemilih widget. -->
+<!-- Batch 1.4.94: widget kartu SEDANG (tinggi 110-199 dp; ukuran dipilih launcher lewat RemoteViews peta-ukuran di LagFixWidgetProvider). Lint: tanpa bobot bersarang (tampilan status = RelativeLayout), tanpa textSize < 11sp. Id: widget_root/led/title/status/schedule/stats/button. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
@@ -80,7 +76,7 @@
                 android:paddingBottom="1dp"
                 android:text="@string/widget_crt_tag"
                 android:textColor="@color/widget_crt_ink_primary"
-                android:textSize="9sp" />
+                android:textSize="11sp" />
         </LinearLayout>
 
         <FrameLayout
@@ -90,22 +86,21 @@
             android:background="@drawable/widget_crt_ticks"
             android:importantForAccessibility="no" />
 
-        <LinearLayout
+        <RelativeLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_marginTop="3dp"
-            android:layout_weight="1"
+            android:layout_marginTop="3dp" android:layout_weight="1"
             android:background="@drawable/widget_crt_display"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
             android:paddingStart="8dp"
             android:paddingTop="3dp"
             android:paddingEnd="8dp"
             android:paddingBottom="3dp">
 
             <TextView
+                android:id="@+id/widget_prompt"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_centerVertical="true"
                 android:layout_marginEnd="6dp"
                 android:fontFamily="monospace"
                 android:importantForAccessibility="no"
@@ -116,9 +111,10 @@
 
             <TextView
                 android:id="@+id/widget_status"
-                android:layout_width="0dp"
+                android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:layout_weight="1"
+                android:layout_centerVertical="true"
+                android:layout_toEndOf="@id/widget_prompt"
                 android:autoSizeMaxTextSize="13sp"
                 android:autoSizeMinTextSize="9sp"
                 android:autoSizeStepGranularity="1sp"
@@ -132,7 +128,7 @@
             android:shadowDx="0"
             android:shadowDy="0"
             android:shadowRadius="@dimen/widget_crt_glow" />
-        </LinearLayout>
+        </RelativeLayout>
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -148,28 +144,29 @@
                 android:orientation="vertical">
 
                 <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="monospace"
-                    android:importantForAccessibility="no"
-                    android:letterSpacing="0.12"
-                    android:maxLines="1"
-                    android:text="@string/widget_crt_sched_label"
-                    android:textColor="@color/widget_crt_ink_secondary"
-                    android:textSize="8sp" />
-
-                <TextView
-                    android:id="@+id/widget_schedule"
+                android:id="@+id/widget_schedule"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="0dp"
                     android:autoSizeMaxTextSize="11sp"
                     android:autoSizeMinTextSize="8sp"
                     android:autoSizeStepGranularity="1sp"
                     android:autoSizeTextType="uniform"
                     android:fontFamily="monospace"
                     android:maxLines="1"
-                    android:text="@string/widget_schedule_off"
                     android:textColor="@color/widget_crt_ink_secondary_text" />
+                <TextView
+                android:id="@+id/widget_stats"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="0dp"
+                    android:autoSizeMaxTextSize="11sp"
+                    android:autoSizeMinTextSize="8sp"
+                    android:autoSizeStepGranularity="1sp"
+                    android:autoSizeTextType="uniform"
+                    android:fontFamily="monospace"
+                    android:maxLines="1"
+                    android:textColor="@color/widget_crt_ink_primary" />
             </LinearLayout>
 
             <Button
@@ -177,19 +174,19 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
-        android:background="@drawable/widget_button_bg"
-        android:fontFamily="sans-serif-medium"
-        android:minWidth="0dp"
-        android:minHeight="0dp"
-        android:stateListAnimator="@null"
-        android:textAllCaps="false"
-        android:textColor="@color/widget_crt_on_primary"
+                android:background="@drawable/widget_button_bg"
+                android:fontFamily="sans-serif-medium"
                 android:maxLines="1"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
                 android:paddingStart="12dp"
                 android:paddingTop="5dp"
                 android:paddingEnd="15dp"
                 android:paddingBottom="8dp"
+                android:stateListAnimator="@null"
                 android:text="@string/widget_button_run"
+                android:textAllCaps="false"
+                android:textColor="@color/widget_crt_on_primary"
                 android:textSize="13sp" />
         </LinearLayout>
     </LinearLayout>

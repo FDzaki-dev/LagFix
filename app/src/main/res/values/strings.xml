@@ -10,6 +10,12 @@
     <!-- Batch 1.4.93: teks widget Phosphor CRT. Tanpa argumen format. `widget_schedule_off` = jadwal otomatis MATI
          (dulu widget tetap menulis "Tiap N menit" walau jadwal mati). Lainnya hiasan (a11y: tak dibaca). -->
     <string name="widget_schedule_off">Otomatis mati</string>
+    <string name="widget_stat_last">Terakhir</string>
+    <string name="widget_stat_ok">OK</string>
+    <string name="widget_stat_fail">gagal</string>
+    <string name="widget_stat_skip">lewat</string>
+    <string name="widget_hist_title">RIWAYAT TERAKHIR</string>
+    <string name="widget_hist_empty">Belum ada riwayat</string>
     <string name="widget_crt_prompt">&gt;</string>
     <string name="widget_crt_tag">P31 · 60HZ</string>
     <string name="widget_crt_sched_label">JADWAL</string>

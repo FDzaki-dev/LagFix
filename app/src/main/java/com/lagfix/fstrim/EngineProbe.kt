@@ -71,7 +71,7 @@ internal fun runEngineProbe(ctx: Context): List<ProbeResult> = ProbeKey.entries.
             val text = if (it is IllegalStateException) {
                 it.message.orEmpty()
             } else {
-                "${it.javaClass.simpleName}: ${it.message}"
+                "${it.javaClass.simpleName}: ${it.message.orEmpty()}"
             }
             ProbeResult(key, false, text.take(MAX_DETAIL))
         }
