@@ -80,11 +80,17 @@ jobs:
       # v151: setup-gradle v4 = Node.js 20 (anotasi "Node.js 20 actions are deprecated"); v5 = Node 24, tanpa syarat lisensi
       # baru (v6 mewajibkan menerima Terms of Use komponen caching). `continue-on-error`: gagal di sini -> laporan tetap
       # terbentuk dan memuat `NOT VERIFIED` + kutipan log. Cache Gradle per jalur (kunci setup-gradle memuat nilai matriks).
+      #
+      # Batch 1.4.85 (eksperimen): simpan-cache (langkah "Post Set up Gradle", ~1 GB per jalur) ada DI DALAM waktu job, jadi job `laporan`
+      # menunggunya. Cache kini ditulis HANYA pada run manual atau run ber-nomor berakhiran 0 (penyegaran berkala); run lain hanya MEMBACA
+      # (restore-keys tetap memulihkan entri terbaru). Akibat bila usang (mis. versi dependensi naik): dependensi baru diunduh ulang = lebih
+      # lambat, bukan gagal; tidak memengaruhi hasil validasi (semua invocation tetap `--no-build-cache`).
       - name: Set up Gradle 9.6.0
         continue-on-error: true
         uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: "9.6.0"
+          cache-read-only: ${{ github.event_name != 'workflow_dispatch' && !endsWith(format('{0}', github.run_number), '0') }}
 
       # 1. Data mentah lingkungan (dibaca perakit laporan). Hanya jalur `test` (cukup satu salinan; runner sama). Tak pernah gagal.
       - name: Catat lingkungan runner
@@ -195,6 +201,24 @@ jobs:
           cat dur-*.txt >> gradle-env.txt 2>/dev/null || true
           echo "--- gradle-exit.txt ---"; cat gradle-exit.txt
           echo "--- gradle-env.txt ---"; cat gradle-env.txt 2>/dev/null || true
+          exit 0
+
+      # Batch 1.4.85 (eksperimen): lini masa MENTAH run ini dari API GitHub (antre = created_at -> started_at per job; durasi per langkah
+      # termasuk setup & "Post ..." simpan-cache) -> baris `LINIMASA` di bagian LINGKUNGAN laporan. Data mentah tanpa tafsiran; gagal
+      # = dilewati (non-blocking). Langkah job `laporan` ini sendiri belum selesai saat dibaca (hanya yang sudah berakhir ikut).
+      - name: Catat lini masa run (mentah)
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          gh api --paginate "repos/$GH_REPO/actions/runs/$RUN_ID/jobs" --jq '
+            def t: fromdateiso8601;
+            .jobs[] | "LINIMASA job=\(.name) antre_dtk=\((.started_at | t) - (.created_at | t)) mulai=\(.started_at)",
+              (.steps[] | select(.started_at != null and .completed_at != null) | "LINIMASA   langkah=\(.name) dtk=\((.completed_at | t) - (.started_at | t))")
+          ' >> gradle-env.txt
           exit 0
 
       # 4. Rakit SATU laporan lengkap. Status tiap alat HANYA dari berkas laporan yang benar-benar ada.
