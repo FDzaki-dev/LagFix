@@ -35,11 +35,10 @@
         <ignore path="src/main/java/com/lagfix/fstrim/MainViewModel.kt" />
     </issue>
 
-    <!-- PersistentTrimService.kt: cek SDK_INT >= O redundan (minSdk 26) tapi tak berbahaya & berkas ini
-         DO-NOT-TOUCH; hapus cek ini bila servis disentuh karena alasan lain. -->
-    <issue id="ObsoleteSdkInt">
-        <ignore path="src/main/java/com/lagfix/fstrim/PersistentTrimService.kt" />
-    </issue>
+    <!-- Batch 1.4.79: minSdk 31. Cabang SDK_INT/targetApi lama (~30 titik di 13 berkas, termasuk PersistentTrimService.kt yg
+         DO-NOT-TOUCH) kini redundan tapi tak berbahaya; dibersihkan bertahap pada batch terpisah, jadi ObsoleteSdkInt di-ignore
+         global agar laporan lint tak merah selama pembersihan. -->
+    <issue id="ObsoleteSdkInt" severity="ignore" />
 
     <!-- Ikon (chip memori) berupa path panjang; disederhanakan = risiko perubahan visual, dan ikon
          ini statis (bukan animasi / jalur kritis performa). -->

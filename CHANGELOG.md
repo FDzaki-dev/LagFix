@@ -1,5 +1,9 @@
 # Changelog
 
+## Batch 1.4.79
+- Syarat minimum Android dinaikkan ke 12 (API 31): `minSdk` 26 -> 31. Perangkat Android 8-11 tidak bisa memasang pembaruan ini. Tema splash Android 12 digabung ke tema utama (folder `values-v31` dihapus); lint `ObsoleteSdkInt` diabaikan global selama cabang versi lama dibersihkan bertahap. Kode Kotlin tidak diubah.
+- Berkas: `app/build.gradle.kts`, `app/lint.xml`, `res/values/themes.xml` (+ hapus `res/values-v31/themes.xml`). Dasar: CI run 139 hijau penuh (519 tes). Belum diuji CI/perangkat; sandbox tanpa kompilator.
+
 ## Batch 1.4.78
 - Pengaman R8 rilis: aturan keep untuk `MainViewModel` (dibuat lewat refleksi oleh `viewModels()`), agar APK rilis tak crash saat dibuka karena konstruktornya terbuang. Kode aplikasi tidak diubah.
 - Berkas: `app/proguard-rules.pro`. Dasar: CI run 138 hijau penuh (519 tes). Belum diuji `assembleRelease`/perangkat; sandbox tanpa kompilator.

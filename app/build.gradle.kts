@@ -21,7 +21,8 @@ android {
 
     defaultConfig {
         applicationId = "com.lagfix.fstrim"
-        minSdk = 26
+        // Batch 1.4.79: minSdk 26 -> 31 (kebijakan Android 12+ / API 31+); cabang SDK_INT lama jadi kode mati tak berbahaya.
+        minSdk = 31
         targetSdk = 37
         // CI (GitHub Actions) selalu menyetel GITHUB_RUN_NUMBER otomatis; tag rilis = build-<run_number>.
         // Dipakai agar versionCode APK terpasang match dengan run_number rilis -> compare update before/after riil.
