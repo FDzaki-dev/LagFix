@@ -38,7 +38,8 @@ name: Android CI Artifact for Claude
 # Tidak ada pilar yang dibuang/dilonggarkan: perintah, bendera (`--no-build-cache`, `--warning-mode all`, `-Plagfix.*`,
 # `--no-configuration-cache`), skrip perakit laporan, nama artifact akhir, retensi, dan aturan NOT VERIFIED TIDAK berubah.
 # Bagian yang hilang/gagal diunggah -> berkas laporannya absen -> skrip menulis NOT VERIFIED (bukan "bersih").
-# Bagian-bagian antara = artifact `lf-part-<group>` (retensi 1 hari); hanya `LagFix_laporan-untuk-claude_run<N>` yang dikirim ke Claude.
+# Bagian-bagian antara = artifact `lf-part-<group>` (retensi 1 hari; Batch 1.4.84: dihapus otomatis di langkah akhir job `laporan`);
+# hanya `LagFix_laporan-untuk-claude_run<N>` yang tersisa dan dikirim ke Claude.
 # Durasi mentah tiap invocation dicatat sbg baris `DURASI_DETIK` di bagian LINGKUNGAN laporan (dasar ukur tuning berikutnya).
 #
 
@@ -169,6 +170,10 @@ jobs:
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    # Batch 1.4.84: `actions: write` HANYA utk menghapus artifact perantara `lf-part-*` di langkah terakhir.
+    permissions:
+      contents: read
+      actions: write
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -213,3 +218,20 @@ jobs:
           path: laporan-untuk-claude.txt
           retention-days: 7
           if-no-files-found: warn
+
+      # Batch 1.4.84 (keluhan user: "kenapa muncul banyak artifact asing"): bagian `lf-part-*` hanyalah serah-terima antar runner
+      # (runner paralel tak berbagi disk; artifact = satu-satunya jalur). Setelah laporan final terunggah, bagian itu dihapus
+      # lewat API sehingga daftar Artifacts run ini hanya berisi `LagFix_laporan-untuk-claude_run<N>`. Hanya nama berawalan
+      # `lf-part-` yang dihapus (laporan final TIDAK mungkin cocok). Non-blocking: gagal hapus = bagian kedaluwarsa sendiri 1 hari.
+      - name: Hapus artifact perantara
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          gh api --paginate "repos/$GH_REPO/actions/runs/$RUN_ID/artifacts" --jq '.artifacts[] | select(.name | startswith("lf-part-")) | .id' | while read -r id; do
+            gh api -X DELETE "repos/$GH_REPO/actions/artifacts/$id" >/dev/null && echo "dihapus artifact perantara id=$id" || echo "gagal hapus id=$id"
+          done
+          exit 0

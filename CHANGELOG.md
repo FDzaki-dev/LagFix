@@ -1,5 +1,9 @@
 # Changelog
 
+## Batch 1.4.84
+- Daftar Artifacts di GitHub Actions dirapikan: berkas perantara hasil tiga jalur paralel (`lf-part-*`) kini dihapus otomatis setelah laporan final terunggah, sehingga yang tersisa hanya `LagFix_laporan-untuk-claude_run<N>`. Isi pemeriksaan dan laporan tidak berubah.
+- Berkas: `.github/workflows/android-artifact.yml`. Tidak ada perubahan aplikasi. Belum diuji di GitHub nyata (run berikutnya).
+
 ## Batch 1.4.83
 - Percepatan alur pemeriksaan otomatis di GitHub Actions: lint, detekt, SpotBugs, ArchUnit, tes unit, dan build APK debug kini berjalan paralel dalam tiga jalur (sebelumnya berurutan dalam satu job), lalu laporan dirakit dari ketiganya. Isi pemeriksaan, bendera Gradle, format laporan, dan nama berkas laporan tidak berubah; bagian yang tidak terbentuk tetap tercatat NOT VERIFIED. Durasi tiap tahap kini ikut dicatat mentah di laporan.
 - Berkas: `.github/workflows/android-artifact.yml`. Tidak ada perubahan aplikasi. Belum diuji di GitHub nyata (run berikutnya); sandbox hanya `actionlint` + simulasi perakitan laporan.
