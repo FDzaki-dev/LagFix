@@ -211,7 +211,9 @@ internal fun LagTabPager(
         state = state,
         modifier = modifier.graphicsLayer { this.alpha = alpha() },
         beyondViewportPageCount = 1,
-        userScrollEnabled = swipeEnabled()
+        userScrollEnabled = swipeEnabled(),
+        // Batch 1.4.100: tanpa efek tarik-regang (stretch overscroll Android 12+) di tepi; halaman/teks tak melar.
+        overscrollEffect = null
     ) { tab ->
         FitPage(Modifier.fillMaxSize().padding(LagSpacing.lg)) { content(tab) }
     }

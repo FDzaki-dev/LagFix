@@ -3,13 +3,13 @@
 
 # PROJECT_STATE — snapshot kondisi TERKINI (bukan changelog/arsip; riwayat: CHANGELOG.md dan docs/archive/)
 
-## [RESUME POINT] Batch 1.4.99
-- FITUR/BUG: refactor tab Pengaturan (perintah user + tangkapan layar `368520.jpg`): tab hanya memuat ubin JADWAL (toggle, chip jarak, "Atur jarak sendiri" = tak berubah); empat menu lain (Jaga jadwal tetap jalan, Tampilan, Rapikan saat HP dinyalakan, Info & diagnostik) jadi UBIN NAVIGASI 2x2 di bawahnya (kartu `MoreSettingsCard`, `MainActivity.kt`). `SettingsSegmentTile` (`MenuSheet.kt`) +param `stacked`: LED + pil/panah di baris atas, judul + ringkasan MEMBUNGKUS (`Text`, tanpa ellipsis/mengecil), tinggi min 112 dp; baris grid `height(IntrinsicSize.Min)` + `fillMaxHeight()` agar tinggi ubin sepasang sama; mode `stacked = false` (baris) TETAP utk Riwayat. Tiap ubin tetap membuka sheet-nya (`ModalBottomSheet` = pengecualian kontrol cepat kebijakan); isi sheet tak berubah.
-- BUKTI: tangkapan layar user (tab Pengaturan): kartu 2 berisi 4 tile baris padat; sekrup sasis (1.4.97) + tile segmen (1.4.68) tampil benar di perangkat (kepala bulat, tak menabrak lampu/celah). CI run 158 (1.4.97): hanya detekt `MatchingDeclarationName` (diperbaiki 1.4.98); hasil CI 1.4.98 BELUM dikirim.
-- STATUS 1.4.99: NOT VERIFIED: kompilasi/detekt/lint/tes + tampilan grid di perangkat (fontScale besar: judul 3 baris; tinggi total tab Pengaturan masih muat tanpa `FitPage` mengecil?). CI 1.4.98 juga belum terverifikasi: bila 1.4.99 gagal, cek asal galat.
-- LANGKAH BERIKUTNYA: (a) DAILY UPDATE `LagFix_v1.4.99.zip`; (b) CI hijau penuh; (c) tangkapan layar tab Pengaturan baru (+ fontScale besar); (d) bila user mau, tujuan ubin dijadikan layar penuh per segmen (kebijakan: `dedicated_full_screen_dest`) — butuh tujuan + BackHandler baru (belum dikerjakan); (e) lanjut Phosphor FASE 3b (garis sikat + grid kalibrasi) setelah CI hijau.
-- MUNDUR: `LagFix_v1.4.98.zip` (tile baris di kartu "Pengaturan lain").
-- [RESUME POINT] tab Pengaturan: Jadwal + grid ubin navigasi 2x2 dibuat -> menunggu CI + tangkapan layar -> (opsional layar penuh per segmen) / FASE 3b
+## [RESUME POINT] Batch 1.4.100
+- FITUR/BUG: laporan user "efek teks seperti ketarik tiap geser halaman". HIPOTESIS (belum ada rekaman/tangkapan layar efeknya): efek tarik-regang (stretch overscroll Android 12+) bawaan `HorizontalPager` meregangkan seluruh halaman termasuk teks saat digeser melewati tepi. Perbaikan: `overscrollEffect = null` pada kedua pager: `LagTabPager` (`TabChrome.kt`, halaman tab) dan pager sheet menu (`MenuSheet.kt`). Tak ada perubahan lain; indikator navbar yang sengaja melar (`indicatorStretch`, "efek melar contoh video") TETAP.
+- BUKTI: kode: tak ada `overscroll` di berkas mana pun (efek bawaan aktif); `FitPage` hanya skala seragam (`scaleX == scaleY`), label navbar tak diskala; dokumentasi `HorizontalPager` memuat parameter `overscrollEffect: OverscrollEffect?`.
+- STATUS 1.4.100: NOT VERIFIED: kompilasi/lint/tes (tunggu CI; sandbox tanpa kompilator) dan apakah efek yang dimaksud user memang stretch overscroll. CI 1.4.98 dan 1.4.99 juga belum dilaporkan.
+- LANGKAH BERIKUTNYA: (a) DAILY UPDATE `LagFix_v1.4.100.zip`; (b) user cek geser di tepi (Utama ke kanan, Izin ke kiri) + geser antartab biasa; bila teks MASIH tampak melar: kirim video/tangkapan layar + sebut halaman/tab dan arah geser (kandidat berikut: skala `FitPage` saat geser, lapisan alpha `TabFade`); (c) CI hijau penuh; (d) lanjut Phosphor FASE 3b (garis sikat + grid kalibrasi) / layar penuh per segmen Pengaturan bila diminta.
+- MUNDUR: `LagFix_v1.4.99.zip`.
+- [RESUME POINT] stretch overscroll pager dimatikan (hipotesis), menunggu CI + uji geser di perangkat -> FASE 3b
 
 
 ## Risiko terbuka
@@ -102,6 +102,7 @@
 - ATURAN BATCH TETAP (perintah user 18 Nov 2026: "dilarang keras mengekspor file berisi docs only. Wajib ada perbaikan nyata yang diselingi debugging, jika dirasa belum sempurna!!"; BERLAKU SELAMANYA, JANGAN dihapus/diringkas saat RESUME POINT diganti): (1) DILARANG KERAS mengekspor berkas/ZIP yang hanya berisi docs (`PROJECT_STATE.md`, `CHANGELOG.md`, `README.md`, `PENDING_*`, `docs/**`); v137 & v139 (docs-only) = riwayat, TIDAK BOLEH diulang. (2) Tiap ZIP keluaran WAJIB memuat >= 1 perubahan source/tes NYATA di `app/src/**` hasil perbaikan yang DISELINGI debugging (baca bukti mentah -> temukan akar -> perbaiki -> tambah pencatatan mentah yg membuktikan/membantah di perangkat), selama dirasa belum sempurna. (3) Tak ada bukti baru -> tetap audit kode (debugging statis) & perbaiki cacat nyata yg ditemukan; JANGAN mengarang bukti. (4) GERBANG sebelum mengemas: `diff` vs ZIP basis WAJIB menunjukkan >= 1 berkas di `app/src/**`; 0 berkas -> BATAL kemas, kerjakan perbaikan nyata dulu. (5) Tetap tunduk P0 (stabilitas, zero-regression, DO-NOT-TOUCH, aturan detekt/lint): "perbaikan nyata" BUKAN izin menyentuh DO-NOT-TOUCH tanpa perintah user.
 
 ## Arsip
+- `docs/archive/PROJECT_STATE_batch-1.4.99.md`: RESUME POINT Batch 1.4.99 lengkap (byte-identik; tab Pengaturan = Jadwal + grid ubin navigasi 2x2).
 - `docs/archive/PROJECT_STATE_batch-1.4.98.md`: RESUME POINT Batch 1.4.98 lengkap (byte-identik; ganti nama objek RetroDecor utk detekt).
 - `docs/archive/PROJECT_STATE_batch-1.4.97.md`: RESUME POINT Batch 1.4.97 lengkap (byte-identik; Phosphor fase 3a sekrup sasis; CI run 158 hanya gagal detekt 1x).
 - `docs/archive/PROJECT_STATE_batch-1.4.96.md`: RESUME POINT Batch 1.4.96 lengkap (byte-identik; Phosphor fase 2 profil layar tersimpan + pemilih + hero; CI run 157 hijau).

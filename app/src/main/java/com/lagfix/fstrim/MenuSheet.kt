@@ -622,7 +622,12 @@ internal fun MenuSheet(title: String, onDismiss: () -> Unit, pages: List<MenuPag
                     .height(1.dp)
                     .background(MaterialTheme.colorScheme.outlineVariant)
             )
-            HorizontalPager(state = pager, modifier = Modifier.weight(1f).fillMaxWidth()) { index ->
+            // Batch 1.4.100: `overscrollEffect = null` = tanpa efek tarik-regang (stretch) di halaman pertama/terakhir.
+            HorizontalPager(
+                state = pager,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                overscrollEffect = null
+            ) { index ->
                 FitPage(
                     Modifier
                         .fillMaxSize()

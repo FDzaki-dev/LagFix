@@ -1,5 +1,9 @@
 # Changelog
 
+## Batch 1.4.100
+- Geser halaman: efek tarik-regang (stretch overscroll) di tepi pager dimatikan pada halaman tab dan sheet menu, supaya teks/halaman tidak tampak melar saat digeser. Indikator navbar yang melar tetap seperti semula.
+- Berkas: `TabChrome.kt`, `MenuSheet.kt`. Belum diuji CI/perangkat; penyebab efek yang dilaporkan masih hipotesis (butuh konfirmasi di perangkat).
+
 ## Batch 1.4.99
 - Tab Pengaturan dirapikan: hanya ubin Jadwal di atas; menu lainnya (Jaga jadwal tetap jalan, Tampilan, Rapikan saat HP dinyalakan, Info & diagnostik) kini ubin navigasi besar 2x2 di bawahnya dengan LED status dan pil aksi, sehingga tampilan lebih lega dan mudah diketuk. Tiap ubin tetap membuka sheet yang sama; isi sheet tidak berubah.
 - Berkas: `MenuSheet.kt` (`SettingsSegmentTile` +`stacked`), `MainActivity.kt` (`MoreSettingsCard`). Belum diuji CI/perangkat.
