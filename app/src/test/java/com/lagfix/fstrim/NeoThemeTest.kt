@@ -218,4 +218,34 @@ class NeoThemeTest {
         assertTrue(contrast(sw.knobOn.bottom, sw.trackOn.bottom) >= 3.0)
         assertTrue(contrast(sw.knobOff.bottom, sw.trackOff.bottom) >= 3.0)
     }
+
+    @Test
+    fun screenPreset_parse_fallsBackToDefaultAndRoundTripsNames() {
+        assertEquals(RetroScreenPreset.DEFAULT, RetroScreenPreset.parse(null))
+        assertEquals(RetroScreenPreset.DEFAULT, RetroScreenPreset.parse("tak_dikenal"))
+        RetroScreenPreset.values().forEach { assertEquals(it, RetroScreenPreset.parse(it.name)) }
+    }
+
+    @Test
+    fun screenPresets_labelsAreUniqueAndFitHalfWidthChip() {
+        val labels = RetroScreenPreset.values().map { it.label }
+        assertEquals(labels.size, labels.toSet().size)
+        labels.forEach { assertTrue("$it terlalu panjang utk chip separuh lebar", it.length <= 14) }
+    }
+
+    @Test
+    fun screenPresets_statusColorsAreReadableOnEveryScreen() {
+        // baris status hero tetap berwarna status (sage/amber spesifikasi) di atas layar profil mana pun.
+        RetroScreenPreset.values().forEach { p ->
+            assertTrue("$p sage < 4,5", contrast(AgnosticChassisPalette.ledSage, p.screenBg) >= 4.5)
+            assertTrue("$p amber < 4,5", contrast(AgnosticChassisPalette.ledAmber, p.screenBg) >= 4.5)
+        }
+    }
+
+    @Test
+    fun screenPresets_scanlineAlphaFollowsCategory() {
+        RetroScreenPreset.values().forEach { p ->
+            if (p.phosphor) assertEquals(0.20f, p.scanlineAlpha, 0f) else assertTrue("$p", p.scanlineAlpha <= 0.04f)
+        }
+    }
 }

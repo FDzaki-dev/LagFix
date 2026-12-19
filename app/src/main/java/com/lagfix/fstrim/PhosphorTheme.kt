@@ -2,6 +2,7 @@
 
 package com.lagfix.fstrim
 
+import android.content.Context
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
@@ -41,6 +42,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.edit
 import kotlin.math.roundToInt
 
 // Batch 1.4.95: UPGRADE tema Phosphor CRT ke "Agnostic Retro Hardware Skin System" (`agnostic-retro-hardware-skin.md`),
@@ -72,24 +74,39 @@ internal object AgnosticChassisPalette {
 
 /**
  * 5 profil layar spesifikasi (bagian 1.B): 3 non-fosfor kalem + 2 fosfor redup. Fase 1 hanya data + tes kontras;
- * pemilihan/penyimpanan = fase 2. [phosphor] = kategori spesifikasi ("Phosphor Kalem").
+ * Fase 2 (Batch 1.4.96): pilihan tersimpan + pemilih di Tampilan + dipakai hero Utama. [phosphor] = kategori.
  */
 internal enum class RetroScreenPreset(
     val phosphor: Boolean,
     val screenBg: Color,
     val primaryInk: Color,
     val secondaryInk: Color,
-    val scanlineAlpha: Float
+    val scanlineAlpha: Float,
+    val label: String
 ) {
-    WALNUT_HIFI(false, Color(0xFF1C1613), Color(0xFFE6D5C3), Color(0xFFD98A54), 0.04f),
-    EINK_PAPER(false, Color(0xFF1D1D1B), Color(0xFFD2CEC2), Color(0xFFB8705C), 0.03f),
-    SMOKED_OLED(false, Color(0xFF0C0E10), Color(0xFFCFD8DC), Color(0xFF76B5C5), 0.03f),
-    P31_SAGE(true, Color(0xFF0F1512), Color(0xFF8FB89E), Color(0xFFE09F5A), 0.20f),
-    P3_AMBER(true, Color(0xFF16110C), Color(0xFFDCA268), Color(0xFF85B59B), 0.20f);
+    WALNUT_HIFI(false, Color(0xFF1C1613), Color(0xFFE6D5C3), Color(0xFFD98A54), 0.04f, "Walnut Hi-Fi"),
+    EINK_PAPER(false, Color(0xFF1D1D1B), Color(0xFFD2CEC2), Color(0xFFB8705C), 0.03f, "E-Ink Paper"),
+    SMOKED_OLED(false, Color(0xFF0C0E10), Color(0xFFCFD8DC), Color(0xFF76B5C5), 0.03f, "Smoked OLED"),
+    P31_SAGE(true, Color(0xFF0F1512), Color(0xFF8FB89E), Color(0xFFE09F5A), 0.20f, "P31 Sage"),
+    P3_AMBER(true, Color(0xFF16110C), Color(0xFFDCA268), Color(0xFF85B59B), 0.20f, "P3 Amber");
 
     companion object {
-        /** Bawaan = fosfor hijau (identitas tema "Phosphor CRT" tetap terjaga di fase 1). */
+        /** Bawaan = fosfor hijau (identitas tema "Phosphor CRT" tetap terjaga). */
         val DEFAULT = P31_SAGE
+
+        // Batch 1.4.96 (fase 2): disimpan di berkas prefs yang SAMA dgn tema (`lagfix_theme`, pola `readAppTheme`).
+        private const val PREFS = "lagfix_theme"
+        private const val KEY = "screenPreset"
+
+        /** Nama tersimpan -> profil; null/tak dikenal -> [DEFAULT]. Murni (diuji unit). */
+        fun parse(name: String?): RetroScreenPreset = entries.firstOrNull { it.name == name } ?: DEFAULT
+
+        fun read(ctx: Context): RetroScreenPreset =
+            parse(ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null))
+
+        fun write(ctx: Context, preset: RetroScreenPreset) {
+            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString(KEY, preset.name) }
+        }
     }
 }
 
@@ -451,13 +468,29 @@ private const val LED_OFF_ALPHA = 0.5f
  * Seluruhnya digambar DI BELAKANG isi dan GELAP, jadi teks terang/tinta fosfor di atasnya justru lebih kontras dari
  * di pelat kartu. Satu `drawWithCache`, tanpa blur/shader. Dipakai juga sbg `.crt-badge` (bingkai berwarna status).
  */
-internal fun Modifier.phosphorDisplay(edge: Color = PhosphorPalette.BorderStrong): Modifier = this.drawWithCache {
+internal fun Modifier.phosphorDisplay(
+    edge: Color = PhosphorPalette.BorderStrong,
+    screen: Color = PhosphorPalette.Recessed,
+    scanlineAlpha: Float = 0f
+): Modifier = this.drawWithCache {
     val radius = PhosphorRadius.toPx()
     val half = PhosphorFrameWidth.toPx() / 2f
     val stroke = Stroke(width = PhosphorFrameWidth.toPx())
     val well = PhosphorInk.inset.copy(alpha = PhosphorGeometry.WELL_ALPHA)
+    // Batch 1.4.96: scanline profil layar (alpha dari preset; 0 = tanpa garis). Digambar DI BELAKANG teks, gelap saja.
+    val scan = if (scanlineAlpha > 0f) {
+        PhosphorGeometry.scanlineYs(size.height, PhosphorGeometry.SCAN_SPACING_DP.dp.toPx())
+            .flatMap { y -> listOf(Offset(0f, y), Offset(size.width, y)) }
+    } else {
+        emptyList()
+    }
+    val scanStroke = 0.5.dp.toPx().coerceAtLeast(1f)
+    val scanColor = PhosphorInk.shadow.copy(alpha = scanlineAlpha)
     onDrawBehind {
-        drawRoundRect(color = PhosphorPalette.Recessed, cornerRadius = CornerRadius(radius))
+        drawRoundRect(color = screen, cornerRadius = CornerRadius(radius))
+        if (scan.isNotEmpty()) {
+            drawPoints(points = scan, pointMode = PointMode.Lines, color = scanColor, strokeWidth = scanStroke)
+        }
         drawWellInset(radius, PhosphorGeometry.DISPLAY_WELL_DP, well)
         drawRoundRect(
             color = edge,

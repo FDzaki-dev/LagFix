@@ -1,5 +1,10 @@
 # Changelog
 
+## Batch 1.4.96
+- Tema Phosphor CRT: FASE 2 dari 5. Lima profil layar (Walnut Hi-Fi, E-Ink Paper, Smoked OLED, P31 Sage, P3 Amber) bisa dipilih di Pengaturan > Tampilan > Layar (hanya saat tema Phosphor) dan tersimpan; layar hero Utama (baris hasil terakhir/jadwal, lencana status, penanda langkah) memakai warna latar, garis scan, dan bingkai profil terpilih. Bawaan tetap P31 Sage.
+- Perbaikan lint: string tak terpakai `widget_hist_title` dihapus (error `UnusedResources` run 156).
+- Berkas: `PhosphorTheme.kt`, `Design.kt`, `HomeHero.kt`, `strings.xml`, `NeoThemeTest.kt`. Belum diuji CI/perangkat.
+
 ## Batch 1.4.95
 - Tema Phosphor CRT: FASE 1 dari 5 upgrade ke "Agnostic Retro Hardware Skin System". Warna dasar tema berganti ke sasis logam arang hangat (kanvas, bodi, panel, slot) dengan teks putih-tulang, aksen LED sage dan amber, serta tombol/chip/sakelar yang ikut diturunkan ulang dengan kontras teks terjaga. Lima profil layar (Walnut Hi-Fi, E-Ink Paper, Smoked OLED, P31 Sage, P3 Amber) sudah tersedia sebagai data dan diuji; pemilihnya menyusul di fase 2. Fase berikutnya: dekorasi sekrup/ventilasi/scanline (3), meteran dan kenop (4), widget (5).
 - Berkas: `PhosphorTheme.kt`, `NeoThemeTest.kt`. Belum diuji CI/perangkat.

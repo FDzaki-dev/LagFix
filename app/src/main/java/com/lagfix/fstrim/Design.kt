@@ -442,6 +442,10 @@ internal fun applyWindowBackground(activity: Activity, theme: AppTheme = readApp
 internal val LocalAppTheme = staticCompositionLocalOf { AppTheme.GLASS }
 internal val LocalAppThemeSetter = staticCompositionLocalOf<(AppTheme) -> Unit> { { _ -> } }
 
+/** Profil layar Phosphor (Batch 1.4.96, fase 2): dibaca hero Utama; diubah di Pengaturan > Tampilan (tema PHOSPHOR). */
+internal val LocalRetroPreset = staticCompositionLocalOf { RetroScreenPreset.DEFAULT }
+internal val LocalRetroPresetSetter = staticCompositionLocalOf<(RetroScreenPreset) -> Unit> { { _ -> } }
+
 /** Lebar layar acuan (dp) tempat teks Pengaturan/Beranda sudah terbukti muat (rekaman 720 px = 360 dp). */
 internal const val FIT_REFERENCE_WIDTH_DP = 360f
 
@@ -478,6 +482,8 @@ internal fun LagFixTheme(content: @Composable () -> Unit) {
     val state = remember { mutableStateOf(readAppTheme(appCtx)) }
     val setTheme = remember { { t: AppTheme -> state.value = t; writeAppTheme(appCtx, t) } }
     val theme = state.value
+    val presetState = remember { mutableStateOf(RetroScreenPreset.read(appCtx)) }
+    val setPreset = remember { { p: RetroScreenPreset -> presetState.value = p; RetroScreenPreset.write(appCtx, p) } }
     val view = LocalView.current
     LaunchedEffect(theme) { (view.context as? Activity)?.let { applyWindowBackground(it, theme) } }
     FrameJankRecorder(theme) // v146: metrik frame mentah -> diag_frame_metrics (ukur jank scroll)
@@ -510,6 +516,8 @@ internal fun LagFixTheme(content: @Composable () -> Unit) {
         LocalDensity provides fittedDensity,
         LocalAppTheme provides theme,
         LocalAppThemeSetter provides setTheme,
+        LocalRetroPreset provides presetState.value,
+        LocalRetroPresetSetter provides setPreset,
         LocalStatusColors provides statusColors,
         LocalForestSprites provides rememberForestSprites(theme == AppTheme.FOREST),
         LocalDesertSprites provides rememberDesertSprites(theme == AppTheme.DESERT),
@@ -707,6 +715,31 @@ internal fun ThemePickerContent() {
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
+    if (current == AppTheme.PHOSPHOR) RetroPresetPicker()
+}
+
+/**
+ * Batch 1.4.96 (Phosphor fase 2): lima profil layar (2 per baris, label pendek agar muat tanpa terpotong); hanya tampil
+ * saat tema PHOSPHOR. Pilihan langsung berlaku di hero Utama dan disimpan (prefs `lagfix_theme`, kunci `screenPreset`).
+ */
+@Composable
+private fun RetroPresetPicker() {
+    val current = LocalRetroPreset.current
+    val setPreset = LocalRetroPresetSetter.current
+    Text("Layar", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = LagSpacing.sm))
+    RetroScreenPreset.entries.chunked(2).forEach { pair ->
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(LagSpacing.sm)) {
+            pair.forEach { option ->
+                LagChip(
+                    selected = option == current,
+                    onClick = { setPreset(option) },
+                    label = { Text(if (option == current) "✓ ${option.label}" else option.label) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            if (pair.size == 1) Box(Modifier.weight(1f))
+        }
+    }
 }
 
 // --- Baris lipat (Batch 1.4.17) --------------------------------------------------------------------

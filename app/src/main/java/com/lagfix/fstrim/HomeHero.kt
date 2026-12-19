@@ -146,9 +146,10 @@ internal fun HeroStatusCard(
             // Batch 1.4.39: Phosphor CRT = `.crt-badge` (kotak cekung bingkai warna status, tanpa halo bulat).
             val neo = LocalAppTheme.current == AppTheme.NEO
             val phosphor = LocalAppTheme.current == AppTheme.PHOSPHOR
+            val screen = LocalRetroPreset.current.screenBg // Batch 1.4.96: layar lencana = profil layar terpilih
             val halo = if (neo || phosphor) Modifier else Modifier.background(tint.copy(alpha = 0.07f), CircleShape)
             val badge = if (phosphor) {
-                Modifier.phosphorDisplay(tint.copy(alpha = 0.6f))
+                Modifier.phosphorDisplay(tint.copy(alpha = 0.6f), screen)
             } else {
                 Modifier.lagBadge(tint, neo)
             }
@@ -225,6 +226,8 @@ internal fun HeroStatusCard(
  * (identik 1.4.38). Phosphor CRT = `.crt-display` (kotak cekung) dan, bila [led], lampu `.crt-led` sewarna [color]
  * di kirinya; arti status tetap ada di teks, lampu hanya penegas.
  */
+private const val READOUT_EDGE_ALPHA = 0.35f // bingkai layar = tinta sekunder profil, redup (non-teks)
+
 @Composable
 private fun ReadoutLine(text: String, color: Color, phosphor: Boolean, led: Boolean) {
     if (!phosphor) {
@@ -237,8 +240,18 @@ private fun ReadoutLine(text: String, color: Color, phosphor: Boolean, led: Bool
         )
         return
     }
+    // Batch 1.4.96 (fase 2): layar = profil terpilih (latar + scanline + bingkai dari tinta sekunder); teks kecil WAJIB
+    // tinta utama profil (kontras >= 4,5 dijaga tes); baris status tetap berwarna status (arti ada di teks).
+    val preset = LocalRetroPreset.current
     Row(
-        Modifier.fillMaxWidth().phosphorDisplay().padding(horizontal = LagSpacing.md, vertical = LagSpacing.sm),
+        Modifier
+            .fillMaxWidth()
+            .phosphorDisplay(
+                edge = preset.secondaryInk.copy(alpha = READOUT_EDGE_ALPHA),
+                screen = preset.screenBg,
+                scanlineAlpha = preset.scanlineAlpha
+            )
+            .padding(horizontal = LagSpacing.md, vertical = LagSpacing.sm),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -249,7 +262,7 @@ private fun ReadoutLine(text: String, color: Color, phosphor: Boolean, led: Bool
         Text(
             text,
             style = MaterialTheme.typography.bodySmall,
-            color = color,
+            color = if (led) color else preset.primaryInk,
             textAlign = TextAlign.Center,
             modifier = Modifier.weight(1f, fill = false)
         )
@@ -266,6 +279,7 @@ private fun ReadoutLine(text: String, color: Color, phosphor: Boolean, led: Bool
 private fun SetupSteps(done: Int) {
     val statusColors = LocalStatusColors.current
     val phosphor = LocalAppTheme.current == AppTheme.PHOSPHOR // Batch 1.4.39: penanda langkah = `.crt-display`
+    val screen = LocalRetroPreset.current.screenBg // Batch 1.4.96: layar penanda = profil terpilih
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(LagSpacing.sm)) {
         SETUP_STEP_LABELS.forEachIndexed { index, label ->
             val finished = index < done
@@ -287,7 +301,7 @@ private fun SetupSteps(done: Int) {
             ) {
                 val lit = finished || current
                 val marker = if (phosphor) {
-                    Modifier.phosphorDisplay(tint.copy(alpha = if (lit) 0.7f else 0.3f))
+                    Modifier.phosphorDisplay(tint.copy(alpha = if (lit) 0.7f else 0.3f), screen)
                 } else {
                     Modifier.background(tint.copy(alpha = if (lit) 0.18f else 0.08f), CircleShape)
                 }
