@@ -1,5 +1,9 @@
 # Changelog
 
+## Batch 1.4.102
+- Riwayat dan Info & diagnostik kini ubin navigasi yang membuka halaman penuh dengan daftar vertikal (bukan sheet yang dipecah halaman geser horizontal): semua proses tersimpan tampil menurun dengan guliran terisolasi, Statistik di atasnya; Info & diagnostik menyusun bagian dan daftar log ke bawah. Tombol kembali ada di bilah atas (cakram + panah kiri) dan tombol Back sistem menutup halaman.
+- Berkas: `MainActivity.kt`, `MenuSheet.kt` (`MenuChevron` bisa menghadap kiri). Belum diuji CI/perangkat.
+
 ## Batch 1.4.101
 - Simbol navigasi `>` di baris/ubin menu diganti tombol navigasi premium: cakram cekung gelap berbingkai tipis dengan chevron ramping berujung bulat. Berlaku di Pengaturan (ubin navigasi), Riwayat, dan "Atur jarak sendiri".
 - Berkas: `MenuSheet.kt`. Belum diuji CI/perangkat.

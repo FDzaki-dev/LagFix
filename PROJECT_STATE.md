@@ -3,14 +3,13 @@
 
 # PROJECT_STATE — snapshot kondisi TERKINI (bukan changelog/arsip; riwayat: CHANGELOG.md dan docs/archive/)
 
-## [RESUME POINT] Batch 1.4.101
-- FITUR/BUG: simbol navigasi `>` (`MenuChevron`, `MenuSheet.kt`) diganti "tombol navigasi" premium: cakram cekung gelap 28 dp (hitam alpha 0,32) berbingkai 1 dp (gradien gelap kiri-atas -> terang kanan-bawah) berisi chevron ramping 1,75 dp berujung bulat warna aksen (`scheme.primary`), digeser 0,5 dp ke kanan utk koreksi optik; `drawWithCache` (dibangun sekali), tanpa blur/shadow/shader, dekoratif (semantik dikosongkan). Berlaku di semua pemakai: `SheetMenuRow` (Riwayat, "Atur jarak sendiri"), `SettingsSegmentTile` baris dan ubin `stacked`. `SectionChevron` (panah buka/tutup baris lipat) TIDAK diubah.
-- BUKTI: perintah user ("simbol navigasi `>` ... lebih estetik premium looking"); kode lama = dua garis 2,5 dp di kotak 24 dp (tebal, polos).
-- LAYOUT: cakram 28 dp lebih besar dari kotak lama 24 dp; baris min 56/60 dp, ubin `stacked` min 112 dp: tak menambah tinggi.
-- STATUS 1.4.101: NOT VERIFIED: kompilasi/detekt/lint/tes + tampilan di perangkat (ukuran cakram, ketebalan chevron per tema). CI 1.4.98-1.4.100 BELUM dilaporkan: bila 1.4.101 gagal, cek asal galat.
-- LANGKAH BERIKUTNYA: (a) DAILY UPDATE `LagFix_v1.4.101.zip`; (b) user kirim laporan CI (hijau penuh) + tangkapan layar tab Pengaturan/Riwayat; (c) setelah itu: Phosphor FASE 3b (garis sikat + grid kalibrasi) / layar penuh per segmen Pengaturan bila diminta; (d) bila chevron terasa kecil/besar: ubah `MENU_CHEVRON_BOX` / `MENU_CHEVRON_STROKE`.
-- MUNDUR: `LagFix_v1.4.100.zip`.
-- [RESUME POINT] simbol navigasi premium (cakram + chevron ramping) dibuat -> menunggu CI + tangkapan layar -> FASE 3b
+## [RESUME POINT] Batch 1.4.102
+- FITUR/BUG: Riwayat dan Info & diagnostik jadi UBIN NAVIGASI ke HALAMAN PENUH (perintah user: retensi riwayat lebih leluasa vertikal). `MainActivity.kt`: `DetailPage` (HISTORY, DIAGNOSTICS) disimpan `rememberSaveable` di `HomeScreen`; selama terbuka: bilah atas = judul halaman + `DetailBackButton` (cakram + chevron kiri, `MenuChevron(pointLeft = true)` di `MenuSheet.kt`), navbar disembunyikan, `BackHandler` menutup halaman. `HistoryScreen` = `LazyColumn` (kepala hasil terakhir, Statistik bila ada data, label "Proses terbaru", lalu SEMUA proses tersimpan; kunci = teks baris + urutan kemunculan, `contentType`). `InfoDiagnosticScreen` (dulu `InfoDiagnosticSheet`) = `LazyColumn` bagian bertumpuk (tautan, aksi + paket terakhir, penjelasan, daftar log per kelompok `DIAG_LOG_CHUNK` = 8); dialog isi log tetap. `HistoryCard`/ubin "Info & diagnostik" memanggil `onOpenDetail`; sheet Riwayat/Info dihapus (`SettingsSection.INFO` tetap di enum utk tes). Jaga jadwal, Tampilan, Rapikan saat HP dinyalakan, Atur jarak sendiri TETAP sheet.
+- BUKTI: perintah user ("Menu riwayat dan diagnostik ... ubin navigasi khusus ke halaman masing-masing; retensi riwayat lebih leluasa vertikal dibanding horizontal"); kebijakan: menu padat -> ubin navigasi -> tujuan layar penuh; pengecualian guliran = umpan riwayat/log (LazyColumn berkunci). Sheet lama memecah per `rowsPerPage` (halaman geser horizontal).
+- STATUS 1.4.102: NOT VERIFIED (sandbox tanpa kompilator): kompilasi/detekt/lint/tes + tampilan. CI 1.4.98-1.4.101 BELUM dilaporkan. Risiko: `if (...) {...} else LagTabPager(...)` + lambda akhir; `BackHandler` vs `LeaveGuard`; state tab (mis. `rememberSaveable` lokal tab) direset karena `LagTabPager` keluar komposisi saat halaman terbuka (pager + data VM tetap); `windowHeightDp`/`rowsPerPage`/`pageSlices` kini tak dipakai produksi (tetap utk tes, internal); chunk log 8 baris/item.
+- LANGKAH BERIKUTNYA: (a) DAILY UPDATE `LagFix_v1.4.102.zip`; (b) user kirim laporan CI (hijau penuh) + tangkapan layar halaman Riwayat & Info (+ fontScale besar); (c) bila ingin: tujuan Jaga jadwal/Tampilan/Boot juga halaman penuh; (d) lanjut Phosphor FASE 3b.
+- MUNDUR: `LagFix_v1.4.101.zip` (sheet Riwayat/Info berhalaman).
+- [RESUME POINT] halaman penuh Riwayat + Info & diagnostik dibuat -> menunggu CI + tangkapan layar -> (opsional) segmen lain jadi halaman penuh / FASE 3b
 
 
 ## Risiko terbuka
@@ -103,6 +102,7 @@
 - ATURAN BATCH TETAP (perintah user 18 Nov 2026: "dilarang keras mengekspor file berisi docs only. Wajib ada perbaikan nyata yang diselingi debugging, jika dirasa belum sempurna!!"; BERLAKU SELAMANYA, JANGAN dihapus/diringkas saat RESUME POINT diganti): (1) DILARANG KERAS mengekspor berkas/ZIP yang hanya berisi docs (`PROJECT_STATE.md`, `CHANGELOG.md`, `README.md`, `PENDING_*`, `docs/**`); v137 & v139 (docs-only) = riwayat, TIDAK BOLEH diulang. (2) Tiap ZIP keluaran WAJIB memuat >= 1 perubahan source/tes NYATA di `app/src/**` hasil perbaikan yang DISELINGI debugging (baca bukti mentah -> temukan akar -> perbaiki -> tambah pencatatan mentah yg membuktikan/membantah di perangkat), selama dirasa belum sempurna. (3) Tak ada bukti baru -> tetap audit kode (debugging statis) & perbaiki cacat nyata yg ditemukan; JANGAN mengarang bukti. (4) GERBANG sebelum mengemas: `diff` vs ZIP basis WAJIB menunjukkan >= 1 berkas di `app/src/**`; 0 berkas -> BATAL kemas, kerjakan perbaikan nyata dulu. (5) Tetap tunduk P0 (stabilitas, zero-regression, DO-NOT-TOUCH, aturan detekt/lint): "perbaikan nyata" BUKAN izin menyentuh DO-NOT-TOUCH tanpa perintah user.
 
 ## Arsip
+- `docs/archive/PROJECT_STATE_batch-1.4.101.md`: RESUME POINT Batch 1.4.101 lengkap (byte-identik; simbol navigasi premium cakram + chevron).
 - `docs/archive/PROJECT_STATE_batch-1.4.100.md`: RESUME POINT Batch 1.4.100 lengkap (byte-identik; stretch overscroll pager dimatikan, user konfirmasi efek hilang).
 - `docs/archive/PROJECT_STATE_batch-1.4.99.md`: RESUME POINT Batch 1.4.99 lengkap (byte-identik; tab Pengaturan = Jadwal + grid ubin navigasi 2x2).
 - `docs/archive/PROJECT_STATE_batch-1.4.98.md`: RESUME POINT Batch 1.4.98 lengkap (byte-identik; ganti nama objek RetroDecor utk detekt).

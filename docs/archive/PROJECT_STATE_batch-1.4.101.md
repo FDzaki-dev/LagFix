@@ -1,0 +1,8 @@
+## [RESUME POINT] Batch 1.4.101
+- FITUR/BUG: simbol navigasi `>` (`MenuChevron`, `MenuSheet.kt`) diganti "tombol navigasi" premium: cakram cekung gelap 28 dp (hitam alpha 0,32) berbingkai 1 dp (gradien gelap kiri-atas -> terang kanan-bawah) berisi chevron ramping 1,75 dp berujung bulat warna aksen (`scheme.primary`), digeser 0,5 dp ke kanan utk koreksi optik; `drawWithCache` (dibangun sekali), tanpa blur/shadow/shader, dekoratif (semantik dikosongkan). Berlaku di semua pemakai: `SheetMenuRow` (Riwayat, "Atur jarak sendiri"), `SettingsSegmentTile` baris dan ubin `stacked`. `SectionChevron` (panah buka/tutup baris lipat) TIDAK diubah.
+- BUKTI: perintah user ("simbol navigasi `>` ... lebih estetik premium looking"); kode lama = dua garis 2,5 dp di kotak 24 dp (tebal, polos).
+- LAYOUT: cakram 28 dp lebih besar dari kotak lama 24 dp; baris min 56/60 dp, ubin `stacked` min 112 dp: tak menambah tinggi.
+- STATUS 1.4.101: NOT VERIFIED: kompilasi/detekt/lint/tes + tampilan di perangkat (ukuran cakram, ketebalan chevron per tema). CI 1.4.98-1.4.100 BELUM dilaporkan: bila 1.4.101 gagal, cek asal galat.
+- LANGKAH BERIKUTNYA: (a) DAILY UPDATE `LagFix_v1.4.101.zip`; (b) user kirim laporan CI (hijau penuh) + tangkapan layar tab Pengaturan/Riwayat; (c) setelah itu: Phosphor FASE 3b (garis sikat + grid kalibrasi) / layar penuh per segmen Pengaturan bila diminta; (d) bila chevron terasa kecil/besar: ubah `MENU_CHEVRON_BOX` / `MENU_CHEVRON_STROKE`.
+- MUNDUR: `LagFix_v1.4.100.zip`.
+- [RESUME POINT] simbol navigasi premium (cakram + chevron ramping) dibuat -> menunggu CI + tangkapan layar -> FASE 3b

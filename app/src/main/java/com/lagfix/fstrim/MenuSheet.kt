@@ -368,7 +368,7 @@ internal fun SettingsSegmentTile(
 // [color]. Digambar sendiri (pola `SectionChevron`), SEKALI per ukuran (`drawWithCache`), tanpa blur/shadow/shader;
 // dekoratif, maknanya ada di peran tombol baris/ubin.
 @Composable
-private fun MenuChevron(color: Color) {
+internal fun MenuChevron(color: Color, pointLeft: Boolean = false) {
     Box(
         Modifier
             .size(MENU_CHEVRON_BOX)
@@ -389,9 +389,10 @@ private fun MenuChevron(color: Color) {
                 val run = MENU_CHEVRON_RUN.toPx()
                 val stroke = MENU_CHEVRON_STROKE.toPx()
                 val nudge = MENU_CHEVRON_NUDGE_DP.dp.toPx()
-                val tip = Offset(center.x + run + nudge, center.y)
-                val upper = Offset(center.x - run + nudge, center.y - half)
-                val lower = Offset(center.x - run + nudge, center.y + half)
+                val dir = if (pointLeft) -1f else 1f // Batch 1.4.102: panah kiri = tombol kembali halaman penuh
+                val tip = Offset(center.x + dir * (run + nudge), center.y)
+                val upper = Offset(center.x + dir * (nudge - run), center.y - half)
+                val lower = Offset(center.x + dir * (nudge - run), center.y + half)
                 onDrawBehind {
                     drawCircle(Color.Black.copy(alpha = MENU_CHEVRON_WELL), radius = radius, center = center)
                     drawCircle(rim, radius = radius - rimWidth / 2f, center = center, style = Stroke(width = rimWidth))

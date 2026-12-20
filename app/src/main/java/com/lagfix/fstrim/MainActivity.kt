@@ -21,7 +21,14 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -74,7 +81,6 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -160,6 +166,9 @@ private suspend fun SnackbarHostState.showFeedback(message: String) {
     showSnackbar(message, duration = SnackbarDuration.Short)
 }
 
+/** Batch 1.4.102 (perintah user): halaman PENUH (daftar vertikal) dari ubin navigasi; bukan sheet berhalaman. */
+internal enum class DetailPage(val title: String) { HISTORY("Riwayat"), DIAGNOSTICS("Info & diagnostik") }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun HomeScreen(vm: MainViewModel) {
@@ -189,6 +198,9 @@ private fun HomeScreen(vm: MainViewModel) {
     val fade = remember(pagerState) { TabFade(pagerState) }
     var targetTab by remember { mutableIntStateOf(pagerState.currentPage) }
     var showRunConfirm by rememberSaveable { mutableStateOf(false) } // v11: konfirmasi sebelum jalankan manual
+    // Batch 1.4.102: halaman penuh aktif (null = tab). Back menutupnya lebih dulu; navbar disembunyikan selama terbuka.
+    var detail by rememberSaveable { mutableStateOf<DetailPage?>(null) }
+    BackHandler(enabled = detail != null) { detail = null }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val onFeedback: (String) -> Unit = { msg -> scope.launch { snackbarHostState.showFeedback(msg) } }
@@ -216,7 +228,8 @@ private fun HomeScreen(vm: MainViewModel) {
                 // v171: judul = layar aktif (dulu "LagFix (fstrim)" di kedua tab -> tak jelas sedang di layar mana).
                 // Batch 1.3.7: + "Pembaruan" (indeks = `tabTitle`; Batch 1.4.1: daftar privat di TabChrome.kt).
                 // Batch 1.3.9: judul mengikuti `pagerState.currentPage` (berganti di tengah geseran).
-                title = { Text(tabTitle(pagerState.currentPage)) },
+                title = { Text(detail?.title ?: tabTitle(pagerState.currentPage)) },
+                navigationIcon = { if (detail != null) DetailBackButton { detail = null } },
                 // Batch 1.3.8 (laporan user: header terlalu tebal): 64 dp (bawaan M3) -> 48 dp; 1.3.9 (user: "masih
                 // bisa dibikin lebih slim lagi") -> `TOP_BAR_HEIGHT` 40 dp.
                 expandedHeight = TOP_BAR_HEIGHT,
@@ -229,7 +242,7 @@ private fun HomeScreen(vm: MainViewModel) {
             // `NavigationBar` M3 80 dp; 1.3.9: 48 dp + inset gestur. Semantik tab, titik Badge tak berubah.
             // Batch 1.4.0: kapsul melayang + indikator meluncur; `position` = halaman + pecahan geser pager (dipakai
             // indikator saat user menggeser isi tab). Batch 1.4.43: ketuk/lepas jari di bilah = fade (`TabFade`).
-            LagNavBar(
+            if (detail == null) LagNavBar(
                 selectedTab = { if (fade.fading) targetTab else pagerState.currentPage }, // 1.4.46: dibaca lambat
                 updateAvailable = ui.updateResult is UpdateResult.Available,
                 position = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
@@ -242,7 +255,17 @@ private fun HomeScreen(vm: MainViewModel) {
     ) { pad ->
         // Batch 1.4.44: `LagTabPager` (TabChrome.kt): geser isi = pager bawaan; pindah via navbar = `TabFade`.
         // Callback/state/argumen tab identik 1.3.8.
-        LagTabPager(
+        val openDetail = detail
+        if (openDetail != null) {
+            DetailScreen(
+                page = openDetail,
+                ui = ui,
+                ctx = ctx,
+                onFeedback = onFeedback,
+                onAboutClick = { showAbout = true },
+                modifier = Modifier.padding(pad).fillMaxSize()
+            )
+        } else LagTabPager(
             state = pagerState,
             alpha = { fade.alpha.value },
             swipeEnabled = { !fade.fading }, // 1.4.46: dibaca di LagTabPager, bukan di Scaffold
@@ -253,14 +276,15 @@ private fun HomeScreen(vm: MainViewModel) {
                     ui = ui,
                     ctx = ctx,
                     onRunNow = { showRunConfirm = true }, // v11: minta konfirmasi dulu
-                    onGrant = ::requestShizukuPermission
+                    onGrant = ::requestShizukuPermission,
+                    onOpenDetail = { detail = it }
                 )
                 1 -> SettingsTab(
                     ui = ui,
                     ctx = ctx,
                     vm = vm,
                     onFeedback = onFeedback,
-                    onAboutClick = { showAbout = true }
+                    onOpenDetail = { detail = it }
                 )
                 TAB_UPDATE -> UpdateTab(
                     ui = ui,
@@ -324,7 +348,8 @@ private fun MainTab(
     ui: UiState,
     ctx: Context,
     onRunNow: () -> Unit,
-    onGrant: () -> Unit
+    onGrant: () -> Unit,
+    onOpenDetail: (DetailPage) -> Unit
 ) {
     // v68 (M3): status Shizuku + tombol run digabung jadi hero (HomeHero.kt). Callback, kondisi
     // enabled (READY && !running), dan semua teks identik v67; progress hanya saat running.
@@ -351,22 +376,15 @@ private fun MainTab(
     // Batch 1.4.17 (permintaan user: kartu bertumpuk yang bergulir ke bawah terlalu ramai bagi user awam): Riwayat dan
     // Statistik dulu DUA kartu di bawah kartu utama (daftar 5 baris + grafik langsung tampil, harus digulir). Kini satu
     // kartu berbaris lipat, tertutup dari awal; hasil terakhir sudah ada di kartu utama. Isinya tak berubah.
-    HistoryCard(ui)
+    HistoryCard(ui) { onOpenDetail(DetailPage.HISTORY) }
 }
 
-// Batch 1.4.17: kartu Riwayat = SATU baris. Batch 1.4.29 (video user: isi menjalar ke bawah & sheet melompat): sheet
-// berhalaman. Halaman 1 = hasil terakhir + pemicu + baris pertama; berikutnya daftar proses dipecah per `rowsPerPage`
-// (dinamis menurut tinggi jendela/skala font); halaman terakhir = Statistik (v37: ringkasan + grafik batang durasi).
-private const val HISTORY_HEAD_ROWS = 4 // tinggi kepala halaman 1 (hasil, waktu, pemicu, label) dalam satuan baris
-private const val HISTORY_FIRST_MIN_ROWS = 2
-
+// Batch 1.4.17: kartu Riwayat = SATU baris. Batch 1.4.29: sheet berhalaman. Batch 1.4.102 (perintah user: retensi
+// riwayat lebih leluasa ditampilkan VERTIKAL): ubin navigasi ini membuka HALAMAN penuh `HistoryScreen` (daftar proses
+// menggulir terisolasi, `LazyColumn` berkunci + `contentType`), bukan lagi sheet yang dipecah horizontal.
 @Composable
-private fun HistoryCard(ui: UiState) {
-    var open by rememberSaveable { mutableStateOf(false) }
-    val hasStats = remember(ui.log) { parseRunStats(ui.log).isNotEmpty() }
-    // Batch 1.4.69 (perintah user: menu retensi Riwayat disesuaikan standar menu terbaru): Riwayat = tile segmen
-    // 1.4.68 (LED status + ringkasan jumlah/batas retensi + pil "Lihat" bila proses terakhir GAGAL).
-    // Sheet dan isinya tak berubah.
+private fun HistoryCard(ui: UiState, onOpen: () -> Unit) {
+    // Riwayat = tile segmen 1.4.68 (LED status + ringkasan jumlah/retensi + pil "Lihat" bila proses terakhir GAGAL).
     val skipped = ui.log.firstOrNull()?.contains("dilewati") == true
     val historyTone = when {
         ui.lastRunMs == 0L || skipped -> SegmentTone.NEUTRAL
@@ -377,32 +395,97 @@ private fun HistoryCard(ui: UiState) {
         Column(Modifier.padding(FoldCardPadding).padding(top = LagSpacing.sm)) {
             SettingsSegmentTile(
                 title = "Riwayat",
-                onClick = { open = true },
+                onClick = onOpen,
                 summary = historySummary(ui.log.size),
                 tone = historyTone,
                 actionLabel = "Lihat"
             )
         }
     }
-    if (open) {
-        val rows = rowsPerPage(windowHeightDp(), LocalDensity.current.fontScale)
-        val slices = pageSlices(ui.log.size, (rows - HISTORY_HEAD_ROWS).coerceAtLeast(HISTORY_FIRST_MIN_ROWS), rows)
-        val pages = buildList<MenuPage> {
-            slices.forEachIndexed { index, range ->
-                add {
-                    if (index == 0) HistoryHead(ui)
-                    ui.log.slice(range).forEach { LogLine(it) }
-                }
-            }
-            if (hasStats) add { StatsSection(ui.log) }
+}
+
+private const val HISTORY_ITEM_TYPE = "log"
+
+/** Tombol kembali bilah atas halaman penuh: cakram + chevron kiri (`MenuChevron`), area sentuh setinggi bilah atas. */
+@Composable
+private fun DetailBackButton(onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(TOP_BAR_HEIGHT)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Button,
+                onClick = onClick
+            )
+            .semantics { contentDescription = "Kembali" },
+        contentAlignment = Alignment.Center
+    ) { MenuChevron(MaterialTheme.colorScheme.primary, pointLeft = true) }
+}
+
+/** Isi halaman penuh [page] di bawah bilah atas; Riwayat = daftar vertikal, Info & diagnostik = bagian bertumpuk. */
+@Composable
+private fun DetailScreen(
+    page: DetailPage,
+    ui: UiState,
+    ctx: Context,
+    onFeedback: (String) -> Unit,
+    onAboutClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val body = modifier.padding(horizontal = LagSpacing.lg).padding(top = LagSpacing.md)
+    when (page) {
+        DetailPage.HISTORY -> HistoryScreen(ui, body)
+        DetailPage.DIAGNOSTICS -> InfoDiagnosticScreen(ctx, onAboutClick, onFeedback, body)
+    }
+}
+
+// Halaman Riwayat: kepala (hasil terakhir + pemicu), Statistik (bila ada data), lalu SEMUA proses tersimpan (retensi di
+// `Prefs`) sebagai `LazyColumn` terisolasi. Kunci item = teks baris + urutan kemunculan (unik walau baris kembar).
+@Composable
+private fun HistoryScreen(ui: UiState, modifier: Modifier = Modifier) {
+    val hasStats = remember(ui.log) { parseRunStats(ui.log).isNotEmpty() }
+    val keys = remember(ui.log) {
+        val seen = HashMap<String, Int>()
+        ui.log.map { line ->
+            val n = seen.getOrDefault(line, 0)
+            seen[line] = n + 1
+            "$line#$n"
         }
-        MenuSheet(title = "Riwayat", onDismiss = { open = false }, pages = pages)
+    }
+    LazyColumn(
+        modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = LagSpacing.lg),
+        verticalArrangement = Arrangement.spacedBy(LagSpacing.md)
+    ) {
+        item(key = "head", contentType = "head") {
+            Column(verticalArrangement = Arrangement.spacedBy(LagSpacing.xs)) { HistoryHead(ui, showListLabel = false) }
+        }
+        if (hasStats) {
+            item(key = "stats", contentType = "stats") {
+                Column(verticalArrangement = Arrangement.spacedBy(LagSpacing.md)) { StatsSection(ui.log) }
+            }
+        }
+        if (ui.log.isNotEmpty()) {
+            item(key = "label", contentType = "label") {
+                Text(
+                    "Proses terbaru",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        itemsIndexed(
+            items = ui.log,
+            key = { index, _ -> keys[index] },
+            contentType = { _, _ -> HISTORY_ITEM_TYPE }
+        ) { _, line -> LogLine(line) }
     }
 }
 
 // Kepala halaman Riwayat: hasil terakhir, waktu, pemicu, label daftar (isi & kondisi identik versi lipat lama).
 @Composable
-private fun HistoryHead(ui: UiState) {
+private fun HistoryHead(ui: UiState, showListLabel: Boolean = true) {
     if (ui.lastRunMs == 0L) {
         HistoryEmptyState() // v68 (M3): copy lama "Belum pernah dijalankan" + petunjuk aksi
     } else {
@@ -423,7 +506,7 @@ private fun HistoryHead(ui: UiState) {
     if (lastTriggerLabel != null) {
         Text("Dipicu oleh: $lastTriggerLabel", style = MaterialTheme.typography.bodySmall)
     }
-    if (ui.log.isNotEmpty()) {
+    if (showListLabel && ui.log.isNotEmpty()) {
         Text(
             "Proses terbaru", // v171: label daftar, memisahkannya dari baris hasil terakhir di atas
             style = MaterialTheme.typography.labelMedium,
@@ -463,10 +546,10 @@ private fun SettingsTab(
     ctx: Context,
     vm: MainViewModel,
     onFeedback: (String) -> Unit,
-    onAboutClick: () -> Unit
+    onOpenDetail: (DetailPage) -> Unit
 ) {
     ScheduleCard(ui = ui, vm = vm, onFeedback = onFeedback)
-    MoreSettingsCard(ui = ui, ctx = ctx, vm = vm, onFeedback = onFeedback, onAboutClick = onAboutClick)
+    MoreSettingsCard(ui = ui, ctx = ctx, vm = vm, onFeedback = onFeedback, onOpenDetail = onOpenDetail)
 }
 
 // Kartu Jadwal. Batch 1.4.17: jarak sendiri (kolom menit) + mode sangat sering = lipatan "Atur jarak sendiri"
@@ -625,7 +708,7 @@ private fun MoreSettingsCard(
     ctx: Context,
     vm: MainViewModel,
     onFeedback: (String) -> Unit,
-    onAboutClick: () -> Unit
+    onOpenDetail: (DetailPage) -> Unit
 ) {
     var openSection by rememberSaveable { mutableStateOf<SettingsSection?>(null) }
     val onToggle: (SettingsSection) -> Unit = { openSection = toggleSection(openSection, it) }
@@ -703,7 +786,7 @@ private fun MoreSettingsCard(
                 )
                 SettingsSegmentTile(
                     title = "Info & diagnostik",
-                    onClick = { onToggle(SettingsSection.INFO) },
+                    onClick = { onOpenDetail(DetailPage.DIAGNOSTICS) }, // Batch 1.4.102: halaman penuh
                     modifier = Modifier.weight(1f).fillMaxHeight(),
                     stacked = true
                 )
@@ -734,13 +817,7 @@ private fun MoreSettingsCard(
         SettingsSection.BOOT_TRIM -> MenuSheet("Rapikan saat HP dinyalakan", closeSheet) {
             BootTrimBody(ui = ui, vm = vm)
         }
-        SettingsSection.INFO -> InfoDiagnosticSheet(
-            ctx = ctx,
-            onDismiss = closeSheet,
-            onAboutClick = onAboutClick,
-            onFeedback = onFeedback
-        )
-        null -> Unit
+        SettingsSection.INFO, null -> Unit // INFO kini halaman penuh (`DetailPage.DIAGNOSTICS`), bukan sheet
     }
 }
 
@@ -1021,11 +1098,11 @@ private fun InfoLinksPage(ctx: Context, onAboutClick: () -> Unit) {
 // soal visibility saja). IO (query MediaStore + baca file) dijalankan di Dispatchers.IO, state
 // dialog/isi log yg sedang dibuka pakai rememberSaveable spy bertahan dari rotasi layar.
 @Composable
-private fun InfoDiagnosticSheet(
+private fun InfoDiagnosticScreen(
     ctx: Context,
-    onDismiss: () -> Unit,
     onAboutClick: () -> Unit,
-    onFeedback: (String) -> Unit
+    onFeedback: (String) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     var loading by remember { mutableStateOf(false) }
     var testing by remember { mutableStateOf(false) }
@@ -1074,8 +1151,7 @@ private fun InfoDiagnosticSheet(
     // Batch 1.4.36 (video user: sheet Info & diagnostik terpotong, isi tak pindah halaman): dulu SATU halaman
     // (aksi + penjelasan terlipat + daftar log) lebih tinggi dari sheet -> terpotong/diperkecil. Kini dipecah per
     // halaman seperti Riwayat: (1) tautan, (2) aksi + paket terakhir, (3) penjelasan tombol (kalimat tak diubah),
-    // (4+) daftar log dipecah per `rowsPerPage` (menggantikan "Tampilkan semua").
-    val rows = rowsPerPage(windowHeightDp(), LocalDensity.current.fontScale)
+    // (4+) daftar log. Batch 1.4.102: kini halaman penuh vertikal (kelompok DIAG_LOG_CHUNK baris per item).
     val pages = buildList<MenuPage> {
         add { InfoLinksPage(ctx = ctx, onAboutClick = onAboutClick) }
         add {
@@ -1108,11 +1184,11 @@ private fun InfoDiagnosticSheet(
         }
         add { DiagExplainPage() }
         if (logs.isNotEmpty()) {
-            pageSlices(logs.size, (rows - DIAG_LOG_HEAD_ROWS).coerceAtLeast(2), rows).forEachIndexed { index, range ->
+            logs.chunked(DIAG_LOG_CHUNK).forEachIndexed { index, chunk ->
                 add {
                     DiagLogPage(
                         showHeading = index == 0,
-                        logs = logs.slice(range),
+                        logs = chunk,
                         onOpen = { log ->
                             scope.launch(Dispatchers.IO) {
                                 val text = runCatching { log.readText() }
@@ -1128,7 +1204,21 @@ private fun InfoDiagnosticSheet(
             }
         }
     }
-    MenuSheet(title = "Info & diagnostik", onDismiss = onDismiss, pages = pages)
+    // Batch 1.4.102 (perintah user): halaman penuh; bagian (tautan, aksi, penjelasan, daftar log per kelompok) tersusun
+    // VERTIKAL dalam `LazyColumn` terisolasi, bukan halaman geser horizontal.
+    LazyColumn(
+        modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = LagSpacing.lg),
+        verticalArrangement = Arrangement.spacedBy(LagSpacing.lg)
+    ) {
+        itemsIndexed(
+            items = pages,
+            key = { index, _ -> index },
+            contentType = { index, _ -> minOf(index, DIAG_FIXED_PAGES) }
+        ) { _, page ->
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(LagSpacing.md)) { page() }
+        }
+    }
 
     val currentLogContent = selectedContent
     if (currentLogContent != null) {
@@ -1158,8 +1248,10 @@ private fun InfoDiagnosticSheet(
     }
 }
 
-// Batch 1.4.36: tinggi judul daftar log (halaman log pertama) dalam satuan baris `rowsPerPage`.
-private const val DIAG_LOG_HEAD_ROWS = 1
+// Batch 1.4.102: daftar log dipecah per kelompok DIAG_LOG_CHUNK baris (satu item `LazyColumn` per kelompok);
+// DIAG_FIXED_PAGES = tautan, aksi, penjelasan (tiga bagian tetap di depan).
+private const val DIAG_LOG_CHUNK = 8
+private const val DIAG_FIXED_PAGES = 3
 
 // Halaman 2 sheet Info & diagnostik: aksi (muat ulang, tes tulis, ambil paket) + paket terakhir + pesan galat/kosong.
 @Composable
